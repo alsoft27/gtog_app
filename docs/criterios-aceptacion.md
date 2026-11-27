@@ -1,6 +1,6 @@
 # Criterios de aceptación verificables
 
-Cada fila debe tener evidencia de test o revisión, no se considera ejecutada por estar escrita. IDs para seguimiento. Usar fixtures ficticios y no tokens reales en reportes.
+Registrar por separado la evidencia técnica automatizada y la revisión manual. Los criterios conservan el resultado esperado de cada recorrido. Marcar como pendiente cualquier comprobación sin ejecutar. Usar fixtures ficticios y omitir tokens reales de los reportes.
 
 | ID | Caso | Resultado esperado |
 |---|---|---|
@@ -46,7 +46,10 @@ Cada fila debe tener evidencia de test o revisión, no se considera ejecutada po
 | A40 | Error red/422/409/500, doble clic | No duplicar mutación ni auto-reintento; preservar datos, mensajes seguros, foco y recarga si conflicto |
 | A41 | XSRF y sesión real, invitación pública | Mutaciones auth/host con cabecera correcta; pública sin XSRF, join con cookie, no JWT |
 | A42 | Texto malicioso en nombre/comentario y URL | Texto escapado; no ejecución ni URL insegura, no token en telemetry/cache |
-| A43 | Comparación capturas v5 | Mantener logo, colores, formularios, layout y CTA; diferencias justificadas y aceptadas |
+| A43 | Comparación visual manual con v6 | Mantener logo, colores, formularios, layout y CTA; diferencias justificadas y aceptadas |
 
 ## Cierre
-Build y pruebas disponibles en verde, evidencias de navegador (incluido móvil y temas), pruebas HTTP reales cuando backend operativo, contrato sin desviaciones no acordadas, limitaciones explícitas y lista de bloqueadores. Probar errores específicos según matriz OpenAPI, incluidos formatos de contenido, no solo happy path. No declarar listo para producción mientras bloqueadores del backend sigan abiertos.
+
+- **Validación técnica automatizada.** Compilar, revisar código y configuración, y ejecutar las pruebas unitarias sin navegador. Registrar resultados, alcance, limitaciones y bloqueadores.
+- **Validación manual del titular.** Comprobar los criterios visuales, funcionales y de navegación del bloque. Incluir escritorio, tablet y móvil, temas y teclado cuando correspondan. Con el backend operativo, comprobar la integración HTTP y los errores previstos en OpenAPI.
+- **Aprobación.** El titular valida el bloque y aprueba expresamente el avance. Playwright y las capturas automatizadas quedan fuera de los requisitos de aceptación. Mantener abiertos los bloqueadores de despliegue hasta su resolución.

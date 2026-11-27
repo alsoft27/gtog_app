@@ -4,9 +4,11 @@ Copia el texto siguiente en Codex desde el repositorio donde se desarrollará el
 
 ---
 
-Vamos a implementar el frontend Angular de GTog. El backend ya está desarrollado y no quiero que lo modifiques. El diseño visual está aprobado; la referencia es `docs/gtog-frontend-design/prototype/gtog-fresh-prototipo-global-v5.html`.
+Vamos a implementar el frontend Angular de GTog. El backend ya está desarrollado y no quiero que lo modifiques. El diseño global v6 y la tipografía Inter están aprobados. La referencia es `docs/prototype/gtog-fresh-prototipo-global-v6.html`.
 
-Primero asimila el contexto completo de `docs/gtog-frontend-design/`: README, AGENTS.md, definición frontend, sistema de diseño, arquitectura propuesta, integración API, auditoría, criterios de aceptación, plan y OpenAPI. Consulta `backend-reference/` para las reglas y casos de uso; inspecciona también los AGENTS.md del repositorio y su estructura actual. Si el AGENTS.md del paquete está dentro de docs, úsalo explícitamente como instrucciones de esta sesión y propón cómo integrarlo en el AGENTS.md de la raíz sin borrar normas existentes.
+Primero lee el AGENTS.md de la raíz y la documentación de `docs/`, incluidos el seguimiento de implementación y OpenAPI. Consulta `docs/backend-reference/` para las reglas y casos de uso y verifica el estado actual del repositorio.
+
+El titular instala Node.js manualmente, ejecuta `npm ci` y realiza las comprobaciones visuales, funcionales y de navegación. El asistente valida con compilación, análisis estático y pruebas unitarias sin navegador. Consulta el README de la raíz y AGENTS.md.
 
 GTog debe escribirse exactamente así. Respeta la identidad aprobada, logo original, mobile-first y tema claro por defecto con icono de luna para alternar a oscuro. No inventes diseños, endpoints o funcionalidades, ni reproduzcas la lógica simulada del HTML. OpenAPI y los modelos definen el contrato y comportamiento real; el prototipo es referencia visual. Conserva la seguridad basada en sesión y CSRF, y la privacidad de enlaces públicos.
 

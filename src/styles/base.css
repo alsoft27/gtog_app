@@ -1,0 +1,110 @@
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text);
+  font: 14px Inter, system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+
+h1 { font-size: 25px; letter-spacing: -1px; margin: 8px 0; }
+h2 { font-size: 20px; margin: 0 0 8px; }
+p { color: var(--muted); line-height: 1.6; margin: 6px 0 16px; }
+a { color: var(--primary); }
+
+button, input, select, textarea { font: inherit; }
+
+:where(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+
+button {
+  min-block-size: 44px;
+  padding: 10px 15px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+button:disabled { cursor: not-allowed; opacity: .45; }
+button.primary { background: var(--primary); color: var(--on-primary); border-color: transparent; }
+button.danger { color: var(--error); border-color: var(--error); }
+
+button.link {
+  min-block-size: 30px;
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--primary);
+}
+
+label {
+  display: block;
+  margin: 16px 0 7px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+input, select, textarea {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+input:is([type="checkbox"], [type="radio"]) {
+  flex-shrink: 0;
+  inline-size: 20px;
+  min-block-size: 20px;
+  accent-color: var(--primary);
+}
+
+.field { min-inline-size: 0; }
+
+.card {
+  padding: 17px;
+  margin-block-end: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+}
+
+.notice {
+  padding: 13px;
+  margin-block: 12px;
+  border-radius: 10px;
+  background: var(--soft);
+  line-height: 1.6;
+}
+
+.notice.success { background: var(--success-background); color: var(--success); }
+.field-error, .notice.error { color: var(--error); }
+.field-error { font-size: 13px; }
+
+.visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+@media (width > 720px) {
+  h1 { font-size: 30px; }
+  .card { padding: 22px; }
+  input, select, textarea { font-size: inherit; }
+}

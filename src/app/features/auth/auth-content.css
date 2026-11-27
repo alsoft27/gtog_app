@@ -1,0 +1,30 @@
+.eyebrow { color: var(--primary); }
+.field { margin-block: 16px; }
+.recovery { padding-inline-start: 12px; }
+.primary, .secondary { inline-size: 100%; margin-block-start: 12px; }
+.secondary { background: var(--soft); }
+.bottom { margin-block-start: 15px; text-align: center; }
+.small { font-size: 12px; }
+.status { font-size: 30px; color: var(--success); }
+
+.action-link, .text-link {
+  font-weight: 700;
+  color: var(--primary);
+  text-decoration: none;
+}
+
+.action-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 44px;
+  padding: 10px 15px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--primary);
+  color: var(--on-primary);
+  text-align: center;
+}
+
+.text-link { display: inline-grid; min-block-size: 30px; align-content: center; }
+.text-link:hover { text-decoration: underline; }

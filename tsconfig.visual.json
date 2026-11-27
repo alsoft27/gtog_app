@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "outDir": "./dist/types/visual" },
+  "files": ["e2e/fixtures/main.ts"]
+}

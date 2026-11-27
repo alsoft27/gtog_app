@@ -1,2 +1,2 @@
 # Recursos gráficos
-`gtog-logo-oficial.png` es el PNG de 1105 × 350 embebido en la cabecera del HTML v5. No se ha retocado ni convertido. Usar este recurso en todas las pantallas. Tipografía Plus Jakarta Sans: obtener de fuente oficial con licencia y confirmar autoalojamiento; no se incluyen archivos de fuente. Los iconos del prototipo son referencias de forma, no un kit independiente.
+`gtog-logo-oficial.png` es el PNG de 1105 × 350 embebido en la cabecera del HTML v6. Usar la copia exacta en `public/brand/` en todas las pantallas. El frontend aloja Inter en `public/fonts/InterVariable.woff2` con su licencia `public/fonts/OFL.txt`. Los iconos del prototipo son referencias de forma.

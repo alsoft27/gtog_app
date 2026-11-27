@@ -1,0 +1,71 @@
+# GTog
+
+Frontend Angular de GTog. El [paquete de diseño](docs/README.md) reúne el prototipo v6 aprobado, el contrato OpenAPI y los criterios de aceptación. El [seguimiento de implementación](docs/seguimiento-implementacion.md) recoge el estado de cada bloque.
+
+## Preparar el entorno
+
+Instala manualmente [Node.js 26.13.1 LTS](https://nodejs.org/en/blog/release/v26.13.1) por el procedimiento autorizado en tu equipo. En macOS con Apple Silicon, comprueba que la arquitectura es `arm64`. Usa el npm 11.20.0 incluido con Node. La versión de referencia está en [.node-version](.node-version).
+
+Desde la raíz, verifica las versiones y ejecuta tú mismo la instalación de dependencias del proyecto.
+
+```sh
+node --version
+node -p process.arch
+npm --version
+npm ci
+npm ls --depth=0
+```
+
+Angular CLI 22.3.0, TypeScript 6.0.3, Vitest y Playwright son dependencias locales resueltas por el lockfile. El proyecto funciona sin gestores de Node ni paquetes npm globales.
+
+## Validación técnica automatizada
+
+```sh
+npm run build
+npm run build -- --configuration=visual --output-path=dist/gtog-visual
+npm test
+```
+
+El análisis estático revisa el código, la configuración y los recursos. Vitest ejecuta las pruebas unitarias en Node con un DOM simulado. El build de producción se escribe en `dist/gtog/browser/`. La compilación visual comprueba por separado los escenarios de revisión y se escribe en `dist/gtog-visual/`.
+
+## Revisión manual del bloque 1
+
+Para volver a consultar los escenarios visuales aislados del bloque 1, ejecuta este comando desde la raíz.
+
+```sh
+npm run visual
+```
+
+| Ruta en `http://localhost:4200` | Escenario de revisión |
+|---|---|
+| `/__pruebas/cuenta` | Estructura de acceso y formulario simulado |
+| `/__pruebas/anfitrion/eventos` | Panel vacío y navegación de anfitrión |
+| `/__pruebas/invitacion/token-de-prueba` | Invitación no disponible sin navegación privada |
+
+Los escenarios de prueba quedan fuera de producción y se pueden revisar sin backend. El proxy de desarrollo reenvía `/api/**` a `http://localhost:8080` por defecto y admite `GTOG_API_TARGET`.
+
+La configuración y las pruebas de Playwright se conservan en `playwright.config.ts` y `e2e/`. Su ejecución es opcional y queda fuera de los criterios de aceptación. Las comprobaciones de cada bloque se registran en el [seguimiento](docs/seguimiento-implementacion.md).
+
+## Revisión manual del bloque 2 · Cuenta
+
+Inicia el backend según las instrucciones de su repositorio. Configura allí `PUBLIC_BASE_URL=http://localhost:4200` para que los enlaces de verificación y recuperación apunten al frontend y conserva las credenciales de MongoDB Atlas y correo en el entorno del backend. Para probar los correos reales, prepara Mailjet y deja desactivado el bypass de verificación local.
+
+Arranca el frontend desde esta raíz.
+
+```sh
+npm start
+```
+
+El proxy usa `http://localhost:8080` como destino por defecto. Si tu backend de pruebas escucha en otro puerto, puedes arrancar el frontend con, por ejemplo, `GTOG_API_TARGET=http://localhost:8081 npm start`. Abre `http://localhost:4200` y usa ese mismo origen durante los recorridos para conservar las cookies.
+
+| Ruta | Uso |
+|---|---|
+| `/` | Comprueba la sesión y abre perfil o acceso. |
+| `/login` | Iniciar sesión. |
+| `/register` | Crear cuenta. |
+| `/forgot-password` | Solicitar un enlace de recuperación. |
+| `/verify-email#token=…` | Abrir el enlace real de verificación. |
+| `/reset-password#token=…` | Abrir el enlace real de recuperación. |
+| `/profile` | Perfil protegido de solo lectura, reenvío de verificación si procede y cierre de sesión. |
+
+Los escenarios de `npm run visual` pertenecen al bloque 1. Para probar la autenticación real usa `npm start` y las rutas anteriores. El [seguimiento](docs/seguimiento-implementacion.md) incluye los casos manuales de cuenta.

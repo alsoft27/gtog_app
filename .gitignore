@@ -1,0 +1,7 @@
+.DS_Store
+.idea/
+.angular/
+node_modules/
+dist/
+test-results/
+playwright-report/

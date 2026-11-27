@@ -1,6 +1,6 @@
-# Arquitectura frontend — propuesta para validar con el repositorio
+# Arquitectura frontend aprobada
 
-No fija versión Angular ni Node: inspeccionar package.json, lockfile, CLI y política de soporte antes de decidir. Si es greenfield, proponer una versión estable soportada compatible con Node LTS y confirmar con el usuario; no instalar por inferencia. Angular standalone, TypeScript estricto, routing lazy por feature, formularios reactivos tipados, HttpClient, signals para estado de vista y RxJS para HTTP/cancelación. Sin dependencia global de estado ni UI kit salvo justificación. Reutilizar convenciones existentes.
+Angular standalone, TypeScript estricto, routing lazy por feature, formularios reactivos tipados, HttpClient, signals para estado de vista y RxJS para HTTP y cancelación. Sin dependencia global de estado ni UI kit salvo justificación. El [README del repositorio](../README.md) documenta las versiones aprobadas y la preparación manual del entorno.
 
 ```text
 src/app/
@@ -15,7 +15,7 @@ src/app/
     invitations/    personal, disponibilidad, resultados
     public-join/    alta por enlace
   api/              tipos DTO, clientes por recurso, mappers
-src/assets/         logo y recursos autorizados
+public/             logo y tipografía local con su licencia
 src/styles/         tokens, theme, base, layout
 ```
 
@@ -39,4 +39,4 @@ Guard host consulta sesión, no intercepta rutas públicas; verificación solo b
 Mismo origen recomendado, proxy dev `/api` hacia backend configurable. Configurar XSRF cookie/header Angular; comprobar realmente que se adjunta a URLs relativas y se excluye de `/api/invitations/**` (interceptor selectivo si necesario, test). GET /me para bootstrap (401 normal anónimo y cookie), refrescar sesión/verificación cuando proceda; no reintentar escrituras de forma automática. Join withCredentials y cookie HttpOnly. En despliegue cross-origin validar CORS, credenciales, SameSite, Secure y estrategia CSRF con backend antes de habilitar. `Referrer-Policy: no-referrer` en servidor y documento público; preferir política global si viable. Sin caché persistente/service worker para respuestas privadas; no incluir tokens en mensajes de error o métricas. Mantener HTTPS producción. Google Places clave restringida por origen/API y configurada fuera de código; no credenciales de servidor en frontend. Evitar recursos de terceros en rutas públicas y revisar fuga de URLs.
 
 ## Pruebas y build
-Test unitario de mappers, validadores, tema, políticas de vista; HTTP tests de payload, códigos, CSRF, no CSRF público, blob y 200/204 vacíos; E2E con fixtures separados de producción y backend local real (cuando disponible). Confirmar npm scripts reales, ejecutar install reproducible con lockfile, build, tests y lint si existe. No definir CI/deploy ni introducir cambios en backend sin autorización. Ver plan de bloqueadores original antes de producción.
+La validación técnica usa compilación, análisis estático y pruebas unitarias con Vitest en Node. Las pruebas unitarias HTTP pueden cubrir payloads, códigos, CSRF, Blob y 200/204 vacíos con dobles. El titular ejecuta `npm ci` y valida manualmente la interfaz, los recorridos y la integración con el backend real. Los fixtures quedan fuera de producción. La configuración y los casos Playwright se conservan para uso opcional futuro. Consultar los bloqueadores del backend antes de producción.

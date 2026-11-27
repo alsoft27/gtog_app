@@ -17,9 +17,9 @@ Nombre GTog; lema GET TOGETHER. Logo oficial `assets/gtog-logo-oficial.png` (110
 | Error | #B42318 | #FFB4AB |
 | Fondo éxito | #DCF5ED | #173A36 |
 
-Menta de marca #24B69B para acentos y barras; no usar como texto pequeño sobre blanco sin comprobar contraste. Plus Jakarta Sans, 400/500/600/700/800, fallback system-ui,sans-serif. Base 14 px; títulos h1 30 px escritorio/25 móvil, h2 20 px. En móvil inputs 16 px. Propuesta: autoalojar fuente con licencia compatible para evitar solicitudes externas en enlaces privados; confirmar obtención y licencia, no viene en ZIP.
+Menta de marca #24B69B para acentos y barras; no usar como texto pequeño sobre blanco sin comprobar contraste. Inter, 400/500/600/700/800, fallback system-ui,sans-serif. Base 14 px; títulos h1 30 px escritorio/25 móvil, h2 20 px. En móvil inputs 16 px. El frontend aloja Inter con su licencia OFL para servir la fuente desde el mismo origen.
 
-## Ritmo visual (v5 incluye ajuste v2)
+## Ritmo visual (v6 incluye ajuste v2)
 - Contenedor principal 1050 px máximo, cabecera 1120 px; padding horizontal 24 escritorio / 14 móvil; tarjeta borde 1 px, radio 18, padding 22 escritorio /17 móvil; separación 16.
 - Botones mínimo 44 px, radio 10, primario sólido, secundario neutro, peligro explícito; disabled y loading distinguibles; focus visible 2 px con offset.
 - Etiquetas margin 16 arriba /7 abajo, line-height 1.45. Grupos de campos 16 px, títulos de sección margen inferior 14, secciones padding 24 vertical (20 móvil pequeño). Opciones filas con gap 10, margin vertical 10. No amontonar selector de tipo, fechas y opciones. Etiqueta asociada a input.
@@ -31,4 +31,4 @@ Menta de marca #24B69B para acentos y barras; no usar como texto pequeño sobre 
 Shell host/public/auth, logo, luna, botones, tarjeta, etiqueta/field/error, selector modalidad/tipo, lista dinámica de opciones/candidatas, paso de creación y resumen, tarjeta evento, badges de estado con texto, indicadores, invitado/avatar, filtro y lista, matriz/alternativa por fecha, alerta, toast, confirmación, empty state, skeleton y error. Mantener colores/espacios en CSS variables compartidas, evitar CSS copiado por pantalla.
 
 ## Accesibilidad propuesta como requisito de entrega
-WCAG 2.2 AA como objetivo de pruebas (no se certifica el HTML). Contraste, navegación por teclado, foco al abrir/cerrar diálogo, nombres accesibles, aria-live para cambios relevantes, estados con texto no solo color, tabla con encabezados y alternativas, zoom 200%, reduced motion. Probar 320/375/768/1280 px y al menos Chromium, Firefox y Safari/WebKit cuando disponibles. Diferencias visuales respecto de v5 deben justificarse por accesibilidad o contrato y validarse con el usuario.
+WCAG 2.2 AA como objetivo de pruebas (no se certifica el HTML). Contraste, navegación por teclado, foco al abrir/cerrar diálogo, nombres accesibles, aria-live para cambios relevantes, estados con texto no solo color, tabla con encabezados y alternativas, zoom 200%, reduced motion. El titular revisa manualmente 320/375/768/1280 px en Chrome y Edge. Las diferencias visuales respecto de v6 deben justificarse por accesibilidad o contrato y validarse con el usuario.
