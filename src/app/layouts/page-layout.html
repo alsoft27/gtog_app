@@ -29,7 +29,7 @@
 <ng-template #navigationLinks>
   @for (link of hostLinks(); track link.path) {
     <a [routerLink]="link.path" routerLinkActive="current" ariaCurrentWhenActive="page"
-       [routerLinkActiveOptions]="{ exact: true }">
+       [routerLinkActiveOptions]="{ paths: 'exact', queryParams: 'ignored', fragment: 'ignored', matrixParams: 'ignored' }">
       <svg viewBox="0 0 24 24" aria-hidden="true">
         @switch (link.icon) {
           @case ('calendar') {

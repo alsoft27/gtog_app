@@ -1,0 +1,90 @@
+.stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 22px 0;
+}
+
+.stat {
+  padding: 13px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.stat span { font-size: 12px; color: var(--muted); }
+.stat strong { display: block; margin: 8px 0; font-size: 24px; }
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin: 18px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.filters button {
+  padding: 10px 6px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--muted);
+}
+
+.filters .current { border-bottom: 3px solid var(--primary); color: var(--primary); }
+
+.filter-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+.filter-fields label { margin-top: 0; }
+
+.events { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.event { padding: 0; margin: 0; overflow: hidden; }
+.event-body { padding: 18px; }
+.event-body h3 { margin: 8px 0; font-size: 18px; }
+.event-date { display: block; }
+
+.art {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  height: 94px;
+  padding: 15px;
+  background: linear-gradient(120deg, #ddd6ff, #e9e6ff, #cfeee5);
+  color: #6554e8;
+}
+
+.art svg {
+  align-self: center;
+  width: 50px;
+  height: 50px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.response-count { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.bar { height: 9px; overflow: hidden; border-radius: 20px; background: var(--soft); }
+.bar span { display: block; height: 100%; background: var(--primary); }
+.empty { padding: 20px; text-align: center; }
+
+@media (width > 560px) {
+  .filter-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+}
+
+@media (width > 720px) {
+  .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .stat { padding: 18px; }
+  .stat strong { font-size: 28px; }
+  .events { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (width > 800px) {
+  .events { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

@@ -12,7 +12,7 @@
   @if (view() === 'login' && sessionNotice() === 'no-disponible') {
     <p class="notice error" role="alert">
       No se pudo comprobar tu sesión.
-      <a class="text-link" routerLink="/profile">Volver a comprobar</a>
+      <a class="text-link" routerLink="/events">Volver a comprobar</a>
     </p>
   }
   @if (error()) {
@@ -100,7 +100,7 @@
       @if (checkingSession()) {
         <p class="small" role="status">Comprobando sesión…</p>
       } @else if (user()) {
-        <a class="primary action-link" routerLink="/profile">Continuar a mi espacio</a>
+        <a class="primary action-link" routerLink="/events">Continuar a mi espacio</a>
       } @else {
         <a class="primary action-link" routerLink="/login">Iniciar sesión</a>
       }

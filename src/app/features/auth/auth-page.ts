@@ -132,7 +132,7 @@ export class AuthPage {
     this.run(this.session.signIn({ email: this.email.value.trim(), password: this.credential.value }),
       () => {
         this.credential.reset();
-        void this.router.navigateByUrl('/profile', { replaceUrl: true });
+        void this.router.navigateByUrl('/events', { replaceUrl: true });
       },
       (error) => {
         this.credential.reset();

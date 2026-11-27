@@ -1,5 +1,5 @@
-import { Component } from '@angular/core';
-import { PageLayout } from './page-layout';
+import { Component, input } from '@angular/core';
+import { PageLayout, type HostLink } from './page-layout';
 
 @Component({
   selector: 'gtog-auth-layout',
@@ -7,4 +7,6 @@ import { PageLayout } from './page-layout';
   templateUrl: './auth-layout.html',
   styleUrl: './auth-layout.css',
 })
-export class AuthLayout {}
+export class AuthLayout {
+  readonly hostLinks = input<readonly HostLink[]>([]);
+}

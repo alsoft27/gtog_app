@@ -4,6 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { finalize, type Observable } from 'rxjs';
 import { apiStatus, authErrorMessage } from '../../core/http/api-errors';
 import { AuthLayout } from '../../layouts/auth-layout';
+import { hostLinks } from '../../layouts/host-navigation';
 import { AuthApi } from './auth-api';
 import { AuthSession } from './auth-session';
 
@@ -18,6 +19,7 @@ export class ProfilePage {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly user = this.session.user;
+  protected readonly links = hostLinks;
   protected readonly showingVerification = signal(
     inject(ActivatedRoute).snapshot.queryParamMap.get('verificar') === '1',
   );
@@ -47,8 +49,7 @@ export class ProfilePage {
       next,
       error: (error: unknown) => {
         if (apiStatus(error) === 401) {
-          this.session.clear();
-          void this.router.navigate(['/login'], { queryParams: { sesion: 'caducada' }, replaceUrl: true });
+          this.session.expire();
         } else {
           this.error.set(authErrorMessage(error));
         }

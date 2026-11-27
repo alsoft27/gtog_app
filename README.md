@@ -60,7 +60,7 @@ El proxy usa `http://localhost:8080` como destino por defecto. Si tu backend de 
 
 | Ruta | Uso |
 |---|---|
-| `/` | Comprueba la sesión y abre perfil o acceso. |
+| `/` | Comprueba la sesión y abre Mis eventos o acceso. |
 | `/login` | Iniciar sesión. |
 | `/register` | Crear cuenta. |
 | `/forgot-password` | Solicitar un enlace de recuperación. |
@@ -69,3 +69,16 @@ El proxy usa `http://localhost:8080` como destino por defecto. Si tu backend de 
 | `/profile` | Perfil protegido de solo lectura, reenvío de verificación si procede y cierre de sesión. |
 
 Los escenarios de `npm run visual` pertenecen al bloque 1. Para probar la autenticación real usa `npm start` y las rutas anteriores. El [seguimiento](docs/seguimiento-implementacion.md) incluye los casos manuales de cuenta.
+
+## Revisión manual del bloque 3 · Dashboard y detalle
+
+Usa el mismo arranque y proxy de la revisión de cuenta. Tras iniciar sesión, abre [Mis eventos](http://localhost:4200/events). El perfil y «Cerrar sesión» están disponibles desde la navegación del anfitrión.
+
+| Ruta | Uso |
+|---|---|
+| `/events` | Listado, totales y controles locales de estado, tipo, búsqueda y orden. |
+| `/events/:id` | Detalle de solo lectura desde «Ver evento» o «Ver borrador». |
+| `/events/new` | Entrada protegida para la creación futura. |
+| `/events/:id/edit-draft`, `/events/:id/manage` | Entradas desde el detalle con consulta de solo lectura hasta sus respectivos bloques. |
+
+Consulta los casos de verificación manual en el [seguimiento](docs/seguimiento-implementacion.md).

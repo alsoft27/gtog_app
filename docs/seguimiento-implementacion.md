@@ -7,7 +7,8 @@
 | 0 · Descubrimiento | Completado | Contrato de 36 operaciones identificado y contrastado con el repositorio backend. Arquitectura y plan de pruebas aprobados. |
 | 1 · Inicialización y fundaciones visuales | Cerrado y aprobado | Builds de producción y visual correctos, ocho pruebas unitarias en verde y validación visual manual aprobada expresamente por el titular. |
 | 2 · Cuenta | Cerrado y aprobado | Builds correctos y 30 pruebas unitarias en verde. El titular completó la validación funcional y visual y aprobó el resultado. |
-| 3–8 | Pendientes | Consolidar primero el estado aprobado de los bloques 1 y 2. |
+| 3 · Dashboard y detalle | Cerrado y aprobado | Builds correctos y 42 pruebas unitarias en verde. El titular aprobó la revisión manual. Las tarjetas, los filtros y el detalle con eventos reales se comprobarán durante la validación del bloque 4. |
+| 4–8 | Pendientes | Consolidar el bloque 3 antes de iniciar el bloque 4. |
 
 ## Decisiones vigentes
 
@@ -85,3 +86,32 @@ Para conectar, sigue el [README del repositorio](../README.md). Usa el backend r
 ### Mejora pendiente del backend
 
 - Rechazar la contraseña actual durante el restablecimiento. La validación se incorporará en el backend. Queda aplazada y el avance del frontend puede continuar.
+
+## Bloque 3 · Dashboard y detalle
+
+Los bloques 1 y 2 se consolidaron antes de iniciar el bloque 3 en `bc80e79a69bbc114c0f655f2225378929c33c3ca`, «feat: implementar fundaciones visuales y gestión de cuenta de GTog».
+
+- `/events` es el destino tras login. El dashboard reutiliza la navegación de anfitrión de v6 y da acceso al perfil y, desde este, al cierre de sesión. Se distinguen carga, error con reintento, lista vacía y filtros sin resultados.
+- Se integraron `GET /api/events` para el listado y `GET /api/events/{id}` para el detalle de solo lectura. El listado utiliza una sola lectura. El 401 de una lectura privada limpia la sesión en memoria y vuelve a acceso. El 404 del detalle da el mismo aviso para un evento ajeno o inexistente.
+- Los filtros de estado y tipo, la búsqueda por título y la ordenación funcionan sobre la proyección recibida. Como el contrato carece de orden de consulta, se conserva por defecto el orden recibido. Las opciones locales ordenan por título o por inicio local, con las consultas de fechas al final. La fila de búsqueda, tipo y orden usa los controles de GTog Fresh.
+- Las tarjetas muestran el estado, la modalidad y los contadores del servidor. Para las consultas se distingue disponibilidad de asistencia. El listado no contiene lugar, plataforma, zona horaria ni número de candidatas. Por eso las tarjetas muestran la modalidad y la hora civil disponible, y el detalle consulta el lugar, la zona y las candidatas cuando proceden.
+- `/events/new` es una entrada reservada para usuarios verificados. `/events/:id/edit-draft` y `/events/:id/manage` presentan el detalle de solo lectura con un aviso de disponibilidad futura. Las operaciones de creación y edición corresponden a los bloques 4 y 5. El panel por evento con invitados y respuestas corresponde al bloque 6.
+
+### Validación técnica del bloque 3
+
+| Comprobación | Resultado |
+|---|---|
+| Build de producción y build visual aislado | Correctos. 273,20 kB iniciales en producción y 74,46 kB de transferencia estimada. Dashboard y detalle se cargan por demanda. |
+| `npm test` | 42/42 pruebas en ocho archivos, con Vitest y jsdom. Cubren el destino tras login, guards, 401 y 404, reintento, vacío, filtros, orden, contadores, seguridad del texto y detalle de consultas. |
+| `tsc --noEmit` | Correcto para aplicación, pruebas y escenarios visuales. El OpenAPI sigue siendo idéntico al del backend. |
+
+### Validación manual y cierre
+
+El titular aprobó el bloque. La cuenta aún carecía de eventos. La comprobación de las tarjetas, los filtros y el detalle con datos reales se traslada a la validación del bloque 4.
+
+Arranca con `npm start` siguiendo el [README](../README.md) y usa el backend real. El asistente no ejecutó pruebas con navegador ni contra el backend en ejecución.
+
+1. Inicia sesión y comprueba que llegas a `/events`. Verifica el menú superior y el inferior en móvil, el perfil, su enlace de vuelta y el cierre de sesión. Comprueba el acceso directo sin sesión.
+2. Con eventos de ambos tipos y distintos estados, comprueba tarjetas y totales, filtros combinados, búsqueda sin tildes, orden original y orden local. Prueba un usuario sin eventos, una búsqueda sin resultados y el reintento tras un fallo de carga.
+3. Abre un detalle de fecha fija y otro de consulta. Revisa zona, hora, orden de candidatas y una candidata sin hora. Comprueba el 404 genérico y que las consultas no presentan disponibilidad como asistencia.
+4. Valida las entradas reservadas y la redirección a verificación al abrir creación con una cuenta sin verificar. Comprueba el logo, tipografía, tarjetas, espaciado y legibilidad en claro y oscuro, con teclado y en móvil y escritorio.

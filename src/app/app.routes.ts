@@ -4,12 +4,13 @@ import { requireSession } from './features/auth/session-guard';
 const publicAccount = () => import('./features/auth/auth-page').then(({ AuthPage }) => AuthPage);
 
 export const routes: Routes = [
-  { path: '', pathMatch: 'full', redirectTo: 'profile' },
+  { path: '', pathMatch: 'full', redirectTo: 'events' },
   { path: 'login', data: { view: 'login' }, loadComponent: publicAccount },
   { path: 'register', data: { view: 'register' }, loadComponent: publicAccount },
   { path: 'forgot-password', data: { view: 'forgot' }, loadComponent: publicAccount },
   { path: 'verify-email', data: { view: 'verify' }, loadComponent: publicAccount },
   { path: 'reset-password', data: { view: 'reset' }, loadComponent: publicAccount },
+  { path: 'events', loadChildren: () => import('./features/events/events.routes').then(({ eventRoutes }) => eventRoutes) },
   {
     path: 'profile',
     canActivate: [requireSession],

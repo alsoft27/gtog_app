@@ -3,7 +3,7 @@ import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { Theme } from '../theme/theme';
 
-interface HostLink {
+export interface HostLink {
   readonly path: string;
   readonly label: string;
   readonly icon: 'calendar' | 'plus' | 'user';

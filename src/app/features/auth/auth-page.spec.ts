@@ -115,7 +115,7 @@ describe('Account screens', () => {
     });
     harness.detectChanges();
     expect(harness.routeNativeElement!.textContent).toContain('Correo verificado');
-    expect(harness.routeNativeElement!.querySelector('a.primary')?.getAttribute('href')).toBe('/profile');
+    expect(harness.routeNativeElement!.querySelector('a.primary')?.getAttribute('href')).toBe('/events');
     http.expectNone('/api/auth/login');
   });
 

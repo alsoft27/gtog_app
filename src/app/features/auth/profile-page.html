@@ -1,4 +1,4 @@
-<gtog-auth-layout>
+<gtog-auth-layout [hostLinks]="links">
   <span class="eyebrow">Tu espacio GTog</span>
   @if (error()) {
     <p class="notice error" role="alert">{{ error() }}</p>

@@ -27,6 +27,7 @@ Estructura orientativa; mantener cada feature autocontenida y evitar duplicació
 | /login, /register, /forgot-password | auth | público |
 | /verify-email, /reset-password | auth | público, token fragmento |
 | /events | host | sesión |
+| /events/:id | host | sesión, consulta de solo lectura |
 | /events/new, /events/:id/edit-draft | host | creación nueva verificada; edición conforme estado |
 | /events/:id/manage, /events/:id/track, /events/:id/send | host | sesión, permisos backend |
 | /profile | host | sesión, lectura |
