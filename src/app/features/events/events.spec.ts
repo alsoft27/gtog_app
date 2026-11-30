@@ -13,15 +13,16 @@ const verified = {
 };
 const poll = {
   id: 'consulta', title: 'Encuentro en Ávila', status: 'PUBLISHED', modality: 'ONLINE', eventType: 'DATE_POLL',
-  startsAt: null, totalGuests: 8, answered: 5, pending: 3, attending: 0,
+  totalGuests: 8, answered: 5, pending: 3, attending: 0,
 };
 const fixed = {
   id: 'definida', title: '<img src=x> Cena', status: 'CANCELLED', modality: 'IN_PERSON', eventType: 'FIXED_DATE',
-  startsAt: '2027-10-31T02:30', totalGuests: 10, answered: 5, pending: 5, attending: 4,
+  startDate: '2027-10-31', startTime: '02:30', startsAt: '2027-10-31T02:30',
+  totalGuests: 10, answered: 5, pending: 5, attending: 4,
 };
 const pollDetail = {
   id: poll.id, title: poll.title, status: poll.status, modality: poll.modality, eventType: poll.eventType,
-  timeZone: 'Europe/Madrid', startsAt: null, endsAt: null, responseOptions: [],
+  timeZone: 'Europe/Madrid', responseOptions: [],
   datePoll: {
     pollRevision: 4,
     candidateDates: [
@@ -126,16 +127,117 @@ describe('host event routes', () => {
     expect(current().textContent).toContain('Todavía no tienes eventos.');
   });
 
+  it('renders a date-only card and detail and omits the end when it is absent', async () => {
+    const partial = { ...fixed, startDate: '2027-10-30', startTime: undefined, startsAt: null, status: 'PUBLISHED' };
+    await go('/events');
+    http.expectOne('/api/events').flush([partial]);
+    harness.detectChanges();
+    expect(current().querySelector('.event-date')?.textContent?.trim()).toBe('2027-10-30');
+
+    await go('/events/definida');
+    http.expectOne('/api/events/definida').flush({
+      ...partial, timeZone: 'Europe/Madrid', endsAt: null, responseOptions: [],
+      responseDeadline: '2027-10-29T12:00',
+    });
+    http.expectOne('/api/events/definida/guests').flush([]);
+    harness.detectChanges();
+    const entries = [...current().querySelectorAll('dt')];
+    expect(entries.find((entry) => entry.textContent === 'Inicio')?.nextElementSibling?.textContent).toBe('2027-10-30');
+    expect(entries.some((entry) => entry.textContent === 'Fin')).toBe(false);
+    expect(current().textContent).toContain('Publicado');
+    expect(current().textContent).not.toContain('00:00');
+  });
+
+  it('shows midnight when explicit and preserves the date of an end with no time', async () => {
+    await go('/events/definida');
+    http.expectOne('/api/events/definida').flush({
+      ...fixed, startTime: '00:00:00', startsAt: '2027-10-31T00:00:00', endDate: '2027-11-01', endsAt: null,
+      timeZone: 'Europe/Madrid', responseOptions: [],
+    });
+    http.expectOne('/api/events/definida/guests').flush([]);
+    harness.detectChanges();
+    const entries = [...current().querySelectorAll('dt')];
+    expect(entries.find((entry) => entry.textContent === 'Inicio')?.nextElementSibling?.textContent).toBe('2027-10-31 · 00:00:00');
+    expect(entries.find((entry) => entry.textContent === 'Fin')?.nextElementSibling?.textContent).toBe('2027-11-01');
+  });
+
   it('loads a poll detail via its own read and renders candidates without meeting credentials', async () => {
     await go('/events/consulta');
     http.expectOne({ method: 'GET', url: '/api/events/consulta' }).flush(pollDetail);
+    http.expectOne('/api/events/consulta/guests').flush([]);
     harness.detectChanges();
     expect(current().textContent).toContain('Fechas propuestas');
-    expect(current().textContent).toContain('Sin hora');
+    expect(current().querySelectorAll('.candidate-time')).toHaveLength(1);
     expect(current().textContent).toContain('Meet');
+    expect(current().querySelector('gtog-platform-identity img')?.getAttribute('src')).toBe('brand/platforms/other.svg');
     expect(current().textContent).not.toContain('secreto-de-prueba');
     expect(current().querySelector('a[href="/events/consulta/manage"]')).not.toBeNull();
     http.expectNone('/api/events');
+  });
+
+  it('loads real guests, the quota and the published public link through the existing reads', async () => {
+    await go('/events/consulta');
+    http.expectOne('/api/events/consulta').flush({ ...pollDetail, publicInvitationEnabled: true });
+    harness.detectChanges();
+    expect(current().querySelector('h1')?.textContent).toBe(poll.title);
+    expect(current().textContent).toContain('Cargando invitados');
+    expect(current().textContent).toContain('Consultando el enlace público');
+    const guests = http.expectOne({ method: 'GET', url: '/api/events/consulta/guests' });
+    expect(guests.request.cache).toBe('no-store');
+    guests.flush([
+      { id: 'guest-a', name: 'Eva Martínez', email: 'eva@example.invalid', phoneE164: '+34600000000', invitationPath: '/r/personal' },
+    ]);
+    const dashboard = http.expectOne({ method: 'GET', url: '/api/events/consulta/dashboard' });
+    expect(dashboard.request.cache).toBe('no-store');
+    dashboard.flush({ publicInvitation: { limit: 27 } });
+    http.expectOne({ method: 'GET', url: '/api/events/consulta/public-invitation' }).flush({ enabled: true, path: '/j/registro' });
+    harness.detectChanges();
+    expect(current().querySelector('.count')?.textContent).toBe('1');
+    expect(current().querySelector('.avatar')?.textContent).toBe('EM');
+    expect(current().textContent).toContain('eva@example.invalid');
+    expect(current().textContent).toContain('+34600000000');
+    expect(current().textContent).not.toContain('/r/personal');
+    expect(current().textContent).toContain('27 invitados');
+    expect(current().textContent).toContain(location.origin + '/j/registro');
+  });
+
+  it('preserves the draft action and only reads the quota for enabled draft registration', async () => {
+    await go('/events/consulta');
+    http.expectOne('/api/events/consulta').flush({ ...pollDetail, status: 'DRAFT', publicInvitationEnabled: true });
+    http.expectOne('/api/events/consulta/guests').flush([]);
+    http.expectOne('/api/events/consulta/dashboard').flush({ publicInvitation: { limit: 12 } });
+    harness.detectChanges();
+    expect(current().textContent).toContain('Borrador');
+    expect(current().textContent).toContain('El enlace de inscripción estará disponible tras publicar el evento.');
+    expect(current().querySelector('a[href="/events/consulta/edit-draft"]')).not.toBeNull();
+    http.expectNone('/api/events/consulta/public-invitation');
+  });
+
+  it('keeps the detail visible on a guest read error and handles a missing published link', async () => {
+    await go('/events/consulta');
+    http.expectOne('/api/events/consulta').flush({ ...pollDetail, publicInvitationEnabled: true });
+    http.expectOne('/api/events/consulta/guests').flush({}, { status: 500, statusText: 'Internal Server Error' });
+    http.expectOne('/api/events/consulta/dashboard').flush({ publicInvitation: { limit: 20 } });
+    http.expectOne('/api/events/consulta/public-invitation').flush({ enabled: true, path: null });
+    harness.detectChanges();
+    expect(current().querySelector('h1')?.textContent).toBe(poll.title);
+    expect(current().textContent).toContain('No se pudieron consultar los invitados.');
+    expect(current().textContent).not.toContain('Aún no hay invitados añadidos.');
+    expect(current().textContent).toContain('El enlace público no está disponible.');
+  });
+
+  it('preserves the cancellation reason and does not read or offer the public link for a closed event', async () => {
+    await go('/events/consulta');
+    http.expectOne('/api/events/consulta').flush({
+      ...pollDetail, status: 'CANCELLED', cancellationReason: 'Cambio de planes', publicInvitationEnabled: true,
+    });
+    http.expectOne('/api/events/consulta/guests').flush([]);
+    harness.detectChanges();
+    expect(current().textContent).toContain('Cancelado');
+    expect(current().textContent).toContain('Cambio de planes');
+    expect(current().textContent).toContain('Inscripción pública cerrada');
+    expect(current().querySelector('a[href="/events/consulta/manage"]')).toBeNull();
+    http.expectNone('/api/events/consulta/public-invitation');
   });
 
   it('treats own missing or inaccessible detail as a generic 404', async () => {
@@ -146,6 +248,7 @@ describe('host event routes', () => {
     harness.detectChanges();
     expect(current().textContent).toContain('Evento no disponible');
     expect(current().textContent).not.toContain('Información interna');
+    http.expectNone('/api/events/desconocido/guests');
   });
 
   it('sends a host whose session has expired back to login on a list 401', async () => {
@@ -154,9 +257,9 @@ describe('host event routes', () => {
     await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/login?sesion=caducada'));
   });
 
-  it('uses the reserved creation route without writes and redirects an unverified account to verification', async () => {
+  it('opens the creation form without writes and redirects an unverified account to verification', async () => {
     await go('/events/new');
-    expect(current().textContent).toContain('La creación de eventos se incorporará');
+    expect(current().textContent).toContain('Configura tu evento');
     const unverified = { ...verified, emailVerified: false };
     await go('/events', unverified);
     http.expectOne('/api/events').flush([]);

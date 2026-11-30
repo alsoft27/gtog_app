@@ -11,7 +11,7 @@ Diseño global v6 e Inter aprobados como referencia definitiva. El paquete vive 
 ## Fuentes de verdad
 
 - Diseño: prototipo v6, recurso de logo extraído de su cabecera y sistema de diseño. No reinterpretar.
-- HTTP: `openapi.json` original (36 operaciones). Leer también las reglas de dominio y casos de uso en `backend-reference/`; un esquema opcional no invalida una regla de negocio documentada.
+- HTTP: `openapi.json` sincronizado desde el backend (36 operaciones). Leer también las reglas de dominio y casos de uso en `backend-reference/`. Comprobar la integridad con `shasum -a 256 -c SHA256SUMS.txt` desde `docs/`.
 - Comportamiento: `definicion-frontend.md` y `integracion-api.md`, derivados del contrato y de los modelos.
 - Si hay contradicción entre fuentes, contrastar con el backend y sus tests; documentar el hallazgo y consultar antes de cambiar contrato o diseño. No implementar literalmente las simulaciones de JS.
 
@@ -35,4 +35,4 @@ Diseño global v6 e Inter aprobados como referencia definitiva. El paquete vive 
 
 ## Límites
 
-El prototipo carga Inter desde Google Fonts. El frontend aloja su propia copia con la licencia OFL. La integración en vivo, la configuración de Google Places y el despliegue se validarán en sus bloques. Los bloqueadores de publicación del backend siguen vigentes.
+El prototipo carga Inter desde Google Fonts. El frontend aloja su propia copia con la licencia OFL. La creación usa ubicaciones textuales. La visualización del lugar con Mapbox se planifica para la vista del invitado, en el bloque 7. Los bloqueadores de publicación del backend siguen vigentes.

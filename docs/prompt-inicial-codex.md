@@ -14,7 +14,7 @@ GTog debe escribirse exactamente así. Respeta la identidad aprobada, logo origi
 
 En esta primera intervención NO implementes código, NO instales dependencias, NO modifiques backend ni hagas commits. Quiero que:
 1. Inspecciones el repositorio y verifiques si existe frontend, versiones de herramientas, convenciones y restricciones.
-2. Contrastes los documentos con el contrato disponible en el repo; identifica discrepancias, dependencias y decisiones pendientes (Angular/Node, proxy, Google Places, despliegue).
+2. Contrastes los documentos con el contrato disponible en el repo y clasifiques discrepancias, dependencias y decisiones pendientes según el plan vigente.
 3. Propongas la arquitectura concreta para este repositorio, la organización de carpetas y estrategia de pruebas, justificando diferencias frente a la propuesta.
 4. Presentes el plan de la primera rebanada de implementación, archivos previstos, pruebas y criterios de aceptación.
 

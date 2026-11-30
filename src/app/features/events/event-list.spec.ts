@@ -5,15 +5,15 @@ import { type EventSummaryResponse } from './event-model';
 const defaults: EventFilters = { search: '', order: 'api', status: 'all', type: 'all' };
 const events: readonly EventSummaryResponse[] = [
   {
-    id: 'poll', title: 'Ático compartido', startsAt: null, eventType: 'DATE_POLL', modality: 'ONLINE',
+    id: 'poll', title: 'Ático compartido', eventType: 'DATE_POLL', modality: 'ONLINE',
     status: 'PUBLISHED', totalGuests: 10, answered: 3, pending: 7, attending: 0,
   },
   {
-    id: 'later', title: 'Zaragoza', startsAt: '2027-06-12T09:30:45', eventType: 'FIXED_DATE', modality: 'IN_PERSON',
+    id: 'later', title: 'Zaragoza', startDate: '2027-06-12', startTime: '09:30:45', eventType: 'FIXED_DATE', modality: 'IN_PERSON',
     status: 'DRAFT', totalGuests: 0, answered: 0, pending: 0, attending: 0,
   },
   {
-    id: 'earlier', title: 'Bilbao', startsAt: '2027-02-09T21:00', eventType: 'FIXED_DATE', modality: 'IN_PERSON',
+    id: 'earlier', title: 'Bilbao', startDate: '2027-02-09', startTime: '21:00', eventType: 'FIXED_DATE', modality: 'IN_PERSON',
     status: 'FINISHED', totalGuests: 4, answered: 3, pending: 1, attending: 2,
   },
 ];
@@ -36,5 +36,13 @@ describe('event summaries', () => {
   it('aggregates the server counters without converting availability to attendance', () => {
     expect(dashboardTotals(events)).toEqual({ published: 1, guests: 14, answered: 6 });
     expect(formatLocalDateTime('2027-10-31T02:30')).toBe('2027-10-31 · 02:30');
+  });
+
+  it('sorts by local date, known time and then unknown time without assuming midnight', () => {
+    const [poll, later, earlier] = events;
+    const partial = { ...later, id: 'date-only', startTime: undefined };
+    const midnight = { ...later, id: 'midnight', startTime: '00:00' };
+    const ordered = visibleEvents([partial, poll, later, midnight, earlier], { ...defaults, order: 'start' });
+    expect(ordered.map(({ id }) => id)).toEqual(['earlier', 'midnight', 'later', 'date-only', 'poll']);
   });
 });

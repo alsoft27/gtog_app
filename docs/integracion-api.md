@@ -1,6 +1,6 @@
 # Integración API — contrato y orquestación
 
-Fuente: OpenAPI v1 original y modelos de backend incluidos. Las 36 operaciones se enumeran abajo automáticamente desde el JSON; los DTO exactos, descripciones y restricciones completas permanecen en OpenAPI. No asumir que todas las propiedades no requeridas por el esquema son opcionales según dominio.
+Fuente: OpenAPI v1 sincronizado y modelos de backend incluidos. Las 36 operaciones se enumeran abajo automáticamente desde el JSON; los DTO exactos, descripciones y restricciones completas permanecen en OpenAPI. No asumir que todas las propiedades no requeridas por el esquema son opcionales según dominio.
 
 ## Convenciones y flujos
 
@@ -10,11 +10,21 @@ Fuente: OpenAPI v1 original y modelos de backend incluidos. Las 36 operaciones s
 - Editar: GET event, GET guests/dashboard según vista. PUT general solo DRAFT; no envía responseOptions ni datePoll (operaciones separadas). Reemplazo opciones lista completa con IDs existentes; candidatas lista completa con pollRevision e IDs. 409 recargar y pedir revisión, no sobrescribir. Plazo específico y venue/online-access conforme tipo/estado. DELETE guest con query confirmDeleteResponse=true solo tras confirmación necesaria.
 - Envíos: seleccionar guestIds explícitos para evitar enviar a todos por omisión. Email resultados SENT/FAILED/SKIPPED, `recorded=false` señala aceptado por proveedor pero registro fallido; no reenviar automáticamente. Mostrar dailyLimit.limit/remaining/resetsAt. WhatsApp generate no escribe, READY/SKIPPED y motivo, abrir individualmente y confirmar con whatsapp-sent tras gesto; si 409 en lote puede haber cambios parciales, recargar. Copiar invitationPath no envía. No prometer entrega.
 - Alta pública: GET join, `alreadyJoined`/`invitationPath` y `canJoin`; POST con nombre y contacto opcional, 201 + cookie + invitationPath; navegar a ruta local validada. GET public-invitation para path; PUT enabled, en borrador intención, en publicado revocación/reactivación; mostrar cupo del dashboard, no editar máximo.
+- En la vista previa de publicación, si el borrador tiene la inscripción habilitada, leer solo `publicInvitation.limit` de `GET /api/events/{id}/dashboard`. La consulta del cupo es de solo lectura y su fallo no impide publicar. El listado del resumen procede de los invitados ya guardados en el asistente.
+- El detalle carga los contactos desde `GET /api/events/{id}/guests`. Consulta el mismo cupo para borradores y eventos publicados con inscripción habilitada. Solo en publicado con inscripción habilitada consulta `GET /api/events/{id}/public-invitation` y muestra la URL del mismo origen si recibe una ruta válida. Los fallos en esas lecturas complementarias se muestran en su sección.
 - Invitación: GET personal, respetar canRespond/canChangeResponse; PUT response con responseOptionId/comment/email; PUT availability con pollRevision/candidateDateIds. [] es respuesta explícita. Recargar GET tras escritura cuando sea necesario para permisos/resultados. GET calendar como Blob y nombre seguro, no generar ICS local. Mostrar pollResults solo si viene en GET personal. No seleccionar fecha definitiva.
-- Tiempo: enviar LocalDateTime sin Z/offset + IANA, candidatas LocalDate + LocalTime opcional; nunca usar toISOString() para campos locales; mostrar instantes UTC de fecha fija en zona del invitado. No inventar hora de fecha candidata ni usar reloj de cliente como autoridad de permisos.
+- Tiempo: enviar fechas y horas locales por separado con zona IANA. El plazo sigue siendo LocalDateTime sin Z ni offset. Las candidatas mantienen fecha y hora de inicio opcional. Convertir de zona únicamente cuando la proyección del invitado aporte el instante UTC correspondiente.
 
 ## Errores
 ProblemDetail `status/title/detail/instance`, `code` cuando exista, `errors` por índice de lote o field en alta pública. 400 formato/token inválido, 401 sesión/credenciales, 403 CSRF o EMAIL_NOT_VERIFIED, 404 recurso ajeno/no existe sin distinguir, 409 conflicto estado/revisión/duplicado, 422 regla negocio, 405/406/415 contrato HTTP, 500 genérico. Red/CORS puede no devolver ProblemDetail. No interpolar valores secretos en mensajes. No tratar 202/204 o 200 vacío como JSON obligatorio. Bloquear doble escritura, no auto-reintentar; GET seguro puede reintentarse de forma limitada. No hacer logout global por 401 de login/bootstrap. Mostrar detalle saneado y fallback genérico. Matriz enumera estados explícitos del contrato; infraestructura puede producir otros.
+
+## Fechas parciales y ubicación presencial
+
+- **Fecha definida.** POST y PUT de evento envían `startDate` obligatoria y, si se informan, `startTime`, `endDate` y `endTime`. El PUT reemplaza el horario. Omitir una hora o el fin los elimina. El contrato conserva `startsAt` y `endsAt` para clientes antiguos y rechaza mezclar ambos formatos. Listado y detalle consumen los campos nuevos, incluidos los eventos históricos que el backend proyecta con el nuevo modelo.
+- **Coherencia.** La hora de fin requiere fecha de fin. Esta no puede preceder a la fecha de inicio. Si ambos horarios son completos, el fin debe ser estrictamente posterior en hora local y como instante en la zona del evento. El backend resuelve las transiciones horarias y valida los instantes. El plazo inclusivo no supera la hora de inicio cuando existe ni su día cuando solo hay fecha. `HOURS_BEFORE` requiere hora de inicio en `FIXED_DATE`.
+- **Ubicación presencial.** `VenueRequest` requiere nombre y dirección. Las coordenadas son opcionales y se envían juntas si existen. `placeId` e indicaciones son opcionales. En la edición el bloque `venue` reemplaza la ubicación. El frontend reenvía metadatos del mismo nombre y dirección y los omite al cambiar cualquiera de ellos. En modalidad online se omite `venue`. El mapa del invitado usará búsqueda temporal por nombre y dirección en el bloque 7, con Mapbox como proveedor inicial. Los resultados quedan fuera de la persistencia.
+- **Disponibilidad.** El backend aplica el fin exacto si hay fecha y hora. Si solo hay fecha de fin, cierra al comenzar el día siguiente en la zona del evento. Sin fecha de fin, toma el día siguiente al inicio. Un plazo anterior prevalece y es inclusivo. También prevalecen los estados restrictivos. En el bloque 7 usar `canRespond` y `canChangeResponse` de la invitación personal y `canJoin` de la vista de alta. El vencimiento no cambia por sí solo el estado a `FINISHED`. La transición automática sigue pendiente en el backend.
+- **Plataforma y teléfono.** El selector envía el nombre como `onlineAccess.platform` de tipo string. El número se prepara como E.164 y el backend conserva la validación definitiva. Si el usuario no aporta número, se envía el valor vacío correspondiente al DTO de invitados, sin el prefijo.
 
 ## Inventario completo por operación (generado desde openapi.json)
 
@@ -160,7 +170,7 @@ El anfitrion crea un evento nuevo. El evento se crea en estado DRAFT. FIXED_DATE
 | 403 | application/problem+json → ProblemDetail | CSRF inválido o correo no verificado (code=EMAIL_NOT_VERIFIED). |
 | 406 | application/problem+json → ProblemDetail | El formato solicitado en Accept no se puede devolver. |
 | 415 | application/problem+json → ProblemDetail | Content-Type no admitido. |
-| 422 | application/problem+json → ProblemDetail | La peticion tiene el formato correcto pero viola una regla de negocio, por ejemplo que la fecha de fin no sea posterior a la de inicio o que la zona horaria no exista. |
+| 422 | application/problem+json → ProblemDetail | Regla de dominio incumplida: fechas, plazo, ubicación, acceso o HOURS_BEFORE sin hora de inicio, entre otras. |
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
 
 ### 11. `GET /api/events/{id}`
@@ -193,9 +203,9 @@ Actualiza titulo, descripcion, fechas, zona horaria, modalidad, opciones de resp
 | 403 | application/problem+json → ProblemDetail | CSRF ausente o inválido, o acción prohibida. |
 | 404 | application/problem+json → ProblemDetail | No existe ningun evento con ese id. |
 | 406 | application/problem+json → ProblemDetail | El formato solicitado en Accept no se puede devolver. |
-| 409 | application/problem+json → ProblemDetail | El evento no esta en DRAFT. |
+| 409 | application/problem+json → ProblemDetail | Estado, concurrencia o ubicación enviada para un evento ONLINE. |
 | 415 | application/problem+json → ProblemDetail | Content-Type no admitido. |
-| 422 | application/problem+json → ProblemDetail | Viola una regla de negocio: titulo en blanco, periodo invalido, zona horaria invalida, cambio de modalidad sin bloque de ubicacion, o fecha limite posterior a startsAt. |
+| 422 | application/problem+json → ProblemDetail | Regla de dominio incumplida: fechas, plazo, ubicación, acceso o HOURS_BEFORE sin hora de inicio, entre otras. |
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
 
 ### 13. `POST /api/events/{id}/cancel`
@@ -421,7 +431,7 @@ Solo permitido mientras el evento esta en DRAFT y su modalidad es ONLINE.
 | 406 | application/problem+json → ProblemDetail | El formato solicitado en Accept no se puede devolver. |
 | 409 | application/problem+json → ProblemDetail | El evento no esta en DRAFT. |
 | 415 | application/problem+json → ProblemDetail | Content-Type no admitido. |
-| 422 | application/problem+json → ProblemDetail | Falta un campo obligatorio, la url no es http o https, hoursBefore no corresponde a linkVisibility, o el evento es IN_PERSON y no admite acceso en linea. |
+| 422 | application/problem+json → ProblemDetail | Configuración inválida. En FIXED_DATE, HOURS_BEFORE requiere hora de inicio. |
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
 
 ### 25. `GET /api/events/{id}/public-invitation`
@@ -473,12 +483,12 @@ Transicion DRAFT → PUBLISHED. Precondiciones: venue u onlineAccess segun modal
 | 404 | application/problem+json → ProblemDetail | No existe ningun evento con ese id. |
 | 406 | application/problem+json → ProblemDetail | El formato solicitado en Accept no se puede devolver. |
 | 409 | application/problem+json → ProblemDetail | El evento no esta en DRAFT y no puede publicarse. |
-| 422 | application/problem+json → ProblemDetail | El evento no cumple las precondiciones de publicacion: falta venue u onlineAccess, o FIXED_DATE tiene menos de dos opciones de respuesta. |
+| 422 | application/problem+json → ProblemDetail | Publicación incompleta o HOURS_BEFORE sin hora de inicio en FIXED_DATE. |
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
 
 ### 28. `PUT /api/events/{id}/response-deadline`
 Cambia el plazo de respuesta
-Permitido en DRAFT o en PUBLISHED antes del instante de inicio. null elimina el plazo; un plazo pasado se acepta. Fecha local interpretada con la zona del evento. Requiere sesion y CSRF.
+En DRAFT se puede modificar. En PUBLISHED, fecha fija exige estar antes del inicio (antes del día si no hay hora). DATE_POLL permite editar también publicado y exige plazo. Sesión y CSRF.
 **operationId:** `changeResponseDeadline`
 **Petición:** application/json → ChangeResponseDeadlineRequest
 **Parámetros:** `id` (path, obligatorio): 
@@ -493,7 +503,7 @@ Permitido en DRAFT o en PUBLISHED antes del instante de inicio. null elimina el 
 | 406 | application/problem+json → ProblemDetail | El formato solicitado en Accept no se puede devolver. |
 | 409 | application/problem+json → ProblemDetail | Estado o instante no permiten el cambio, o cambio concurrente |
 | 415 | application/problem+json → ProblemDetail | Content-Type no admitido. |
-| 422 | application/problem+json → ProblemDetail | Plazo posterior al inicio |
+| 422 | application/problem+json → ProblemDetail | Plazo posterior al inicio conocido o plazo ausente en DATE_POLL. |
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
 
 ### 29. `PUT /api/events/{id}/response-options`
@@ -533,7 +543,7 @@ Solo permitido mientras el evento esta en DRAFT y su modalidad es IN_PERSON.
 | 406 | application/problem+json → ProblemDetail | El formato solicitado en Accept no se puede devolver. |
 | 409 | application/problem+json → ProblemDetail | El evento no esta en DRAFT. |
 | 415 | application/problem+json → ProblemDetail | Content-Type no admitido. |
-| 422 | application/problem+json → ProblemDetail | Falta un campo obligatorio de la ubicacion, o el evento es ONLINE y no admite ubicacion. |
+| 422 | application/problem+json → ProblemDetail | Falta nombre o dirección, coordenadas incompletas o fuera de rango, o identificador externo vacío. |
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
 
 ### 31. `GET /api/invitations/join/{joinToken}`
@@ -602,7 +612,7 @@ Público, sin sesión ni CSRF. Solo DATE_POLL publicado dentro del plazo. Una li
 
 ### 35. `GET /api/invitations/{token}/calendar`
 Descarga el calendario del evento
-Publico, sin sesion ni CSRF. Archivo iCalendar con la zona del evento y enlace online solo si es visible para el invitado. CANCELLED devuelve 409; FINISHED con fecha fija, 200. DATE_POLL sin fecha definitiva devuelve 409. Borrador y token desconocido producen el mismo 404. No registra una apertura. Cache-Control: no-store.
+FIXED_DATE: inicio en fecha u hora local; fin expreso cuando es representable con la misma precisión. Las precisiones mixtas conservan el fin disponible en la descripción. CANCELLED y DATE_POLL dan 409. FINISHED de fecha fija permite 200 sin sala. Borrador y token desconocido dan el mismo 404.
 **operationId:** `calendar`
 **Petición:** sin cuerpo documentado
 **Parámetros:** `token` (path, obligatorio): 

@@ -1,0 +1,192 @@
+@let saved = event();
+@let headingLevel = showStatus() ? 2 : 4;
+<header class="overview">
+  <div class="badges">
+    <span><svg aria-hidden="true"><use href="brand/event-preview.svg#calendar"/></svg>{{ eventTypes[saved.eventType] }}</span>
+    @if (saved.modality === 'IN_PERSON') {
+      <span><svg aria-hidden="true"><use href="brand/event-preview.svg#pin"/></svg>{{ modalities[saved.modality] }}</span>
+    } @else {
+      <span><svg aria-hidden="true"><use href="brand/event-preview.svg#video"/></svg>{{ modalities[saved.modality] }}</span>
+    }
+    @if (showStatus()) {
+      <span class="event-status" [attr.data-status]="saved.status">{{ statusLabels[saved.status] }}</span>
+    }
+  </div>
+  @if (showStatus()) { <h1>{{ saved.title }}</h1> }
+  @else { <h3>{{ saved.title }}</h3> }
+  @if (saved.description) { <p class="long-text">{{ saved.description }}</p> }
+  <ng-content />
+</header>
+
+<div class="review-columns">
+  <div class="review-column">
+    <section class="review-panel" aria-labelledby="review-time">
+      <h4 id="review-time" [attr.aria-level]="headingLevel"><svg aria-hidden="true"><use href="brand/event-preview.svg#calendar"/></svg>Fecha y horario</h4>
+      @if (saved.eventType === 'FIXED_DATE') {
+        <dl class="schedule">
+          @if (saved.startDate) {
+            <div><dt>Inicio</dt><dd>{{ formatEventDate(saved.startDate, saved.startTime) }}</dd></div>
+          }
+          @if (saved.endDate) {
+            <div><dt>Fin</dt><dd>{{ formatEventDate(saved.endDate, saved.endTime) }}</dd></div>
+          }
+        </dl>
+      } @else {
+        <p>Los invitados podrán indicar su disponibilidad.</p>
+      }
+      <p class="meta"><svg aria-hidden="true"><use href="brand/event-preview.svg#clock"/></svg>
+        <span><span class="visually-hidden">Zona horaria: </span>{{ saved.timeZone }}</span>
+      </p>
+    </section>
+
+    @if (saved.modality === 'IN_PERSON' && saved.venue; as venue) {
+      <section class="review-panel" aria-labelledby="review-location">
+        <h4 id="review-location" [attr.aria-level]="headingLevel"><svg aria-hidden="true"><use href="brand/event-preview.svg#pin"/></svg>Ubicación</h4>
+        <strong>{{ venue.placeName }}</strong>
+        <p>{{ venue.address }}</p>
+        @if (venue.directions) { <p class="long-text">{{ venue.directions }}</p> }
+      </section>
+    }
+    @if (saved.modality === 'ONLINE' && saved.onlineAccess; as online) {
+      <section class="review-panel" aria-labelledby="review-connection">
+        <h4 id="review-connection" [attr.aria-level]="headingLevel"><svg aria-hidden="true"><use href="brand/event-preview.svg#video"/></svg>Conexión online</h4>
+        <strong><gtog-platform-identity [name]="online.platform" /></strong>
+        @if (online.url) {
+          <p class="connection-url"><span class="visually-hidden">Enlace de conexión: </span>{{ online.url }}</p>
+        }
+        @switch (online.linkVisibility) {
+          @case ('ALWAYS') { <p class="meta">Enlace visible siempre</p> }
+          @case ('ON_CONFIRMATION') { <p class="meta">Enlace visible al confirmar asistencia</p> }
+          @case ('HOURS_BEFORE') {
+            <p class="meta">
+              @if (online.hoursBefore === 1) { Enlace visible 1 hora antes del inicio }
+              @else { Enlace visible {{ online.hoursBefore }} horas antes del inicio }
+            </p>
+          }
+        }
+      </section>
+    }
+  </div>
+
+  <div class="review-column">
+    <section class="review-panel" aria-labelledby="review-responses">
+      @if (saved.eventType === 'DATE_POLL') {
+        <h4 id="review-responses" [attr.aria-level]="headingLevel"><svg aria-hidden="true"><use href="brand/event-preview.svg#calendar"/></svg>Fechas propuestas</h4>
+        <ul class="candidate-list">
+          @for (candidate of candidates(); track candidate.id) {
+            <li>
+              <time [attr.datetime]="candidate.date">
+                <span class="visually-hidden">{{ candidate.weekday }}, {{ candidate.day }} de {{ candidate.month }} de {{ candidate.year }}</span>
+                <strong aria-hidden="true">{{ candidate.day }}</strong>
+                <span class="candidate-date" aria-hidden="true">
+                  <b>{{ candidate.weekday }}</b>
+                  <span>{{ candidate.month }} de {{ candidate.year }}</span>
+                </span>
+              </time>
+              @if (candidate.startTime) {
+                <span class="candidate-time"><svg aria-hidden="true"><use href="brand/event-preview.svg#clock"/></svg>{{ candidate.startTime }}</span>
+              }
+            </li>
+          }
+        </ul>
+      } @else {
+        <h4 id="review-responses" [attr.aria-level]="headingLevel"><svg aria-hidden="true"><use href="brand/event-preview.svg#list"/></svg>Opciones de respuesta</h4>
+        <ul class="option-list">
+          @for (option of saved.responseOptions; track option.id) {
+            <li>
+              @if (option.countsAsAttendance) {
+                <svg aria-hidden="true"><use href="brand/event-preview.svg#check"/></svg>
+                <span class="visually-hidden">Cuenta como asistencia: </span>
+              }
+              {{ option.label }}
+            </li>
+          }
+        </ul>
+      }
+      @if (saved.responseDeadline) {
+        <p class="meta deadline"><svg aria-hidden="true"><use href="brand/event-preview.svg#clock"/></svg>
+          <span>Plazo de respuesta<br><strong>{{ formatDeadline(saved.responseDeadline) }}</strong></span>
+        </p>
+      }
+    </section>
+  </div>
+</div>
+
+@if (saved.status === 'CANCELLED' && saved.cancellationReason) {
+  <section class="review-panel" aria-labelledby="review-cancellation">
+    <h4 id="review-cancellation" [attr.aria-level]="headingLevel">Motivo de cancelación</h4>
+    <p class="long-text">{{ saved.cancellationReason }}</p>
+  </section>
+}
+
+<section class="review-panel guest-panel" aria-labelledby="review-guests">
+  @let guests = guestState();
+  <h4 id="review-guests" [attr.aria-level]="headingLevel">
+    <svg aria-hidden="true"><use href="brand/event-preview.svg#guests"/></svg>Invitados
+    @if (guests.kind === 'loaded') { <span class="count">{{ guests.value.length }}</span> }
+  </h4>
+  @if (guests.kind === 'loading') {
+    <p role="status">Cargando invitados…</p>
+  } @else if (guests.kind !== 'loaded') {
+    <p role="status">No se pudieron consultar los invitados.</p>
+  } @else if (guests.value.length === 0) {
+    <p>Aún no hay invitados añadidos.</p>
+  } @else {
+    <ul class="guest-list" id="review-guest-list">
+      @for (guest of visibleGuests(); track guest.id) {
+        <li class="guest">
+          <span class="avatar" aria-hidden="true">{{ initials(guest.name) }}</span>
+          <div class="guest-info">
+            <strong>{{ guest.name }}</strong>
+            @if (guest.email) {
+              <span class="contact"><svg aria-hidden="true"><use href="brand/event-preview.svg#mail"/></svg>
+                <span><span class="visually-hidden">Correo: </span>{{ guest.email }}</span>
+              </span>
+            }
+            @if (guest.phoneE164) {
+              <span class="contact"><svg aria-hidden="true"><use href="brand/event-preview.svg#phone"/></svg>
+                <span><span class="visually-hidden">Teléfono: </span>{{ guest.phoneE164 }}</span>
+              </span>
+            }
+          </div>
+        </li>
+      }
+    </ul>
+    @if (guests.value.length > guestPreviewSize) {
+      <button type="button" class="guest-toggle" [attr.aria-expanded]="showAllGuests()"
+              aria-controls="review-guest-list" (click)="showAllGuests.update(value => !value)">
+        {{ showAllGuests() ? 'Mostrar menos invitados' : 'Ver todos los invitados (' + guests.value.length + ')' }}
+      </button>
+    }
+  }
+</section>
+
+@if (saved.publicInvitationEnabled && (saved.status === 'DRAFT' || saved.status === 'PUBLISHED')) {
+  <section class="review-panel public-panel" aria-labelledby="review-public">
+    <h4 id="review-public" [attr.aria-level]="headingLevel"><svg aria-hidden="true"><use href="brand/event-preview.svg#link"/></svg>Inscripción pública habilitada</h4>
+    @if (saved.status === 'DRAFT') {
+      <p>El enlace de inscripción estará disponible tras publicar el evento.</p>
+    } @else {
+      @let link = publicLink();
+      @if (link?.kind === 'loaded' && link.value) {
+        <p>Enlace público de inscripción<br><strong>{{ link.value }}</strong></p>
+      } @else if (link?.kind === 'loading') {
+        <p role="status">Consultando el enlace público…</p>
+      } @else if (link?.kind === 'error') {
+        <p role="status">No se pudo consultar el enlace público.</p>
+      } @else {
+        <p>El enlace público no está disponible.</p>
+      }
+    }
+    @let limit = publicLimit();
+    @if (limit?.kind === 'loaded') {
+      <p>Cupo máximo por enlace: <strong>{{ limit.value }} invitados</strong></p>
+    } @else {
+      <p class="meta" role="status">{{ limit?.kind === 'error' ? 'No se pudo consultar el cupo por enlace.' : 'Consultando el cupo por enlace…' }}</p>
+    }
+  </section>
+} @else {
+  <p class="meta public-disabled"><svg aria-hidden="true"><use href="brand/event-preview.svg#link"/></svg>
+    {{ saved.publicInvitationEnabled ? 'Inscripción pública cerrada' : 'Inscripción pública desactivada' }}
+  </p>
+}

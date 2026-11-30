@@ -87,8 +87,8 @@
               </div>
               <div class="event-body">
                 <span class="muted">{{ typeLabels[event.eventType] }}</span>
-                @if (event.eventType === 'FIXED_DATE' && event.startsAt) {
-                  <span class="event-date muted">{{ formatDate(event.startsAt) }}</span>
+                @if (event.startDate) {
+                  <span class="event-date muted">{{ formatEventDate(event.startDate, event.startTime) }}</span>
                 }
                 <h3>{{ event.title }}</h3>
                 <p>{{ modalityLabels[event.modality] }}</p>

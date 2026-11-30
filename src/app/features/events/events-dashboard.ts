@@ -3,7 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { Subject, startWith, switchMap } from 'rxjs';
 import { AuthSession } from '../auth/auth-session';
-import { dashboardTotals, formatLocalDateTime, visibleEvents, type EventFilters } from './event-list';
+import { dashboardTotals, formatEventDate, visibleEvents, type EventFilters } from './event-list';
 import { eventStatuses, eventTypes, modalities } from './event-model';
 import { eventReadState } from './event-read-state';
 import { EventsApi } from './events-api';
@@ -37,7 +37,7 @@ export class EventsDashboard {
   ] as const;
   protected readonly totals = computed(() => dashboardTotals(this.events()));
   protected readonly filteredEvents = computed(() => visibleEvents(this.events(), this.filter()));
-  protected readonly formatDate = formatLocalDateTime;
+  protected readonly formatEventDate = formatEventDate;
 
   private readonly events = computed(() => {
     const state = this.state();

@@ -12,19 +12,19 @@ Registrar por separado la evidencia técnica automatizada y la revisión manual.
 | A06 | Registro, verificación, reset, logout | Registro no login; fragmento leído y retirado; 200 vacío/204 tratados; reset exige nuevo login |
 | A07 | Cuenta no verificada | Consulta/listado permitidos; crear bloqueado, 403 EMAIL_NOT_VERIFIED tratado; reenviar mensaje neutro |
 | A08 | Forgot existente/no existente y 202 | Misma presentación sin enumerar cuentas |
-| A09 | Listado sin eventos, error, estados variados | Vacío, reintento GET, filtros y totales de API; sin borrado borrador o finalizar |
-| A10 | Crear FIXED_DATE presencial válido | POST 201 con lugar completo, fechas locales + IANA, 2–5 opciones; sin datePoll ni onlineAccess |
-| A11 | Crear DATE_POLL online | 2–10 fechas distintas por defecto, horas opcionales, plazo obligatorio; sin inicio/fin/opciones asistencia |
-| A12 | Datos inválidos, modalidad cambiada | Validar campos; no enviar bloque incompatible; hoursBefore solo cuando aplica |
+| A09 | Listado y detalle del anfitrión | Listado con vacío, reintento, filtros y totales de API. Detalle con la estética del resumen, estado real, acciones según estado, invitados persistidos y enlace público solo cuando el evento está publicado y el servidor lo ofrece. Una lectura complementaria fallida conserva los datos generales visibles. |
+| A10 | Configurar FIXED_DATE y ubicación presencial | Fecha de inicio independiente, horas y fin vacíos hasta que se indiquen, y lugar/dirección con indicaciones opcionales. Guardar, reabrir y publicar con solo fecha de inicio y ubicación textual. Admitir fin sin hora y medianoche explícita. Al editar, conservar metadatos del mismo lugar y descartarlos si cambia nombre o dirección. |
+| A11 | Crear DATE_POLL online | 2–10 fechas distintas por defecto, hora de cada candidata opcional y borrable, plazo obligatorio. Plataforma seleccionada o personalizada y URL independiente. Sin inicio/fin definitivos ni opciones de asistencia. Icono neutro de videollamada junto al nombre en selector, resumen y detalle. Los cinco logotipos oficiales quedan pendientes. |
+| A12 | Datos inválidos, modalidad cambiada | Validar campos y omitir el bloque de la otra modalidad. En fecha definida, deshabilitar «Horas antes» sin hora de inicio. Si ya estaba seleccionada, conservarla y bloquear guardado y publicación hasta corregirla. |
 | A13 | Borrador + lote fallido y reintento | ID conservado, lote atómico, errors[index,code] ligado a fila; reintento no duplica |
 | A14 | Volver atrás, editar, retomar borrador | IDs conservados, no POST de evento repetido; tipo no convertible |
-| A15 | Publicar | POST publish, éxito con enviar/ver; no envío automático; enlace nace si solicitado |
+| A15 | Revisar y publicar | Vista previa de ambos tipos con modalidad, precisión temporal, ubicación o conexión, opciones o candidatas y plazo. Invitados persistidos con contador, iniciales, contactos, estado vacío y expansión desde cinco. Si la inscripción está habilitada, mostrar el cupo del servidor y presentar el enlace tras publicar. Navegar a edición conservando los datos. POST publish separado y estado de error. |
 | A16 | Editar general PUBLISHED o CANCELLED | Bloqueado; 409 si carrera, recargar |
 | A17 | Opciones usadas en evento publicado | No eliminar ni cambiar countsAsAttendance de usadas; preservar ids y manejar conflicto |
 | A18 | Candidatas cambio real vs reordenar | Confirmación si invalida; pollRevision correcto; cambio deja votos anteriores fuera, reorder conserva |
 | A19 | Revisión obsoleta o candidata eliminada | 409, recarga y selección revisada por usuario, sin reenvío automático |
 | A20 | Cambio plazo FIXED antes/después inicio; DATE_POLL vencido | Permisos por contrato; DATE_POLL no permite null; cambiar candidatas no amplía plazo |
-| A21 | Invitados individuales y lote | Nombre + al menos contacto HOST, prefijo explícito; duplicados y límites tratados |
+| A21 | Invitados individuales y lote | Nombre + al menos un contacto HOST. Selector de país con bandera y prefijo buscable, España por defecto, prefijo recuperado, pegado internacional sin duplicación y teléfono vacío sin prefijo. Duplicados y límites tratados. |
 | A22 | Editar y eliminar invitado respondido | Conserva token en edición; confirmación explícita y query confirmDeleteResponse=true al borrar respuesta |
 | A23 | Cancelar publicado | Confirmación irreversible, motivo si procede; lectura posterior, no escrituras |
 | A24 | Correo mezcla SENT/FAILED/SKIPPED | Cada invitado y razón visible; SENT no significa entrega; recorded=false advertido; cuota real |
@@ -41,12 +41,13 @@ Registrar por separado la evidencia técnica automatizada y la revisión manual.
 | A35 | Resultados con nombres repetidos, 10 fechas y votos vacíos | Matriz inicial, totales correctos, paginación de columnas, pendiente distinto de ninguna |
 | A36 | Sala ALWAYS/ON_CONFIRMATION/HOURS_BEFORE y cancelación | Mostrar solo onlineAccess devuelto; preview plataforma sin secretos; disponibilidad no confirma asistencia |
 | A37 | Calendario fecha fija y consulta | Descargar blob real text/calendar; no generar en cliente; consulta no CTA, 409 tratado |
-| A38 | Zona distinta, horario verano y candidata sin hora | Local+IANA al escribir, instantes al presentar fecha fija, no convertir candidata sin hora a medianoche |
+| A38 | Zona distinta, horario verano y candidata sin hora | Fecha y hora civiles separadas + IANA al escribir. Las vistas conservan la precisión informada y solo convierten zonas con un instante UTC de la API. Ordenar por fecha y luego por hora conocida, con consultas al final. |
 | A39 | Dashboard de consulta | availability vigente, pendientes y sin disponibilidad distintos; sin sumar votos como asistentes |
 | A40 | Error red/422/409/500, doble clic | No duplicar mutación ni auto-reintento; preservar datos, mensajes seguros, foco y recarga si conflicto |
 | A41 | XSRF y sesión real, invitación pública | Mutaciones auth/host con cabecera correcta; pública sin XSRF, join con cookie, no JWT |
 | A42 | Texto malicioso en nombre/comentario y URL | Texto escapado; no ejecución ni URL insegura, no token en telemetry/cache |
 | A43 | Comparación visual manual con v6 | Mantener logo, colores, formularios, layout y CTA; diferencias justificadas y aceptadas |
+| A44 | Ubicación del invitado, bloque 7 | Búsqueda temporal por lugar y dirección, adaptador independiente del proveedor, mapa y «Cómo llegar» solo con coincidencia fiable. Si falla, conservar dirección e indicaciones sin marcador. |
 
 ## Cierre
 

@@ -8,7 +8,8 @@
 | 1 · Inicialización y fundaciones visuales | Cerrado y aprobado | Builds de producción y visual correctos, ocho pruebas unitarias en verde y validación visual manual aprobada expresamente por el titular. |
 | 2 · Cuenta | Cerrado y aprobado | Builds correctos y 30 pruebas unitarias en verde. El titular completó la validación funcional y visual y aprobó el resultado. |
 | 3 · Dashboard y detalle | Cerrado y aprobado | Builds correctos y 42 pruebas unitarias en verde. El titular aprobó la revisión manual. Las tarjetas, los filtros y el detalle con eventos reales se comprobarán durante la validación del bloque 4. |
-| 4–8 | Pendientes | Consolidar el bloque 3 antes de iniciar el bloque 4. |
+| 4 · Creación | Validación funcional y revisión visual del resumen realizadas por el titular. Pendiente de aprobación visual definitiva | Detalle alineado con el resumen. Builds de producción y visual, tipado y 82 pruebas unitarias correctos. Logotipos oficiales aplazados. |
+| 5–8 | Pendientes | Validar y aprobar el bloque 4 antes de continuar. |
 
 ## Decisiones vigentes
 
@@ -115,3 +116,90 @@ Arranca con `npm start` siguiendo el [README](../README.md) y usa el backend rea
 2. Con eventos de ambos tipos y distintos estados, comprueba tarjetas y totales, filtros combinados, búsqueda sin tildes, orden original y orden local. Prueba un usuario sin eventos, una búsqueda sin resultados y el reintento tras un fallo de carga.
 3. Abre un detalle de fecha fija y otro de consulta. Revisa zona, hora, orden de candidatas y una candidata sin hora. Comprueba el 404 genérico y que las consultas no presentan disponibilidad como asistencia.
 4. Valida las entradas reservadas y la redirección a verificación al abrir creación con una cuenta sin verificar. Comprueba el logo, tipografía, tarjetas, espaciado y legibilidad en claro y oscuro, con teclado y en móvil y escritorio.
+
+## Bloque 4 · Creación
+
+El bloque 3 se consolidó en `66a097c98406d5714110d7cbd715d26b851df6f5`, «feat: implementar dashboard y detalle de eventos», antes de iniciar estos cambios.
+
+- El asistente usa la barra y las tres etapas de v6, con resumen independiente. La modalidad precede al tipo. Fecha definida separa fecha y hora de inicio y finalización. Solo requiere fecha de inicio. Las horas y el fin se guardan con la precisión informada. Fecha por definir envía candidatas con hora opcional y plazo obligatorio. El tipo queda bloqueado al guardar.
+- `/events/new` crea un único borrador. `/events/:id/edit-draft` lo recupera y conserva las identidades de opciones o candidatas al guardar. Una creación sin confirmación requiere revisar Mis eventos antes de intentar otra. Ante un conflicto, el asistente conserva la información de la pantalla y solicita recargar el borrador antes de repetir la operación.
+- En el segundo paso se pueden añadir, editar o quitar filas pendientes antes del lote. Los invitados guardados se recuperan del servidor. Los fallos de validación se vinculan a su fila. Ante una respuesta de lote perdida se consulta la lista persistida antes de permitir reintentos.
+- La intención de habilitar el enlace se guarda en borrador. El enlace se consulta tras publicar, cuando el servidor lo genera. El cupo y la cookie de alta corresponden al backend. El navegador puede repetir la inscripción si pierde esa cookie, según el contrato funcional. El formulario de alta pública, la gestión de invitados persistidos y el envío quedan para los bloques respectivos.
+- El formulario presencial pide lugar y dirección con indicaciones opcionales. Guarda los metadatos técnicos ya existentes para el mismo lugar y dirección. El contrato permite guardar y publicar una ubicación textual. Si cambia el lugar o la dirección, el PUT reemplaza la ubicación sin conservar los metadatos anteriores. El enlace se presenta como texto y la acción «Enviar invitaciones» queda deshabilitada hasta el bloque de convocatoria.
+- La plataforma se elige sin opción inicial mediante `PlatformField`. Los borradores recuperan plataformas conocidas o el nombre personalizado. El enlace de conexión sigue siendo independiente.
+- Los invitados usan `InternationalPhoneField`, reutilizable en gestión y alta pública. Consulta un catálogo local de 245 regiones de libphonenumber, parte de España para nuevas entradas, conserva el prefijo al editar, acepta pegado internacional y evita enviar el prefijo solo.
+- La visualización futura de la ubicación del invitado se planifica para el bloque 7 con un adaptador y Mapbox como proveedor inicial. Los resultados de búsqueda serán temporales. Se mantienen dirección e indicaciones si no hay coincidencia fiable o el proveedor falla.
+
+### APIs
+
+| Etapa | Operaciones |
+|---|---|
+| Configurar | `POST /api/events`, `GET /api/events/{id}`, `PUT /api/events/{id}`, `PUT …/response-options` o `PUT …/candidate-dates` cuando cambia la lista. |
+| Invitados | `GET …/guests`, `POST …/guests/batch` y `PUT …/public-invitation` para la intención. |
+| Publicar | `POST …/publish` y `GET …/public-invitation` si el evento publicado tiene el enlace habilitado. |
+
+### Validación inicial del bloque 4
+
+- Build de producción y build visual aislado correctos. El asistente se carga por demanda.
+- `tsc --noEmit` correcto en las configuraciones de aplicación, visual y pruebas.
+- `npm test`, 51 de 51 pruebas en diez archivos. La cobertura nueva incluye DTO de ambos tipos, fecha local y horas opcionales, creación sin duplicados en el flujo, IDs de opciones, revisión de candidatas, errores por fila, reconciliación de lote y publicación separada.
+- El titular revisó el flujo y solicitó los ajustes de fecha, plataforma, teléfono y ubicación antes de la aprobación definitiva.
+
+### Sincronización e impacto del contrato
+
+Se copiaron OpenAPI, definición funcional, casos de uso, modelos de evento e invitado y plan de iteración 1 desde el backend. Se comprobó también el modelo de usuario, que ya coincidía. Las dos copias de OpenAPI coinciden con el original. El titular informó de 1.273 pruebas correctas en `mvn clean verify` del backend.
+
+Se mantienen las 36 operaciones. Cambian escritura de borradores, listado, detalle y las futuras proyecciones de invitación y alta. El impacto Angular alcanza DTO, validación HTTP, asistente, ordenación y presentación. El contrato mantiene el formato antiguo para otros clientes. El frontend escribe únicamente los campos temporales nuevos y la ubicación se reemplaza según el contrato. En el bloque 7 se usarán los indicadores de disponibilidad del servidor. La transición automática a `FINISHED` sigue pendiente.
+
+### Validación técnica anterior a la sincronización
+
+- Build de producción y build de configuración visual correctos. Tipado sin emisión correcto para aplicación, visual y pruebas.
+- `npm test` con 62 pruebas correctas en 12 archivos. Incluye borrado de horas, plazo de consulta, recuperación de plataformas y prefijos, normalización de teléfonos, retención de metadatos y bloqueo de escrituras incompatibles. Se ejecutó también la suite de los bloques anteriores.
+- Se verificaron las sumas de la documentación y la coincidencia del OpenAPI con el repositorio backend. La nueva revisión funcional y visual queda pendiente.
+
+### Validación técnica tras la sincronización
+
+- `npm run build` correcto. El asistente sigue cargándose por demanda.
+- `npm run build -- --configuration=visual --output-path=dist/gtog-visual` correcto para los escenarios aislados.
+- `tsc --noEmit` correcto para aplicación, visual y pruebas. `npm test` con 68 pruebas correctas en 12 archivos. Las nuevas comprobaciones cubren peticiones de fechas parciales, edición, medianoche, visibilidad, ubicación textual, publicación, ordenación y presentación. Las pruebas HTTP usan las herramientas de prueba de Angular.
+- Verificación SHA-256 satisfactoria frente a los originales y frente al manifiesto local. `git diff --check` correcto. La validación contra el backend real y la revisión en navegador quedan a cargo del titular.
+
+### Ajustes visuales previos a la aprobación definitiva
+
+El titular completó la validación funcional del bloque 4 y solicitó ampliar el resumen previo a publicar y actualizar los iconos de plataforma. `EventPreview` presenta el borrador confirmado y sus invitados persistidos, con cinco visibles inicialmente. Consulta el cupo real en `GET /api/events/{id}/dashboard` solo si la inscripción está habilitada. La vista previa mantiene la precisión de las fechas y permite regresar a edición del evento o de los invitados.
+
+Se incorporaron los SVG locales propios `public/brand/event-preview.svg` para la iconografía del resumen y `public/brand/platforms/other.svg` para plataformas personalizadas. Se ejecutaron la compilación de producción, la compilación de la configuración visual aislada, el tipado de aplicación, visual y pruebas y `npm test`. Resultado de la suite sin navegador, 78 correctas en 13 archivos.
+
+#### Unificación del detalle con el resumen
+
+El titular validó visualmente el resumen y solicitó aplicar la misma presentación a `/events/:id`. `EventPreview` comparte plantilla, estilos y formateadores. El asistente conserva el flujo de publicación. El detalle presenta el estado del backend y conserva las acciones de la ruta según ese estado.
+
+`EventsApi` comparte la lectura de invitados y la validación de la URL pública. El detalle muestra el cupo cuando corresponde y presenta la URL como texto cuando el servidor la entrega para un evento publicado con inscripción habilitada. Las lecturas complementarias tienen estados propios para que sus fallos no oculten la información del evento. El dashboard y las tarjetas del listado quedan fuera de este ajuste.
+
+La compilación de producción, la de escenarios visuales, el tipado de aplicación, visual y pruebas y las 82 pruebas unitarias en 13 archivos fueron correctos. La revisión en navegador del detalle queda pendiente.
+
+#### Recursos de plataformas pendientes
+
+El titular aplazó los cinco logotipos oficiales. Selector, resumen y detalle usan el icono neutro local de videollamada junto al nombre de la plataforma. Al contar con los recursos autorizados para GTog, guardar cada SVG en `public/brand/platforms/` y registrar la ruta relativa correspondiente en `logos` dentro de `src/app/shared/platform/platform-identity.ts`.
+
+| Plataforma | Archivo previsto | Fuente oficial |
+|---|---|---|
+| Google Meet | `meet.svg` | [Google Brand Resource Center](https://about.google/brand-resource-center/guidance/) |
+| Microsoft Teams | `teams.svg` | [Normas de Microsoft y autorización de iconos](https://www.microsoft.com/en-us/legal/intellectualproperty/trademarks) |
+| Zoom | `zoom.svg` | [Zoom Brand Center](https://brand.zoom.com/) y [kit de medios](https://www.zoom.com/en/about/media-kit/) |
+| Webex | `webex.svg` | [Guía de marca de Webex](https://www.cisco.com/c/dam/cdc/partner-program-builder/Webex-partner-cobranding-guidelinesV2.pdf) |
+| Discord | `discord.svg` | [Kit de Discord, sección Symbol](https://discord.com/branding) |
+
+#### Revisión visual pendiente
+
+1. Compara el detalle presencial y online con el resumen aprobado. Revisa títulos y textos largos, horarios parciales, candidatas y el icono neutro junto al nombre de la plataforma en móvil y escritorio, en ambos temas.
+2. Comprueba el estado, las acciones disponibles y, si hay un evento cancelado, su motivo. Revisa la lista vacía y una lista de seis o más invitados con distintos contactos.
+3. Comprueba la inscripción deshabilitada, el cupo de un borrador habilitado y la URL devuelta por el backend para un evento publicado.
+
+### Validación funcional previa realizada por el titular
+
+1. Desde `/events/new`, selecciona una fecha de inicio y verifica que hora y finalización siguen vacías. Selecciona y borra una hora. Guarda con solo fecha de inicio y retoma el mismo ID. Prueba las 00:00 explícitas, un fin solo con fecha y la eliminación de ambos. Prueba «Horas antes» con hora y verifica que quitarla bloquea el guardado hasta corregir la visibilidad o restaurar la hora.
+2. Crea una consulta online con fechas distintas, alguna sin hora, y plazo obligatorio. Prueba tanto plataforma conocida como personalizada y comprueba que el enlace sigue siendo independiente. Reabre cada borrador y comprueba la recuperación de la opción. Edita una candidata, borra su hora y confirma que se conserva su ID.
+3. Revisa el formulario presencial con solo los tres campos. Guarda y publica con solo nombre y dirección. Si existe un borrador con metadatos, edita las indicaciones y comprueba que se conservan. Cambia el lugar o la dirección y verifica que el servidor los descarta.
+4. Añade invitados con número local y pegado internacional. Busca por país y por prefijo. Comprueba España por defecto, recuperación de otro prefijo al editar y ausencia de teléfono en una fila con solo correo. Continúa con lote y publicación y verifica que el enlace aparece tras publicar.
+5. Revisa foco, espaciado y ausencia de desbordamiento en móvil y escritorio, en ambos temas. En Mis eventos prueba tarjetas, contadores, filtros, búsqueda, orden y detalle con los eventos reales de ambos tipos.

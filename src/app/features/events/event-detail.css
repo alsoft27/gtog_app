@@ -1,22 +1,2 @@
-.event-action { margin-block-end: 16px; }
-
-.detail-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
-}
-
-.detail-layout .card { margin: 0; }
-.long-text { white-space: pre-wrap; }
-
-dl { display: grid; gap: 16px; margin: 16px 0 0; }
-dt { color: var(--muted); font-size: 12px; }
-dd { margin: 5px 0 0; }
-
-ul { margin: 14px 0 0; padding-inline-start: 24px; }
-li + li { margin-block-start: 10px; }
-
-@media (width > 720px) {
-  .detail-layout { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 18px; }
-}
+.detail-card { margin-block-start: 12px; }
+.detail-action { margin-block: 14px 0; }

@@ -15,3 +15,8 @@ export function authErrorMessage(error: unknown): string {
   }
   return 'No se pudo completar la solicitud. Vuelve a intentarlo.';
 }
+
+export function apiProblem(error: unknown): { code?: unknown; errors?: unknown } {
+  const body: unknown = error instanceof HttpErrorResponse ? error.error : undefined;
+  return body && typeof body === 'object' ? body : {};
+}

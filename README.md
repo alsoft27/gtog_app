@@ -78,7 +78,16 @@ Usa el mismo arranque y proxy de la revisión de cuenta. Tras iniciar sesión, a
 |---|---|
 | `/events` | Listado, totales y controles locales de estado, tipo, búsqueda y orden. |
 | `/events/:id` | Detalle de solo lectura desde «Ver evento» o «Ver borrador». |
-| `/events/new` | Entrada protegida para la creación futura. |
-| `/events/:id/edit-draft`, `/events/:id/manage` | Entradas desde el detalle con consulta de solo lectura hasta sus respectivos bloques. |
+| `/events/new` | Asistente de creación para anfitriones con correo verificado. |
+| `/events/:id/edit-draft` | Retomar el borrador desde el detalle. |
+| `/events/:id/manage` | Entrada desde el detalle de solo lectura hasta el bloque de gestión. |
 
 Consulta los casos de verificación manual en el [seguimiento](docs/seguimiento-implementacion.md).
+
+## Revisión manual del bloque 4 · Creación de eventos
+
+Con el backend en marcha, ejecuta `npm start` y abre [Crear evento](http://localhost:4200/events/new). El formulario presencial pide el nombre del lugar, la dirección y, opcionalmente, indicaciones. Las fechas y horas se introducen por separado. Para un evento online, selecciona la plataforma e introduce el enlace de reunión. El teléfono de invitados permite buscar un país o prefijo y pegar un número internacional.
+
+Con una versión del backend que implemente el [contrato sincronizado](docs/integracion-api.md#fechas-parciales-y-ubicación-presencial), prueba una fecha definida con solo fecha de inicio y una ubicación presencial con nombre y dirección. Reabre el borrador, añade o quita horas y publica. En un evento online de fecha definida, «Horas antes» exige hora de inicio. La consulta de fechas mantiene las candidatas con hora opcional y el plazo obligatorio.
+
+Tras guardar el borrador, la URL conserva su ID. Puedes volver desde Mis eventos y retomar la configuración o añadir más invitados. Publicar solo publica el evento. El envío de invitaciones y la inscripción de invitados se habilitarán en sus respectivos bloques. Consulta el [seguimiento](docs/seguimiento-implementacion.md) para las pruebas de ambos tipos y la revisión del dashboard con datos reales.

@@ -1,16 +1,18 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { DOCUMENT, Injectable, inject } from '@angular/core';
 import { catchError, map, throwError } from 'rxjs';
 import { apiStatus } from '../../core/http/api-errors';
 import { AuthSession } from '../auth/auth-session';
+import { isGuestList, isPublicInvitation, toSavedGuest } from './event-invitations';
 import { eventStatuses, eventTypes, modalities, type EventHeader, type EventResponse, type EventSummaryResponse } from './event-model';
 
-const eventsUrl = '/api/events';
+export const eventsUrl = '/api/events';
 
 @Injectable({ providedIn: 'root' })
 export class EventsApi {
   private readonly http = inject(HttpClient);
   private readonly session = inject(AuthSession);
+  private readonly document = inject(DOCUMENT);
 
   list() {
     return this.read(eventsUrl).pipe(map((body) => {
@@ -23,6 +25,30 @@ export class EventsApi {
     return this.read(eventsUrl + '/' + encodeURIComponent(id)).pipe(map((body) => {
       if (!isEventDetail(body) || body.id !== id) throw unexpectedResponse();
       return body;
+    }));
+  }
+
+  publicInvitationLimit(id: string) {
+    return this.read(eventsUrl + '/' + encodeURIComponent(id) + '/dashboard').pipe(map((body) => {
+      const invitation = isRecord(body) ? body['publicInvitation'] : null;
+      const limit = isRecord(invitation) ? invitation['limit'] : null;
+      if (typeof limit !== 'number' || !Number.isSafeInteger(limit) || limit < 0) throw unexpectedResponse();
+      return limit;
+    }));
+  }
+
+  guests(id: string) {
+    return this.read(eventsUrl + '/' + encodeURIComponent(id) + '/guests').pipe(map((body) => {
+      if (!isGuestList(body)) throw unexpectedResponse();
+      return body.map(toSavedGuest);
+    }));
+  }
+
+  publicInvitationUrl(id: string) {
+    return this.read(eventsUrl + '/' + encodeURIComponent(id) + '/public-invitation').pipe(map((body) => {
+      if (!isPublicInvitation(body)) throw unexpectedResponse();
+      const origin = this.document.defaultView?.location.origin;
+      return body.enabled && body.path && origin ? new URL(body.path, origin).href : null;
     }));
   }
 
@@ -56,11 +82,29 @@ function hasEventHeader(value: unknown): value is EventHeader & Record<string, u
   if (!isRecord(value)) return false;
   return typeof value['id'] === 'string' && typeof value['title'] === 'string' &&
     member(eventStatuses, value['status']) && member(eventTypes, value['eventType']) &&
-    member(modalities, value['modality']) && optionalText(value['startsAt']);
+    member(modalities, value['modality']) && hasEventDates(value);
+}
+
+function hasEventDates({ eventType, startDate, startTime, endDate, endTime }: Record<string, unknown>): boolean {
+  if (eventType === 'DATE_POLL') {
+    return [startDate, startTime, endDate, endTime].every((field) => field === undefined);
+  }
+  const isDate = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+  const isTime = (v: unknown) => typeof v === 'string' && /^\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?$/.test(v);
+  return isDate(startDate) && (startTime === undefined || isTime(startTime)) &&
+    (endDate === undefined || isDate(endDate)) && (endTime === undefined || (isDate(endDate) && isTime(endTime)));
 }
 
 function optionalText(value: unknown): boolean {
   return value == null || typeof value === 'string';
+}
+
+function optionalNumber(value: unknown): boolean {
+  return value == null || (typeof value === 'number' && Number.isFinite(value));
+}
+
+function optionalBoolean(value: unknown): boolean {
+  return value === undefined || typeof value === 'boolean';
 }
 
 function isEventSummary(value: unknown): value is EventSummaryResponse {
@@ -70,22 +114,30 @@ function isEventSummary(value: unknown): value is EventSummaryResponse {
   });
 }
 
-function isEventDetail(value: unknown): value is EventResponse {
+export function isEventDetail(value: unknown): value is EventResponse {
   if (!hasEventHeader(value) || typeof value['timeZone'] !== 'string') return false;
-  if (!['description', 'endsAt', 'responseDeadline', 'cancellationReason'].every((key) => optionalText(value[key]))) {
+  if (!['description', 'responseDeadline', 'cancellationReason'].every((key) => optionalText(value[key]))) {
+    return false;
+  }
+  if (!['allowComment', 'allowResponseChange', 'publicInvitationEnabled'].every((key) => optionalBoolean(value[key]))) {
     return false;
   }
   const options = value['responseOptions'];
   if (!Array.isArray(options) || !options.every((option: unknown) =>
-    isRecord(option) && typeof option['id'] === 'string' && typeof option['label'] === 'string',
+    isRecord(option) && typeof option['id'] === 'string' && typeof option['label'] === 'string' &&
+    optionalBoolean(option['countsAsAttendance']),
   )) return false;
 
   const venue = value['venue'];
   if (venue != null && !(isRecord(venue) && typeof venue['placeName'] === 'string' &&
-      typeof venue['address'] === 'string' && optionalText(venue['directions']))) return false;
+      typeof venue['address'] === 'string' && ['directions', 'placeId'].every((key) => optionalText(venue[key])) &&
+      optionalNumber(venue['latitude']) && optionalNumber(venue['longitude']))) return false;
 
   const online = value['onlineAccess'];
-  if (online != null && !(isRecord(online) && typeof online['platform'] === 'string')) return false;
+  if (online != null && !(isRecord(online) && typeof online['platform'] === 'string' &&
+      ['url', 'roomId', 'password', 'instructions'].every((key) => optionalText(online[key])) &&
+      optionalNumber(online['hoursBefore']) && (online['linkVisibility'] === undefined ||
+        ['ALWAYS', 'ON_CONFIRMATION', 'HOURS_BEFORE'].some((mode) => mode === online['linkVisibility'])))) return false;
 
   const poll = value['datePoll'];
   if (poll == null) return value.eventType === 'FIXED_DATE';

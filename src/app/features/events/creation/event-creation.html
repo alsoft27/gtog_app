@@ -1,0 +1,300 @@
+<a class="link" routerLink="/events">‹ Mis eventos</a>
+<h1>Organiza tu próximo encuentro</h1>
+<p>Define tu evento, reúne a tus invitados y comparte la invitación.</p>
+
+<div class="progress">
+  <span class="stage">{{ step() === 4 ? 'Evento publicado' : 'Paso ' + step() + ' de 3' }}</span>
+  <div class="track" role="progressbar" aria-label="Progreso de creación" aria-valuemin="0" aria-valuemax="3"
+       [attr.aria-valuenow]="step() === 4 ? 3 : step()">
+    <span [style.width.%]="step() >= 3 ? 100 : step() / 3 * 100"></span>
+  </div>
+</div>
+<ol class="milestones">
+  @for (label of stages; track label; let index = $index) {
+    <li [class.current]="step() === index + 1" [attr.aria-current]="step() === index + 1 ? 'step' : null">
+      @if (step() > index + 1) { <span aria-hidden="true">✓ </span> }{{ label }}
+    </li>
+  }
+</ol>
+
+@let current = value();
+@let saved = draft();
+@let hoursBeforeUnavailable = current.eventType === 'FIXED_DATE' && !current.startTime;
+<div class="wizard-layout" [class.review-layout]="step() === 3">
+  <section class="card" [attr.aria-busy]="busy()">
+    @if (error()) {
+      <p id="wizard-error" class="notice error" role="alert" tabindex="-1">{{ error() }}</p>
+    }
+    @if (verificationNeeded()) {
+      <a class="link" routerLink="/profile" [queryParams]="{ verificar: '1' }">Verificar correo</a>
+    }
+    @if (needsReload()) {
+      <button type="button" (click)="reloadDraft()" [disabled]="busy()">Recargar borrador</button>
+    }
+    @if (busy()) {
+      <p class="small" role="status">{{ resumed && !saved ? 'Cargando borrador…' : 'Procesando solicitud…' }}</p>
+    }
+
+    @if (resumed && !saved) {
+      @if (!busy()) { <button type="button" (click)="reloadDraft()">Reintentar carga</button> }
+    } @else if (saved && saved.status !== 'DRAFT' && saved.status !== 'PUBLISHED') {
+      <h2 id="stage-heading" tabindex="-1">El evento ya no está en borrador</h2>
+      <a class="button" [routerLink]="['/events', saved.id]">Ver evento</a>
+    } @else {
+      @switch (step()) {
+        @case (1) {
+          <h2 id="stage-heading" tabindex="-1">Configura tu evento</h2>
+          <p>Todo lo necesario para crear el borrador.</p>
+          <form [formGroup]="setup" (ngSubmit)="saveSetup()" novalidate>
+            <fieldset [disabled]="busy()">
+              <section class="section">
+                <h3>Datos generales</h3>
+                <label for="event-title">Nombre del evento</label>
+                <input id="event-title" formControlName="title" required>
+                <label for="description">Descripción</label>
+                <textarea id="description" formControlName="description"></textarea>
+                <label for="timezone">Zona horaria</label>
+                <input id="timezone" formControlName="timeZone" placeholder="Europe/Madrid" required>
+              </section>
+              <section class="section">
+                <h3>Modalidad</h3>
+                <label for="modality">¿Dónde se celebra?</label>
+                <select id="modality" formControlName="modality">
+                  <option value="IN_PERSON">Presencial</option><option value="ONLINE">En línea</option>
+                </select>
+                @if (current.modality === 'IN_PERSON') {
+                  <label for="place">Lugar</label>
+                  <input id="place" formControlName="placeName" required>
+                  <label for="address">Dirección</label>
+                  <input id="address" formControlName="address" required>
+                  <label for="directions">Indicaciones (opcional)</label>
+                  <textarea id="directions" formControlName="directions"></textarea>
+                } @else {
+                  <gtog-platform-field fieldId="event-platform" [value]="current.platform"
+                                       (valueChange)="setup.controls.platform.setValue($event)" />
+                  <label for="room-url">Enlace de reunión</label>
+                  <input id="room-url" type="url" formControlName="url" required>
+                  <div class="fields">
+                    <div><label for="room-id">ID de sala (opcional)</label><input id="room-id" formControlName="roomId"></div>
+                    <div><label for="room-password">Contraseña (opcional)</label><input id="room-password" type="password" autocomplete="off" formControlName="password"></div>
+                  </div>
+                  <label for="instructions">Instrucciones (opcional)</label>
+                  <textarea id="instructions" formControlName="instructions"></textarea>
+                  <label for="visibility">Visibilidad del enlace</label>
+                  <select id="visibility" formControlName="visibility"
+                          [attr.aria-describedby]="hoursBeforeUnavailable ? 'visibility-hint' : null"
+                          [attr.aria-invalid]="hoursBeforeUnavailable && current.visibility === 'HOURS_BEFORE' ? 'true' : null">
+                    <option value="ALWAYS">Siempre</option>
+                    <option value="ON_CONFIRMATION">Al confirmar asistencia</option>
+                    <option value="HOURS_BEFORE" [disabled]="hoursBeforeUnavailable">Horas antes</option>
+                  </select>
+                  @if (hoursBeforeUnavailable) {
+                    <p class="small" id="visibility-hint">{{ visibilityRequiresStartTime }}</p>
+                  }
+                  @if (current.visibility === 'HOURS_BEFORE') {
+                    <label for="hours-before">Horas antes</label>
+                    <input id="hours-before" type="number" min="1" step="1" formControlName="hoursBefore" required>
+                  }
+                }
+              </section>
+              <section class="section">
+                <h3>Fecha y respuestas</h3>
+                <label for="event-type">Tipo de evento</label>
+                <select id="event-type" formControlName="eventType">
+                  <option value="FIXED_DATE">Fecha definida</option><option value="DATE_POLL">Fecha por definir</option>
+                </select>
+                @if (current.eventType === 'FIXED_DATE') {
+                  <div class="fields">
+                    <div><label for="start-date">Fecha de inicio</label><input id="start-date" type="date" formControlName="startDate" required></div>
+                    <div>
+                      <label for="start-time">Hora de inicio (opcional)</label>
+                      <input id="start-time" type="time" step="1" formControlName="startTime">
+                      @if (current.startTime) {
+                        <button type="button" class="link" (click)="setup.controls.startTime.setValue('')">Quitar hora de inicio</button>
+                      }
+                    </div>
+                    <div>
+                      <label for="end-date">Fecha de finalización (opcional)</label>
+                      <input id="end-date" type="date" formControlName="endDate">
+                      @if (current.endDate) {
+                        <button type="button" class="link" (click)="setup.controls.endDate.setValue('')">Quitar fecha de finalización</button>
+                      }
+                    </div>
+                    <div>
+                      <label for="end-time">Hora de finalización (opcional)</label>
+                      <input id="end-time" type="time" step="1" formControlName="endTime">
+                      @if (current.endTime) {
+                        <button type="button" class="link" (click)="setup.controls.endTime.setValue('')">Quitar hora de finalización</button>
+                      }
+                    </div>
+                  </div>
+                  <h4>Opciones de respuesta</h4>
+                  <p>El invitado elegirá una opción. Marca las que cuentan como asistencia.</p>
+                  <div formArrayName="options">
+                    @for (row of setup.controls.options.controls; track row; let index = $index) {
+                      <div class="choice-row fixed" [formGroupName]="index">
+                        <input formControlName="label" [attr.aria-label]="'Opción ' + (index + 1)" required>
+                        <label class="check"><input type="checkbox" formControlName="countsAsAttendance" [attr.aria-label]="'Asistencia, opción ' + (index + 1)">Asistencia</label>
+                        <button type="button" [disabled]="setup.controls.options.length <= 2" (click)="removeRow('options', index)"
+                                [attr.aria-label]="'Eliminar opción ' + (index + 1)">×</button>
+                      </div>
+                    }
+                  </div>
+                  <button type="button" (click)="addOption()" [disabled]="setup.controls.options.length >= maxOptions">＋ Añadir opción</button>
+                } @else {
+                  <h4>Fechas propuestas</h4>
+                  <p>El invitado podrá seleccionar varias fechas o ninguna. La hora de inicio es opcional.</p>
+                  <div formArrayName="candidates">
+                    @for (row of setup.controls.candidates.controls; track row; let index = $index) {
+                      <div class="choice-row" [formGroupName]="index">
+                        <input type="date" formControlName="date" [attr.aria-label]="'Fecha candidata ' + (index + 1)" required>
+                        <input type="time" step="1" formControlName="startTime" [attr.aria-label]="'Hora opcional, fecha ' + (index + 1)">
+                        <button type="button" [disabled]="setup.controls.candidates.length <= 2" (click)="removeRow('candidates', index)"
+                                [attr.aria-label]="'Eliminar fecha ' + (index + 1)">×</button>
+                        @if (current.candidates[index].startTime) {
+                          <button type="button" class="link clear-candidate-time" (click)="row.controls.startTime.setValue('')"
+                                  [attr.aria-label]="'Quitar hora de la fecha candidata ' + (index + 1)">Quitar hora</button>
+                        }
+                      </div>
+                    }
+                  </div>
+                  <button type="button" (click)="addCandidate()" [disabled]="setup.controls.candidates.length >= maxDates">＋ Añadir fecha</button>
+                }
+              </section>
+              <section class="section">
+                <h3>Plazo y configuración</h3>
+                <label for="deadline">Plazo de respuesta {{ current.eventType === 'DATE_POLL' ? '(obligatorio)' : '(opcional)' }}</label>
+                <input id="deadline" type="datetime-local" step="1" formControlName="deadline" [required]="current.eventType === 'DATE_POLL'">
+                @if (current.eventType === 'FIXED_DATE') {
+                  <label class="check"><input type="checkbox" formControlName="allowComment">Permitir comentarios</label>
+                }
+                <label class="check"><input type="checkbox" formControlName="allowResponseChange">Permitir cambiar la respuesta</label>
+              </section>
+              <div class="footer">
+                <span class="muted">Se guardará como borrador</span>
+                @if (uncertainCreation()) {
+                  <a class="button" routerLink="/events">Ir a Mis eventos</a>
+                } @else {
+                  <button type="submit" class="primary" [disabled]="needsReload()">{{ saved ? 'Guardar y continuar' : 'Crear evento y continuar' }} →</button>
+                }
+              </div>
+            </fieldset>
+          </form>
+        }
+        @case (2) {
+          <h2 id="stage-heading" tabindex="-1">Añade a tus invitados</h2>
+          <p>Incorpora personas directamente o habilita un enlace de inscripción.</p>
+          <section class="section">
+            <h3>Invitación directa</h3>
+            <form [formGroup]="invitee" (ngSubmit)="putGuest()" novalidate>
+              <fieldset [disabled]="busy() || batchNeedsCheck() || needsReload()">
+                <label for="guest-name">Nombre</label>
+                <input id="guest-name" formControlName="name" placeholder="Nombre del invitado">
+                <label for="guest-email">Correo electrónico</label>
+                <input id="guest-email" type="email" formControlName="email" placeholder="nombre@ejemplo.com">
+                <gtog-international-phone fieldId="guest-phone" formControlName="phone" />
+                <p class="muted">Nombre y al menos un medio de contacto.</p>
+                @if (guestError()) { <p class="field-error" role="alert">{{ guestError() }}</p> }
+                <button type="submit" [disabled]="editing() === null && queued().length >= maxBatch">
+                  {{ editing() === null ? '＋ Añadir a la lista' : 'Guardar fila' }}
+                </button>
+                @if (editing() !== null || invitee.dirty) {
+                  <button type="button" class="link" (click)="clearGuestForm()">Cancelar fila</button>
+                }
+              </fieldset>
+            </form>
+            @for (guest of guests(); track guest.id) {
+              <div class="line">
+                <strong>{{ guest.name }}</strong>
+                @if (guest.email) { <p>{{ guest.email }}</p> }
+                @if (guest.phoneE164) { <p>{{ guest.phoneE164 }}</p> }
+                <span class="muted">Guardado</span>
+              </div>
+            }
+            @for (guest of queued(); track guest; let index = $index) {
+              <div class="line">
+                <strong>{{ guest.name }}</strong>
+                @if (guest.email) { <p>{{ guest.email }}</p> }
+                @if (guest.phone) { <p>{{ guest.phone }}</p> }
+                @for (message of guestMessages(index); track $index) { <p class="field-error">{{ message }}</p> }
+                <button type="button" [disabled]="busy() || batchNeedsCheck() || needsReload()" (click)="editGuest(index)">Editar</button>
+                <button type="button" [disabled]="busy() || batchNeedsCheck() || needsReload()" (click)="removeGuest(index)">Quitar</button>
+              </div>
+            }
+          </section>
+          <section class="section">
+            <h3>Inscripción pública</h3>
+            <label class="check">
+              <input #publicLink type="checkbox" [checked]="publicEnabled()" [disabled]="busy() || needsReload()"
+                     (change)="publicEnabled.set(publicLink.checked)">
+              Permitir que las personas se inscriban mediante enlace
+            </label>
+            <p>El enlace solo estará disponible al publicar. El cupo lo establece el servidor.</p>
+          </section>
+          <div class="footer">
+            <button type="button" (click)="advance(1)" [disabled]="busy() || batchNeedsCheck() || needsReload()">← Atrás</button>
+            @if (batchNeedsCheck()) {
+              <button type="button" (click)="checkGuests()" [disabled]="busy()">Comprobar invitados guardados</button>
+            } @else {
+              <button type="button" class="primary" (click)="saveGuests()" [disabled]="busy() || needsReload()">Continuar a publicación →</button>
+            }
+          </div>
+        }
+        @case (3) {
+          <h2 id="stage-heading" tabindex="-1">Revisa y publica</h2>
+          @if (saved) {
+            <gtog-event-preview [event]="saved" [guestState]="{ kind: 'loaded', value: guests() }"
+                                [publicLimit]="publicLimit()" />
+            <div class="footer review-actions">
+              <div class="actions">
+                <button type="button" (click)="advance(2)" [disabled]="busy() || needsReload()">Editar invitados</button>
+                <button type="button" (click)="advance(1)" [disabled]="busy() || needsReload()">Editar evento</button>
+              </div>
+              <button type="button" class="primary" (click)="publish()" [disabled]="busy() || needsReload()">Publicar evento</button>
+            </div>
+          }
+        }
+        @case (4) {
+          <div class="success-icon" aria-hidden="true">✓</div>
+          <h2 id="stage-heading" tabindex="-1">¡Tu evento está publicado!</h2>
+          <p>Ya tienes todo preparado. Es hora de invitar a tus invitados.</p>
+          <section class="section">
+            <h3>Enviar invitaciones</h3>
+            <p>Correo, WhatsApp asistido o enlace individual.</p>
+            @if (publicUrl(); as url) {
+              <p class="notice success">Enlace público de inscripción<br>{{ url }}</p>
+            } @else if (publicLinkUnavailable()) {
+              <p class="notice">No se pudo consultar el enlace público.</p>
+              <button type="button" [disabled]="busy()" (click)="readPublicLink()">Volver a consultar</button>
+            }
+            <div class="actions">
+              <button type="button" class="primary" disabled aria-describedby="send-availability">Enviar invitaciones</button>
+              <a class="button" [routerLink]="['/events', saved?.id]">Ir al evento</a>
+            </div>
+            <p class="small" id="send-availability">El envío se habilitará en el bloque de convocatoria.</p>
+          </section>
+        }
+      }
+    }
+  </section>
+  @if (step() !== 3) {
+    <aside class="card summary" aria-label="Resumen del evento">
+      <div class="poster" aria-hidden="true">♡</div>
+      <p class="muted">TU EVENTO</p>
+      <h2>{{ current.title || 'Nuevo evento' }}</h2>
+      @if (current.description) { <p>{{ current.description }}</p> }
+      <dl>
+        <dt>Modalidad</dt><dd>{{ current.modality === 'ONLINE' ? 'En línea' : 'Presencial' }}</dd>
+        <dt>Fecha</dt><dd>
+          @if (current.eventType === 'DATE_POLL') {
+            {{ current.candidates.length }} fechas propuestas
+          } @else {
+            {{ current.startDate ? formatEventDate(current.startDate, current.startTime) : 'Por indicar' }}
+          }
+        </dd>
+        <dt>Invitados</dt><dd>{{ guests().length + queued().length }} añadidos</dd>
+        <dt>Inscripción pública</dt><dd>{{ publicEnabled() ? (step() === 4 ? 'Habilitada' : 'Disponible al publicar') : 'Desactivada' }}</dd>
+      </dl>
+    </aside>
+  }
+</div>

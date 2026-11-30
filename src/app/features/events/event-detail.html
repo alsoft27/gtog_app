@@ -19,78 +19,17 @@
   }
   @case ('loaded') {
     @let event = load.value;
-    <div class="heading">
-      <h1>{{ event.title }}</h1>
-      <span class="pill">{{ statusLabels[event.status] }}</span>
-    </div>
-    <p>{{ typeLabels[event.eventType] }} · {{ modalityLabels[event.modality] }}</p>
-
-    @if (deferred) {
-      <p class="notice">
-        {{ deferred === 'draft' ? 'La edición del borrador estará disponible en el bloque de creación.' :
-          'La gestión del evento se incorporará en un bloque posterior.' }}
-      </p>
-    } @else if (event.status === 'DRAFT') {
-      <a class="button primary event-action" [routerLink]="['/events', event.id, 'edit-draft']">Continuar borrador</a>
-    } @else if (event.status === 'PUBLISHED') {
-      <a class="button primary event-action" [routerLink]="['/events', event.id, 'manage']">Gestionar evento</a>
-    }
-
-    <div class="detail-layout">
-      <section class="card">
-        <h2>Datos generales</h2>
-        @if (event.description) {
-          <p class="long-text">{{ event.description }}</p>
+    <section class="card detail-card">
+      <gtog-event-preview [event]="event" [showStatus]="true" [guestState]="load.guestState"
+                          [publicLimit]="load.publicLimit" [publicLink]="load.publicLink">
+        @if (deferred) {
+          <p class="notice detail-action">La gestión del evento se incorporará en un bloque posterior.</p>
+        } @else if (event.status === 'DRAFT') {
+          <a class="button primary detail-action" [routerLink]="['/events', event.id, 'edit-draft']">Continuar borrador</a>
+        } @else if (event.status === 'PUBLISHED') {
+          <a class="button primary detail-action" [routerLink]="['/events', event.id, 'manage']">Gestionar evento</a>
         }
-        <dl>
-          <div><dt>Zona horaria</dt><dd>{{ event.timeZone }}</dd></div>
-          @if (event.eventType === 'FIXED_DATE') {
-            @if (event.startsAt) {
-              <div><dt>Inicio</dt><dd>{{ formatDate(event.startsAt) }}</dd></div>
-            }
-            @if (event.endsAt) {
-              <div><dt>Fin</dt><dd>{{ formatDate(event.endsAt) }}</dd></div>
-            }
-          }
-          @if (event.responseDeadline) {
-            <div><dt>Plazo de respuesta</dt><dd>{{ formatDate(event.responseDeadline) }}</dd></div>
-          }
-          @if (event.venue; as venue) {
-            <div><dt>Lugar</dt><dd>{{ venue.placeName }}</dd></div>
-            <div><dt>Dirección</dt><dd>{{ venue.address }}</dd></div>
-            @if (venue.directions) {
-              <div><dt>Indicaciones</dt><dd class="long-text">{{ venue.directions }}</dd></div>
-            }
-          }
-          @if (event.onlineAccess; as online) {
-            <div><dt>Plataforma</dt><dd>{{ online.platform }}</dd></div>
-          }
-          @if (event.status === 'CANCELLED' && event.cancellationReason) {
-            <div><dt>Motivo de cancelación</dt><dd class="long-text">{{ event.cancellationReason }}</dd></div>
-          }
-        </dl>
-      </section>
-
-      <section class="card">
-        @if (event.eventType === 'DATE_POLL') {
-          <h2>Fechas propuestas</h2>
-          <ul>
-            @for (candidate of event.datePoll?.candidateDates; track candidate.id) {
-              <li>
-                <time [attr.datetime]="candidate.date">{{ candidate.date }}</time>
-                · {{ candidate.startTime ?? 'Sin hora' }}
-              </li>
-            }
-          </ul>
-        } @else {
-          <h2>Opciones de respuesta</h2>
-          <ul>
-            @for (option of event.responseOptions; track option.id) {
-              <li>{{ option.label }}</li>
-            }
-          </ul>
-        }
-      </section>
-    </div>
+      </gtog-event-preview>
+    </section>
   }
 }

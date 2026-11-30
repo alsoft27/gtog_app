@@ -23,19 +23,24 @@ export function visibleEvents(events: readonly EventSummaryResponse[], filters: 
     filtered.sort((left, right) => sortByTitle.compare(left.title, right.title));
   } else if (filters.order === 'start') {
     filtered.sort((left, right) => {
-      const leftStart = left.eventType === 'FIXED_DATE' ? left.startsAt : null;
-      const rightStart = right.eventType === 'FIXED_DATE' ? right.startsAt : null;
-      if (!leftStart) return rightStart ? 1 : 0;
-      if (!rightStart) return -1;
-      return leftStart.localeCompare(rightStart);
+      if (!left.startDate) return right.startDate ? 1 : 0;
+      if (!right.startDate) return -1;
+      const dateOrder = left.startDate.localeCompare(right.startDate);
+      if (dateOrder) return dateOrder;
+      if (!left.startTime) return right.startTime ? 1 : 0;
+      if (!right.startTime) return -1;
+      return left.startTime.localeCompare(right.startTime);
     });
   }
   return filtered;
 }
 
 export function formatLocalDateTime(value: string): string {
-  // Es hora civil del evento. La proyección del listado no incluye zona ni instante.
   return value.replace('T', ' · ');
+}
+
+export function formatEventDate(date: string, time?: string): string {
+  return time ? date + ' · ' + time : date;
 }
 
 export function dashboardTotals(events: readonly EventSummaryResponse[]) {

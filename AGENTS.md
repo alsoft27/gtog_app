@@ -18,6 +18,18 @@ Todas las rutas siguientes son relativas a la raíz del repositorio.
 
 OpenAPI gobierna el contrato HTTP; los modelos y casos de uso gobiernan las reglas de negocio; el prototipo v6 y el sistema de diseño gobiernan la presentación. Si existen discrepancias, documentarlas y consultar al usuario antes de resolverlas mediante cambios de contrato, alcance o diseño. No deducir reglas de negocio de la lógica simulada.
 
+## Sincronización documental con el backend
+
+Ante cambios funcionales o contractuales del backend, seguir este orden:
+
+1. Sincronizar íntegramente la documentación de referencia procedente del backend.
+2. Verificar su integridad frente a los originales mediante SHA-256 y actualizar el manifiesto documental.
+3. Comparar las versiones y analizar el impacto de los cambios en Angular.
+4. Actualizar la documentación propia del frontend afectada.
+5. Implementar y verificar las adaptaciones.
+
+El backend es la fuente de verdad del contrato API y de las reglas de negocio.
+
 ## Reglas obligatorias
 - Prototipo v6 es referencia visual; reproducir la interfaz, no su lógica de demo. No incluir controles de demostración, datos ficticios ni links inventados en producción.
 - Usar el logo PNG oficial extraído de v5; no redibujar, alterar proporciones ni duplicar wordmark. Claro por defecto, luna única accesible (activa=oscuro), persistir solo preferencia visual. Sin automático. Mobile-first. Usar Inter en toda la interfaz, con pesos 400/500/600/700/800 y fallback system-ui, sans-serif; mantener intacta la tipografía del logotipo.
