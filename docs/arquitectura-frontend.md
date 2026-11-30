@@ -45,6 +45,8 @@ La creación mantiene fechas y horas en controles separados y los envía como ca
 
 La vista previa y el detalle comparten `EventPreview` como componente de presentación. Cada pantalla carga y entrega sus datos y conserva sus acciones por separado.
 
+La gestión se carga bajo demanda en `/events/:id/manage` y reutiliza `EventPreview` para consulta. Comparte los campos de opciones y candidatas con el asistente, y la identidad visual del invitado con el detalle. `EventWriteApi` integra las mutaciones del anfitrión. La gestión lee del panel privado una proyección de contactos, opciones usadas y alta pública. Los formularios y las confirmaciones viven en la pantalla de gestión.
+
 La creación presencial no depende de ningún proveedor. En el bloque 7, encapsular la búsqueda del lugar del invitado detrás de una interfaz común. Mapbox es el primer proveedor previsto. Normalizar la consulta a nombre y dirección, mantener resultados de corta duración fuera de la persistencia del backend y mostrar un marcador solo si se identifica una coincidencia fiable. Las rutas con token deben aplicar la política de referente; el proveedor solo necesita datos del lugar.
 
 ## Pruebas y build

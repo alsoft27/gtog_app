@@ -4,6 +4,7 @@ import { AuthSession } from '../auth/auth-session';
 import { requireSession } from '../auth/session-guard';
 import { EventsLayout } from './events-layout';
 import { type EventCreation } from './creation/event-creation';
+import { type EventManagement } from './management/event-management';
 
 const requireVerifiedEmail: CanActivateFn = () =>
   inject(AuthSession).user()?.emailVerified === true ||
@@ -11,6 +12,7 @@ const requireVerifiedEmail: CanActivateFn = () =>
 
 const wizard = () => import('./creation/event-creation').then(({ EventCreation }) => EventCreation);
 const canLeaveWizard: CanDeactivateFn<EventCreation> = (page) => page.canLeave();
+const canLeaveManagement: CanDeactivateFn<EventManagement> = (page) => page.canLeave();
 
 const eventDetail = () => import('./event-detail').then(({ EventDetail }) => EventDetail);
 
@@ -27,7 +29,11 @@ export const eventRoutes: Routes = [{
       loadComponent: wizard,
     },
     { path: ':id/edit-draft', canDeactivate: [canLeaveWizard], loadComponent: wizard },
-    { path: ':id/manage', data: { deferred: 'management' }, loadComponent: eventDetail },
+    {
+      path: ':id/manage',
+      canDeactivate: [canLeaveManagement],
+      loadComponent: () => import('./management/event-management').then(({ EventManagement }) => EventManagement),
+    },
     { path: ':id', loadComponent: eventDetail },
   ],
 }];

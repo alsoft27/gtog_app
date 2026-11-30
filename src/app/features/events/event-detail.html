@@ -22,10 +22,9 @@
     <section class="card detail-card">
       <gtog-event-preview [event]="event" [showStatus]="true" [guestState]="load.guestState"
                           [publicLimit]="load.publicLimit" [publicLink]="load.publicLink">
-        @if (deferred) {
-          <p class="notice detail-action">La gestión del evento se incorporará en un bloque posterior.</p>
-        } @else if (event.status === 'DRAFT') {
+        @if (event.status === 'DRAFT') {
           <a class="button primary detail-action" [routerLink]="['/events', event.id, 'edit-draft']">Continuar borrador</a>
+          <a class="button detail-action" [routerLink]="['/events', event.id, 'manage']">Gestionar evento</a>
         } @else if (event.status === 'PUBLISHED') {
           <a class="button primary detail-action" [routerLink]="['/events', event.id, 'manage']">Gestionar evento</a>
         }

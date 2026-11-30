@@ -135,20 +135,7 @@
     <ul class="guest-list" id="review-guest-list">
       @for (guest of visibleGuests(); track guest.id) {
         <li class="guest">
-          <span class="avatar" aria-hidden="true">{{ initials(guest.name) }}</span>
-          <div class="guest-info">
-            <strong>{{ guest.name }}</strong>
-            @if (guest.email) {
-              <span class="contact"><svg aria-hidden="true"><use href="brand/event-preview.svg#mail"/></svg>
-                <span><span class="visually-hidden">Correo: </span>{{ guest.email }}</span>
-              </span>
-            }
-            @if (guest.phoneE164) {
-              <span class="contact"><svg aria-hidden="true"><use href="brand/event-preview.svg#phone"/></svg>
-                <span><span class="visually-hidden">Teléfono: </span>{{ guest.phoneE164 }}</span>
-              </span>
-            }
-          </div>
+          <gtog-event-guest-identity [guest]="guest" />
         </li>
       }
     </ul>

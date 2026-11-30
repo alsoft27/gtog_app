@@ -16,8 +16,6 @@ export class EventDetail {
   private readonly api = inject(EventsApi);
   private readonly route = inject(ActivatedRoute);
   private readonly reload = new Subject<void>();
-  private readonly deferredRoute: unknown = this.route.snapshot.data['deferred'];
-  protected readonly deferred = this.deferredRoute === 'management';
 
   protected readonly state = toSignal(this.route.paramMap.pipe(
     map((params) => params.get('id') ?? ''),

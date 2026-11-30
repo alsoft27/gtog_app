@@ -8,8 +8,9 @@
 | 1 · Inicialización y fundaciones visuales | Cerrado y aprobado | Builds de producción y visual correctos, ocho pruebas unitarias en verde y validación visual manual aprobada expresamente por el titular. |
 | 2 · Cuenta | Cerrado y aprobado | Builds correctos y 30 pruebas unitarias en verde. El titular completó la validación funcional y visual y aprobó el resultado. |
 | 3 · Dashboard y detalle | Cerrado y aprobado | Builds correctos y 42 pruebas unitarias en verde. El titular aprobó la revisión manual. Las tarjetas, los filtros y el detalle con eventos reales se comprobarán durante la validación del bloque 4. |
-| 4 · Creación | Validación funcional y revisión visual del resumen realizadas por el titular. Pendiente de aprobación visual definitiva | Detalle alineado con el resumen. Builds de producción y visual, tipado y 82 pruebas unitarias correctos. Logotipos oficiales aplazados. |
-| 5–8 | Pendientes | Validar y aprobar el bloque 4 antes de continuar. |
+| 4 · Creación | Cerrado y aprobado por el titular | Validación funcional y visual completa. Implementación consolidada en `59e1007`. Builds de producción y visual, tipado y 82 pruebas unitarias correctos. |
+| 5 · Gestión | Cerrado y aprobado por el titular | Validación funcional y visual completa. Builds de producción y visual, tipado y 91 pruebas unitarias correctos. |
+| 6–8 | Pendientes | El titular autorizó iniciar el bloque 6. |
 
 ## Decisiones vigentes
 
@@ -176,7 +177,7 @@ El titular validó visualmente el resumen y solicitó aplicar la misma presentac
 
 `EventsApi` comparte la lectura de invitados y la validación de la URL pública. El detalle muestra el cupo cuando corresponde y presenta la URL como texto cuando el servidor la entrega para un evento publicado con inscripción habilitada. Las lecturas complementarias tienen estados propios para que sus fallos no oculten la información del evento. El dashboard y las tarjetas del listado quedan fuera de este ajuste.
 
-La compilación de producción, la de escenarios visuales, el tipado de aplicación, visual y pruebas y las 82 pruebas unitarias en 13 archivos fueron correctos. La revisión en navegador del detalle queda pendiente.
+La compilación de producción, la de escenarios visuales, el tipado de aplicación, visual y pruebas y las 82 pruebas unitarias en 13 archivos fueron correctos. El titular confirmó la validación funcional y visual completa y aprobó definitivamente el bloque 4.
 
 #### Recursos de plataformas pendientes
 
@@ -190,7 +191,7 @@ El titular aplazó los cinco logotipos oficiales. Selector, resumen y detalle us
 | Webex | `webex.svg` | [Guía de marca de Webex](https://www.cisco.com/c/dam/cdc/partner-program-builder/Webex-partner-cobranding-guidelinesV2.pdf) |
 | Discord | `discord.svg` | [Kit de Discord, sección Symbol](https://discord.com/branding) |
 
-#### Revisión visual pendiente
+#### Revisión visual realizada por el titular
 
 1. Compara el detalle presencial y online con el resumen aprobado. Revisa títulos y textos largos, horarios parciales, candidatas y el icono neutro junto al nombre de la plataforma en móvil y escritorio, en ambos temas.
 2. Comprueba el estado, las acciones disponibles y, si hay un evento cancelado, su motivo. Revisa la lista vacía y una lista de seis o más invitados con distintos contactos.
@@ -203,3 +204,41 @@ El titular aplazó los cinco logotipos oficiales. Selector, resumen y detalle us
 3. Revisa el formulario presencial con solo los tres campos. Guarda y publica con solo nombre y dirección. Si existe un borrador con metadatos, edita las indicaciones y comprueba que se conservan. Cambia el lugar o la dirección y verifica que el servidor los descarta.
 4. Añade invitados con número local y pegado internacional. Busca por país y por prefijo. Comprueba España por defecto, recuperación de otro prefijo al editar y ausencia de teléfono en una fila con solo correo. Continúa con lote y publicación y verifica que el enlace aparece tras publicar.
 5. Revisa foco, espaciado y ausencia de desbordamiento en móvil y escritorio, en ambos temas. En Mis eventos prueba tarjetas, contadores, filtros, búsqueda, orden y detalle con los eventos reales de ambos tipos.
+
+## Bloque 5 · Gestión
+
+La implementación aprobada del bloque 4 ya estaba consolidada en `59e1007`, «feat: implementar la creación y unificar el detalle de eventos». La aprobación definitiva se registra en este documento. La gestión se abre desde el detalle del evento en `/events/:id/manage`.
+
+- Datos generales reutiliza `EventPreview`. En borrador, «Editar datos generales» abre el mismo asistente en `/events/:id/edit-draft?paso=configurar` con las reglas de fecha parcial, ubicación y visibilidad existentes.
+- Opciones y candidatas reutilizan `ScheduleFields`. Se conservan los IDs. En publicado, una opción usada permite cambiar su etiqueta y conserva su clasificación. Un cambio real de candidatas requiere confirmación por la invalidez de las respuestas vigentes. Reordenar conserva las respuestas y la revisión. Un conflicto exige recargar.
+- Invitados reutiliza `InternationalPhoneField` y la identidad visual compartida con el resumen. Permite alta individual o en lote, edición, eliminación con confirmación, búsqueda y filtro por origen. Un invitado de enlace público puede quedarse sin datos de contacto. Si tiene una respuesta vigente, se advierte y se envía la confirmación de borrado. Ante un resultado incierto se pide recargar y contrastar lo persistido antes de repetir.
+- Enlace público muestra las inscripciones y el cupo del servidor. Permite cambiar la intención en borrador, o activar y revocar con confirmación en publicado. La copia usa la URL de mismo origen construida a partir de la ruta válida que devuelve el backend.
+- La cancelación tiene confirmación irreversible y motivo opcional. Solo está disponible en publicado. Los estados cancelado y finalizado se consultan en lectura. El contrato carece de una señal para anticipar si un publicado con fecha fija admite cambiar su plazo. El backend valida si el inicio ya pasó y puede responder 409. La gestión no calcula permisos a partir del reloj local.
+
+### API
+
+| Sección | Operaciones |
+|---|---|
+| Consulta | `GET /api/events/{id}`, `GET …/dashboard`, `GET …/public-invitation` cuando corresponde. |
+| Datos y respuestas | `PUT /api/events/{id}` en el asistente, `PUT …/response-options`, `PUT …/candidate-dates`, `PUT …/response-deadline`. |
+| Invitados | `POST …/guests`, `POST …/guests/batch`, `PUT …/guests/{guestId}`, `DELETE …/guests/{guestId}`. |
+| Inscripción y ciclo de vida | `PUT …/public-invitation`, `POST …/cancel`. |
+
+### Validación técnica
+
+- Compilación de producción y compilación visual correctas. Comprobación de tipos correcta en aplicación, configuración visual y pruebas.
+- `npm test` con 91 pruebas correctas en 14 archivos. Se verificaron los permisos por estado, las peticiones y el refresco de datos, los controles de opciones usadas, la revisión de candidatas, la gestión de invitados, la revocación y la cancelación.
+- El manifiesto documental se verificó con SHA-256. Las pruebas de integración con el backend real y la revisión en navegador corresponden a la validación manual.
+
+### Validación manual realizada
+
+El titular completó satisfactoriamente la validación funcional y visual y aprobó el bloque 5.
+
+1. Abre un borrador presencial y otro online. Entra en gestión, edita los datos generales en el asistente y comprueba que el ID y los datos se conservan. En publicado, revisa que los datos generales se consultan en lectura.
+2. En un publicado de fecha fija, cambia la etiqueta de una opción usada e intenta editar o eliminar esa opción. Prueba el plazo antes y después del inicio. Comprueba que un conflicto no cambia el estado del evento.
+3. En una consulta publicada con respuestas, reordena las candidatas y verifica que se conservan. Cambia la fecha o quita una hora e inspecciona la confirmación y la ronda resultante. Abre la misma consulta en dos sesiones para comprobar el 409 con una revisión obsoleta.
+4. Añade invitados individuales y en lote. Comprueba mensajes por fila duplicada, contactos con número internacional, búsqueda y filtro por origen. Edita un invitado público sin contactos y elimina un invitado con respuesta vigente. Prueba cancelar la confirmación y luego confirmar.
+5. Habilita la intención del enlace en borrador. En publicado, verifica cupo, número de inscripciones, copia, revocación y reactivación. Comprueba que el enlace nuevo es distinto y los inscritos siguen presentes. Cancela un publicado y revisa la pantalla de lectura y su motivo.
+6. Revisa navegación, foco, textos largos y acciones en móvil y escritorio, en ambos temas.
+
+Siguen pendientes el rechazo de la contraseña actual al restablecerla, los logotipos oficiales de las plataformas, Mapbox en el bloque 7 y la transición automática a `FINISHED`.

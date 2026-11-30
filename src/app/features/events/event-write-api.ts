@@ -1,14 +1,18 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { catchError, map, throwError, type Observable } from 'rxjs';
-import { apiStatus } from '../../../core/http/api-errors';
-import { AuthSession } from '../../auth/auth-session';
-import { isGuestList, isPublicInvitation, toSavedGuest } from '../event-invitations';
-import { eventsUrl, isEventDetail } from '../events-api';
-import { type DraftPayload, type GuestInput, createBody } from './draft-model';
+import { apiStatus } from '../../core/http/api-errors';
+import { AuthSession } from '../auth/auth-session';
+import { type DraftPayload, type GuestInput, createBody } from './creation/draft-model';
+import { isGuestList, isPublicInvitation, isSavedGuest, toSavedGuest } from './event-invitations';
+import { eventsUrl, isEventDetail } from './events-api';
+
+function guestBody({ name, email, phone }: GuestInput) {
+  return { name, email: email || null, phone: phone || null };
+}
 
 @Injectable({ providedIn: 'root' })
-export class DraftApi {
+export class EventWriteApi {
   private readonly http = inject(HttpClient);
   private readonly session = inject(AuthSession);
 
@@ -30,11 +34,32 @@ export class DraftApi {
 
   addGuests(id: string, guests: readonly GuestInput[]) {
     return this.write('POST', this.url(id, '/guests/batch'), {
-      guests: guests.map(({ name, email, phone }) => ({ name, email: email || null, phone: phone || null })),
+      guests: guests.map(guestBody),
     }, 201, isGuestList).pipe(map((saved) => {
       if (saved.length !== guests.length) throw new Error('Respuesta de lote incompleta');
       return saved.map(toSavedGuest);
     }));
+  }
+
+  addGuest(id: string, guest: GuestInput) {
+    return this.write('POST', this.url(id, '/guests'), guestBody(guest), 201, isSavedGuest);
+  }
+
+  updateGuest(id: string, guestId: string, guest: GuestInput) {
+    return this.write('PUT', this.guestUrl(id, guestId), guestBody(guest), 200, isSavedGuest);
+  }
+
+  deleteGuest(id: string, guestId: string, confirmResponse: boolean) {
+    const suffix = confirmResponse ? '?confirmDeleteResponse=true' : '';
+    return this.write('DELETE', this.guestUrl(id, guestId) + suffix, null, 204, (body): body is null => body === null);
+  }
+
+  changeDeadline(id: string, responseDeadline: string | null) {
+    return this.write('PUT', this.url(id, '/response-deadline'), { responseDeadline }, 200, isEventDetail);
+  }
+
+  cancel(id: string, reason: string) {
+    return this.write('POST', this.url(id, '/cancel'), { reason: reason || null }, 200, isEventDetail);
   }
 
   setPublicInvitation(id: string, enabled: boolean) {
@@ -49,8 +74,13 @@ export class DraftApi {
     return eventsUrl + '/' + encodeURIComponent(id) + suffix;
   }
 
+  private guestUrl(id: string, guestId: string) {
+    return this.url(id, '/guests/' + encodeURIComponent(guestId));
+  }
+
   private write<T>(
-    method: 'POST' | 'PUT', url: string, body: unknown, status: number, isExpected: (value: unknown) => value is T,
+    method: 'POST' | 'PUT' | 'DELETE', url: string, body: unknown, status: number,
+    isExpected: (value: unknown) => value is T,
   ) {
     return this.http.request<unknown>(method, url, { body, observe: 'response' }).pipe(
       map((response) => {

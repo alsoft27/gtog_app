@@ -40,7 +40,7 @@ svg {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.badges svg, .contact svg, .candidate-time svg { width: 15px; height: 15px; }
+.badges svg, .candidate-time svg { width: 15px; height: 15px; }
 .schedule { display: flex; flex-wrap: wrap; gap: 10px 22px; margin: 0; }
 .schedule dt { color: var(--muted); font-size: 12px; }
 .schedule dd { margin: 3px 0 0; font-weight: 700; }
@@ -63,7 +63,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 .candidate-list li, .candidate-list time, .candidate-time { display: flex; align-items: center; gap: 8px; }
 .candidate-list li { flex-wrap: wrap; justify-content: space-between; border: 1px solid var(--border); border-radius: 10px; padding: 7px; }
 .candidate-list time { min-inline-size: 0; }
-.candidate-list time strong, .avatar { display: grid; place-items: center; flex: 0 0 34px; height: 34px; background: var(--soft); }
+.candidate-list time strong { display: grid; place-items: center; flex: 0 0 34px; height: 34px; background: var(--soft); }
 .candidate-list time strong { border-radius: 8px; font-size: 16px; }
 .candidate-date { display: grid; }
 .candidate-date b { text-transform: capitalize; }
@@ -73,10 +73,6 @@ ul { margin: 0; padding: 0; list-style: none; }
 .count { margin-inline-start: auto; padding: 3px 9px; background: var(--soft); border-radius: 20px; font-size: 13px; }
 .guest-list { display: grid; gap: 8px; }
 .guest { display: flex; align-items: flex-start; gap: 10px; padding: 10px; border: 1px solid var(--border); border-radius: 10px; }
-.avatar { border-radius: 50%; font-size: 12px; font-weight: 800; }
-.guest-info { display: grid; gap: 3px; min-inline-size: 0; }
-.contact { display: flex; align-items: start; gap: 6px; color: var(--muted); font-size: 13px; }
-.contact svg { margin-block-start: 2px; }
 .guest-toggle { margin-block-start: 10px; }
 .public-panel { background: var(--soft); }
 .public-disabled { margin-block: 0; }

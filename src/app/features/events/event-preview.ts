@@ -1,5 +1,6 @@
 import { Component, computed, input, signal } from '@angular/core';
 import { PlatformIdentity } from '../../shared/platform/platform-identity';
+import { EventGuestIdentity } from './event-guest-identity';
 import { type SavedGuest } from './event-invitations';
 import { formatEventDate, formatLocalDateTime } from './event-list';
 import { eventStatuses, eventTypes, modalities, type EventResponse } from './event-model';
@@ -21,7 +22,7 @@ function calendarParts(date: string) {
 
 @Component({
   selector: 'gtog-event-preview',
-  imports: [PlatformIdentity],
+  imports: [PlatformIdentity, EventGuestIdentity],
   templateUrl: './event-preview.html',
   styleUrl: './event-preview.css',
 })
@@ -45,7 +46,4 @@ export class EventPreview {
   });
   protected readonly candidates = computed(() => (this.event().datePoll?.candidateDates ?? []).map(
     (candidate) => ({ ...candidate, ...calendarParts(candidate.date) })));
-  protected initials(name: string): string {
-    return name.trim().split(/\s+/).slice(0, 2).map((part) => [...part][0] ?? '').join('').toLocaleUpperCase('es');
-  }
 }

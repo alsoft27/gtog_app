@@ -13,10 +13,11 @@ import { type EventResponse } from '../event-model';
 import { EventPreview } from '../event-preview';
 import { eventReadState } from '../event-read-state';
 import { EventsApi } from '../events-api';
-import { DraftApi } from './draft-api';
+import { EventWriteApi } from '../event-write-api';
+import { ScheduleFields, candidateRow, optionRow } from '../schedule-fields';
 import {
-  type AnswerOption, type Candidate, type GuestInput, type GuestProblem, type SetupValue,
-  guestPayload, maxBatch, maxDates, maxOptions, sameOptions, scheduleChanged, setupPayload, unconfirmedGuests, visibilityRequiresStartTime,
+  type GuestInput, type GuestProblem, type SetupValue,
+  guestPayload, maxBatch, sameOptions, scheduleChanged, setupPayload, unconfirmedGuests, visibilityRequiresStartTime,
 } from './draft-model';
 
 function defaultSetup(timeZone: string): SetupValue {
@@ -39,12 +40,12 @@ const guestErrors: Readonly<Record<string, string>> = {
 };
 
 @Component({
-  imports: [ReactiveFormsModule, RouterLink, InternationalPhoneField, PlatformField, EventPreview],
+  imports: [ReactiveFormsModule, RouterLink, InternationalPhoneField, PlatformField, EventPreview, ScheduleFields],
   templateUrl: './event-creation.html',
   styleUrls: ['../event-styles.css', './event-creation.css'],
 })
 export class EventCreation {
-  private readonly api = inject(DraftApi);
+  private readonly api = inject(EventWriteApi);
   private readonly events = inject(EventsApi);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -61,9 +62,9 @@ export class EventCreation {
     ...defaultSetup(this.timeZone),
     endTime: this.fb.nonNullable.control({ value: '', disabled: true }),
     hoursBefore: this.fb.control<number | null>(null),
-    options: this.fb.array([this.option({ label: 'Asisto', countsAsAttendance: true }),
-      this.option({ label: 'No asisto' })]),
-    candidates: this.fb.array([this.candidate(), this.candidate()]),
+    options: this.fb.array([optionRow({ label: 'Asisto', countsAsAttendance: true }),
+      optionRow({ label: 'No asisto' })]),
+    candidates: this.fb.array([candidateRow(), candidateRow()]),
   });
   protected readonly value = toSignal(this.setup.valueChanges.pipe(map(() => this.setup.getRawValue())), {
     initialValue: this.setup.getRawValue(),
@@ -96,8 +97,6 @@ export class EventCreation {
   protected readonly formatEventDate = formatEventDate;
   protected readonly visibilityRequiresStartTime = visibilityRequiresStartTime;
   protected readonly stages = ['Configurar', 'Invitados', 'Publicar'];
-  protected readonly maxOptions = maxOptions;
-  protected readonly maxDates = maxDates;
   protected readonly maxBatch = maxBatch;
 
   constructor() {
@@ -114,19 +113,6 @@ export class EventCreation {
 
   canLeave(): boolean {
     return !this.busy() || this.session.user() === null;
-  }
-
-  protected addOption(): void {
-    if (this.setup.controls.options.length < maxOptions) this.setup.controls.options.push(this.option());
-  }
-
-  protected addCandidate(): void {
-    if (this.setup.controls.candidates.length < maxDates) this.setup.controls.candidates.push(this.candidate());
-  }
-
-  protected removeRow(field: 'options' | 'candidates', index: number): void {
-    const rows = this.setup.controls[field];
-    if (rows.length > 2) rows.removeAt(index);
   }
 
   protected async saveSetup(): Promise<void> {
@@ -206,7 +192,9 @@ export class EventCreation {
       this.guests.set(loaded.guests);
       this.needsReload.set(false);
       if (loaded.event.status === 'PUBLISHED') await this.showPublished(loaded.event);
-      else if (loaded.event.status === 'DRAFT') this.advance(2);
+      else if (loaded.event.status === 'DRAFT') {
+        this.advance(this.route.snapshot.queryParamMap.get('paso') === 'configurar' ? 1 : 2);
+      }
     }, (failure) => this.fail(this.writeError(failure, 'No se pudo cargar el borrador.')));
   }
 
@@ -352,16 +340,6 @@ export class EventCreation {
     this.focus('#stage-heading');
   }
 
-  private option(row: Partial<AnswerOption> = {}) {
-    return this.fb.nonNullable.group({
-      id: row.id ?? '', label: row.label ?? '', countsAsAttendance: row.countsAsAttendance ?? false,
-    });
-  }
-
-  private candidate(row: Partial<Candidate> = {}) {
-    return this.fb.nonNullable.group({ id: row.id ?? '', date: row.date ?? '', startTime: row.startTime ?? '' });
-  }
-
   private acceptWrite(id: string, event: EventResponse): void {
     if (event.id !== id || event.status !== 'DRAFT') throw new Error('Borrador no confirmado');
     this.draft.set(event);
@@ -384,10 +362,10 @@ export class EventCreation {
       visibility: event.onlineAccess?.linkVisibility ?? 'ALWAYS', hoursBefore: event.onlineAccess?.hoursBefore ?? null,
     });
     if (event.eventType === 'FIXED_DATE') {
-      this.setup.setControl('options', this.fb.array(event.responseOptions.map((row) => this.option(row))));
+      this.setup.setControl('options', this.fb.array(event.responseOptions.map((row) => optionRow(row))));
     } else {
       const rows = event.datePoll?.candidateDates ?? [];
-      this.setup.setControl('candidates', this.fb.array(rows.map((row) => this.candidate({
+      this.setup.setControl('candidates', this.fb.array(rows.map((row) => candidateRow({
         ...row, startTime: row.startTime ?? '',
       }))));
     }

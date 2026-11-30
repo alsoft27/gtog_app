@@ -1,2 +1,3 @@
 .detail-card { margin-block-start: 12px; }
 .detail-action { margin-block: 14px 0; }
+.detail-action + .detail-action { margin-inline-start: 8px; }

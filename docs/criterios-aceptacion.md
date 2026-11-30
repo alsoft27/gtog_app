@@ -23,9 +23,9 @@ Registrar por separado la evidencia técnica automatizada y la revisión manual.
 | A17 | Opciones usadas en evento publicado | No eliminar ni cambiar countsAsAttendance de usadas; preservar ids y manejar conflicto |
 | A18 | Candidatas cambio real vs reordenar | Confirmación si invalida; pollRevision correcto; cambio deja votos anteriores fuera, reorder conserva |
 | A19 | Revisión obsoleta o candidata eliminada | 409, recarga y selección revisada por usuario, sin reenvío automático |
-| A20 | Cambio plazo FIXED antes/después inicio; DATE_POLL vencido | Permisos por contrato; DATE_POLL no permite null; cambiar candidatas no amplía plazo |
+| A20 | Cambio de plazo FIXED antes y después del inicio y DATE_POLL vencido | El servidor autoriza la edición temporal del FIXED publicado. Mostrar un conflicto sin cambiar su estado. DATE_POLL requiere plazo y cambiar candidatas no lo amplía. |
 | A21 | Invitados individuales y lote | Nombre + al menos un contacto HOST. Selector de país con bandera y prefijo buscable, España por defecto, prefijo recuperado, pegado internacional sin duplicación y teléfono vacío sin prefijo. Duplicados y límites tratados. |
-| A22 | Editar y eliminar invitado respondido | Conserva token en edición; confirmación explícita y query confirmDeleteResponse=true al borrar respuesta |
+| A22 | Editar y eliminar invitado respondido | Conserva token en edición. Confirmación explícita y query `confirmDeleteResponse=true` para borrar respuesta o disponibilidad vigente. Si se recibe un 409 por un cambio concurrente, recargar y confirmar con los datos actuales. |
 | A23 | Cancelar publicado | Confirmación irreversible, motivo si procede; lectura posterior, no escrituras |
 | A24 | Correo mezcla SENT/FAILED/SKIPPED | Cada invitado y razón visible; SENT no significa entrega; recorded=false advertido; cuota real |
 | A25 | PUBLIC_LINK con email añadido | Correo GTog nunca disponible; WhatsApp según teléfono y elegibilidad |
@@ -33,7 +33,7 @@ Registrar por separado la evidencia técnica automatizada y la revisión manual.
 | A27 | Copiar enlaces | Solo copiar; no cambia estado de envío; no log de URL |
 | A28 | Alta pública, nombre sin contacto y contacto duplicado | 201 redirige a invitación propia, cookie enviada; no revelar otros titulares |
 | A29 | alreadyJoined, cerrado, revocado, cupo agotado | CTA propia cuando proceda; no alta si canJoin=false; 404 genérico, 409 recuperable |
-| A30 | Desactivar y reactivar enlace público | Nuevo enlace, invitados previos conservados; no editar cupo desde UI |
+| A30 | Desactivar y reactivar enlace público | Confirmar revocación. Copiar el enlace publicado devuelto por el servidor, mostrando total inscrito y cupo de lectura. Reactivar genera un enlace nuevo y conserva los invitados previos. |
 | A31 | FIXED_DATE invitado nuevo, respuesta y edición | Radio por id, comentario permitido ≤500, correo opcional privado; permisos de API respetados |
 | A32 | FIXED_DATE cerrado/cancelado/404 | Lectura o error seguro; sin respuestas ajenas, sin acción de escritura |
 | A33 | DATE_POLL pendiente, múltiple y ninguna explícita | No preselección; enviar IDs/revisión; [] válido solo tras elección explícita; distinguir pendiente |

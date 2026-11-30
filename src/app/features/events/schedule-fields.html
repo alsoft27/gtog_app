@@ -1,0 +1,39 @@
+@if (options(); as rows) {
+  @for (row of rows.controls; track row.controls.id.value || row; let index = $index) {
+    @let used = usedOptions()?.has(row.controls.id.value) === true;
+    <div class="choice-row fixed">
+      <input [formControl]="row.controls.label" [attr.aria-label]="'Opción ' + (index + 1)" required>
+      <label class="check">
+        <input type="checkbox" [formControl]="row.controls.countsAsAttendance"
+               [attr.aria-label]="'Asistencia, opción ' + (index + 1)">Asistencia
+      </label>
+      <button type="button" [disabled]="used || rows.length <= 2" (click)="rows.removeAt(index)"
+              [attr.aria-label]="'Eliminar opción ' + (index + 1)">×</button>
+      @if (used) { <small class="row-note">Opción con respuestas. Se puede cambiar su etiqueta.</small> }
+    </div>
+  }
+  <button type="button" (click)="rows.push(optionRow())" [disabled]="rows.length >= maxOptions">＋ Añadir opción</button>
+}
+@if (candidates(); as rows) {
+  @for (row of rows.controls; track row.controls.id.value || row; let index = $index) {
+    <div class="choice-row">
+      <input type="date" [formControl]="row.controls.date" [attr.aria-label]="'Fecha candidata ' + (index + 1)" required>
+      <input type="time" step="1" [formControl]="row.controls.startTime" [attr.aria-label]="'Hora opcional, fecha ' + (index + 1)">
+      <button type="button" class="remove" [disabled]="rows.length <= 2" (click)="rows.removeAt(index)"
+              [attr.aria-label]="'Eliminar fecha ' + (index + 1)">×</button>
+      <div class="row-actions">
+        @if (reorder()) {
+          <button type="button" [disabled]="index === 0" (click)="move(rows, index, -1)"
+                  [attr.aria-label]="'Subir fecha ' + (index + 1)">↑</button>
+          <button type="button" [disabled]="index === rows.length - 1" (click)="move(rows, index, 1)"
+                  [attr.aria-label]="'Bajar fecha ' + (index + 1)">↓</button>
+        }
+        @if (row.controls.startTime.value) {
+          <button type="button" class="link" (click)="clearTime(rows, index)"
+                  [attr.aria-label]="'Quitar hora de la fecha candidata ' + (index + 1)">Quitar hora</button>
+        }
+      </div>
+    </div>
+  }
+  <button type="button" (click)="rows.push(candidateRow())" [disabled]="rows.length >= maxDates">＋ Añadir fecha</button>
+}

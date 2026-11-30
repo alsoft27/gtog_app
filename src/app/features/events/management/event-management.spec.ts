@@ -1,0 +1,278 @@
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { routes } from '../../../app.routes';
+import { provideApiHttp } from '../../../core/http/api-xsrf';
+import { type EventResponse } from '../event-model';
+
+const account = { id: 'host', name: 'Ana', email: 'ana@example.invalid', timeZone: 'Europe/Madrid', emailVerified: true };
+const url = '/api/events/reunion';
+const fixed: EventResponse = {
+  id: 'reunion', title: 'Reunión', status: 'PUBLISHED', eventType: 'FIXED_DATE', modality: 'ONLINE',
+  timeZone: 'Europe/Madrid', startDate: '2028-05-21', onlineAccess: { platform: 'Zoom' },
+  responseOptions: [
+    { id: 'yes', label: 'Asisto', countsAsAttendance: true },
+    { id: 'maybe', label: 'Quizá', countsAsAttendance: false },
+    { id: 'no', label: 'No asisto', countsAsAttendance: false },
+  ],
+};
+const poll: EventResponse = {
+  ...fixed, eventType: 'DATE_POLL', startDate: undefined, responseOptions: [], responseDeadline: '2028-05-20T19:00',
+  datePoll: { pollRevision: 4, candidateDates: [
+    { id: 'day-a', date: '2028-05-21', startTime: null },
+    { id: 'day-b', date: '2028-05-22', startTime: '18:00:00' },
+  ] },
+};
+const guest = { id: 'guest-a', name: 'Ángela Pérez', email: 'angela@example.invalid', phoneE164: '+34612345678', source: 'HOST', answered: true };
+const publicGuest = { id: 'guest-b', name: 'Mar', email: null, phoneE164: null, source: 'PUBLIC_LINK', answered: false };
+
+function panel(guests = [guest, publicGuest], enabled = false) {
+  return {
+    guests,
+    byOption: [{ optionId: 'yes', count: 1 }],
+    publicInvitation: { enabled, joined: 1, limit: 27, open: enabled },
+  };
+}
+
+describe('host event management', () => {
+  let http: HttpTestingController;
+  let harness: RouterTestingHarness;
+
+  beforeEach(async () => {
+    document.cookie = 'XSRF-TOKEN=fixture; Path=/';
+    TestBed.configureTestingModule({ providers: [provideApiHttp(), provideHttpClientTesting(), provideRouter(routes)] });
+    http = TestBed.inject(HttpTestingController);
+    harness = await RouterTestingHarness.create();
+  });
+
+  afterEach(() => {
+    http.verify();
+    document.cookie = 'XSRF-TOKEN=; Max-Age=0; Path=/';
+  });
+
+  function root(): HTMLElement {
+    return harness.routeNativeElement!;
+  }
+
+  async function see(value: string) {
+    await vi.waitFor(() => {
+      harness.detectChanges();
+      expect(root().textContent).toContain(value);
+    });
+  }
+
+  async function click(label: string) {
+    const button = await vi.waitFor(() => {
+      harness.detectChanges();
+      const result = [...root().querySelectorAll('button')].find((button) =>
+        button.textContent?.trim() === label || button.getAttribute('aria-label') === label);
+      expect(result?.matches(':disabled')).toBe(false);
+      expect(result?.closest('fieldset')?.disabled ?? false).toBe(false);
+      return result!;
+    });
+    button.click();
+    harness.detectChanges();
+  }
+
+  function fill(selector: string, value: string, event = 'input') {
+    const input = root().querySelector<HTMLInputElement | HTMLSelectElement>(selector)!;
+    input.value = value;
+    input.dispatchEvent(new Event(event, { bubbles: true }));
+    harness.detectChanges();
+  }
+
+  async function refresh(event: EventResponse, response = panel(), link?: string | null) {
+    await vi.waitFor(() => http.expectOne({ method: 'GET', url }).flush(event));
+    const dashboard = http.expectOne({ method: 'GET', url: url + '/dashboard' });
+    expect(dashboard.request.cache).toBe('no-store');
+    dashboard.flush(response);
+    if (link !== undefined) {
+      await vi.waitFor(() => http.expectOne({ method: 'GET', url: url + '/public-invitation' })
+        .flush({ enabled: true, path: link }));
+    }
+    await see(event.title);
+    await vi.waitFor(() => {
+      harness.detectChanges();
+      expect(root().textContent).not.toMatch(/Procesando cambios…|Cargando datos del evento…/);
+    });
+  }
+
+  async function open(event: EventResponse, response = panel(), link?: string | null) {
+    const navigation = harness.navigateByUrl('/events/reunion/manage');
+    await vi.waitFor(() => http.expectOne('/api/auth/me').flush(account));
+    await navigation;
+    await refresh(event, response, link);
+  }
+
+  it('shares the overview and links to the existing configuration only for drafts', async () => {
+    await open({ ...fixed, status: 'DRAFT' });
+    expect(root().querySelector('gtog-event-preview')).not.toBeNull();
+    expect(root().querySelector('a[href="/events/reunion/edit-draft?paso=configurar"]')?.textContent)
+      .toContain('Editar datos generales');
+    expect(root().textContent).not.toContain('Cancelar evento');
+    http.expectNone((request) => request.method !== 'GET');
+  });
+
+  it('locks used attendance controls and keeps option IDs when editing a published event', async () => {
+    await open(fixed);
+    expect(root().querySelector('a[href*="edit-draft"]')).toBeNull();
+    await click('Opciones de respuesta');
+    expect(root().querySelector<HTMLInputElement>('[aria-label="Asistencia, opción 1"]')?.disabled).toBe(true);
+    expect(root().querySelector<HTMLButtonElement>('[aria-label="Eliminar opción 1"]')?.disabled).toBe(true);
+    fill('[aria-label="Opción 1"]', 'Confirmo asistencia');
+    await click('Guardar cambios');
+    const request = http.expectOne({ method: 'PUT', url: url + '/response-options' });
+    expect(request.request.body.responseOptions[0]).toEqual({ id: 'yes', label: 'Confirmo asistencia', countsAsAttendance: true });
+    expect(request.request.headers.get('X-XSRF-TOKEN')).toBe('fixture');
+    const edited = { ...fixed, responseOptions: [{ ...fixed.responseOptions[0], label: 'Confirmo asistencia' }, ...fixed.responseOptions.slice(1)] };
+    request.flush(edited);
+    await refresh(edited);
+    await see('Opciones guardadas.');
+  });
+
+  it('reorders without invalidating votes, asks before changing dates and handles an obsolete revision', async () => {
+    await open(poll);
+    await click('Fechas propuestas');
+    await click('Subir fecha 2');
+    await click('Guardar cambios');
+    const reorder = http.expectOne({ method: 'PUT', url: url + '/candidate-dates' });
+    expect(reorder.request.body.pollRevision).toBe(4);
+    expect(reorder.request.body.candidateDates.map(({ id }: { id: string }) => id)).toEqual(['day-b', 'day-a']);
+    const reordered = { ...poll, datePoll: { pollRevision: 4, candidateDates: [...poll.datePoll!.candidateDates].reverse() } };
+    reorder.flush(reordered);
+    await refresh(reordered);
+
+    expect(root().querySelector<HTMLInputElement>('[aria-label="Hora opcional, fecha 1"]')?.value).toMatch(/^18:00/);
+    await click('Quitar hora de la fecha candidata 1');
+    expect(root().querySelector<HTMLInputElement>('[aria-label="Hora opcional, fecha 1"]')?.value).toBe('');
+    await click('Guardar cambios');
+    http.expectNone(url + '/candidate-dates');
+    await see('Las respuestas de la ronda actual dejarán de estar vigentes.');
+    await click('Confirmar cambio de fechas');
+    const write = http.expectOne({ method: 'PUT', url: url + '/candidate-dates' });
+    expect(write.request.body).toEqual({ pollRevision: 4, candidateDates: [
+      { id: 'day-b', date: '2028-05-22', startTime: null }, { id: 'day-a', date: '2028-05-21', startTime: null },
+    ] });
+    write.flush({}, { status: 409, statusText: 'Conflict' });
+    await see('Recarga el evento y revisa el cambio');
+    expect(root().querySelector<HTMLInputElement>('[aria-label="Hora opcional, fecha 1"]')?.value).toBe('');
+    http.expectNone(url + '/candidate-dates');
+  });
+
+  it('uses a null deadline for a fixed event and leaves publication state to the backend', async () => {
+    await open({ ...fixed, responseDeadline: '2028-05-20T20:00:00' });
+    await click('Plazo de respuesta');
+    fill('#management-deadline', '');
+    await click('Guardar plazo');
+    const write = http.expectOne({ method: 'PUT', url: url + '/response-deadline' });
+    expect(write.request.body).toEqual({ responseDeadline: null });
+    write.flush({}, { status: 409, statusText: 'Conflict' });
+    await see('Recarga el evento');
+    expect(root().textContent).toContain('Publicado');
+    expect(root().textContent).not.toContain('Finalizado');
+  });
+
+  it('filters guests and edits a public guest without requiring contact', async () => {
+    await open(fixed);
+    await click('Invitados');
+    fill('#management-guest-search', 'angela');
+    expect(root().querySelector('.guest-list')?.textContent).toContain('Ángela Pérez');
+    expect(root().querySelector('.guest-list')?.textContent).not.toContain('Mar');
+    fill('#management-guest-search', '');
+    fill('#management-guest-filter', 'PUBLIC_LINK', 'change');
+    await click('Editar a Mar');
+    fill('#management-guest-name', 'Mar Soler');
+    await click('Guardar invitado');
+    const edit = http.expectOne({ method: 'PUT', url: url + '/guests/guest-b' });
+    expect(edit.request.body).toEqual({ name: 'Mar Soler', email: null, phone: null });
+    const updated = { ...publicGuest, name: 'Mar Soler' };
+    edit.flush(updated);
+    await refresh(fixed, panel([guest, updated]));
+    await see('Invitado actualizado.');
+    expect(root().querySelector('.guest-list')?.textContent).toContain('Mar Soler');
+  });
+
+  it('adds an individual guest and handles atomically rejected batch rows', async () => {
+    await open(fixed, panel([]));
+    await click('Invitados');
+    await see('Aún no hay invitados añadidos.');
+    fill('#management-guest-name', guest.name);
+    fill('#management-guest-email', guest.email);
+    await click('Incorporar invitado');
+    const add = http.expectOne({ method: 'POST', url: url + '/guests' });
+    expect(add.request.body).toEqual({ name: guest.name, email: guest.email, phone: null });
+    add.flush(guest, { status: 201, statusText: 'Created' });
+    await refresh(fixed, panel([guest]));
+    fill('#management-guest-name', 'Otra persona');
+    fill('#management-guest-email', guest.email);
+    await click('Añadir al lote');
+    await click('Guardar lote');
+    const batch = http.expectOne({ method: 'POST', url: url + '/guests/batch' });
+    expect(batch.request.body.guests).toEqual([{ name: 'Otra persona', email: guest.email, phone: null }]);
+    batch.flush({ errors: [{ index: 0, code: 'DUPLICATE_IN_EVENT' }] }, { status: 409, statusText: 'Conflict' });
+    await see('El contacto ya pertenece a este evento.');
+    expect(root().querySelector('.batch')?.textContent).toContain('Otra persona');
+  });
+
+  it('confirms removal of a guest with a response and reads the remaining contacts', async () => {
+    await open(poll);
+    await click('Invitados');
+    await click('Eliminar a Ángela Pérez');
+    await see('También se eliminará su disponibilidad de la ronda actual.');
+    http.expectNone((request) => request.method === 'DELETE');
+    await click('Confirmar eliminación');
+    const remove = http.expectOne({ method: 'DELETE', url: url + '/guests/guest-a?confirmDeleteResponse=true' });
+    remove.flush(null, { status: 204, statusText: 'No Content' });
+    await refresh(poll, panel([publicGuest]));
+    await see('Invitado eliminado.');
+    expect(root().querySelector('.guest-list')?.textContent).not.toContain('Ángela Pérez');
+  });
+
+  it('uses real quota and links, confirms revocation and displays the new link after activation', async () => {
+    const enabled = { ...fixed, publicInvitationEnabled: true };
+    await open(enabled, panel(undefined, true), '/j/anterior');
+    await click('Enlace público');
+    await see('1 de 27');
+    const input = () => root().querySelector<HTMLInputElement>('#management-public-url');
+    expect(input()?.value).toBe(location.origin + '/j/anterior');
+    await click('Revocar enlace');
+    await see('Los invitados que ya se inscribieron se conservan.');
+    http.expectNone((request) => request.method === 'PUT');
+    await click('Confirmar revocación');
+    const revoke = http.expectOne({ method: 'PUT', url: url + '/public-invitation' });
+    expect(revoke.request.body).toEqual({ enabled: false });
+    revoke.flush({ enabled: false, path: null });
+    await refresh(fixed);
+    await see('Inscripción pública desactivada.');
+    expect(input()).toBeNull();
+    await click('Activar inscripción pública');
+    const activate = http.expectOne({ method: 'PUT', url: url + '/public-invitation' });
+    expect(activate.request.body).toEqual({ enabled: true });
+    activate.flush({ enabled: true, path: '/j/nuevo' });
+    await refresh(enabled, panel(undefined, true), '/j/nuevo');
+    await see('Inscripción abierta.');
+    expect(input()?.value).toBe(location.origin + '/j/nuevo');
+  });
+
+  it('cancels after explicit confirmation and leaves the result in read-only mode', async () => {
+    await open(fixed);
+    await click('Cancelar evento');
+    await see('Esta acción es irreversible.');
+    fill('#cancel-reason', ' Cambio de planes ');
+    http.expectNone((request) => request.method === 'POST');
+    await click('Confirmar cancelación');
+    const cancel = http.expectOne({ method: 'POST', url: url + '/cancel' });
+    expect(cancel.request.body).toEqual({ reason: 'Cambio de planes' });
+    const cancelled = { ...fixed, status: 'CANCELLED' as const, cancellationReason: 'Cambio de planes' };
+    cancel.flush(cancelled);
+    await refresh(cancelled);
+    await see('Cancelado');
+    expect(root().textContent).toContain('Cambio de planes');
+    expect(root().textContent).not.toContain('Cancelar evento');
+    await click('Invitados');
+    expect(root().textContent).not.toContain('Incorporar invitado');
+    expect(root().querySelector('[aria-label="Eliminar a Ángela Pérez"]')).toBeNull();
+  });
+});

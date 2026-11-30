@@ -5,6 +5,7 @@ import { apiStatus } from '../../core/http/api-errors';
 import { AuthSession } from '../auth/auth-session';
 import { isGuestList, isPublicInvitation, toSavedGuest } from './event-invitations';
 import { eventStatuses, eventTypes, modalities, type EventHeader, type EventResponse, type EventSummaryResponse } from './event-model';
+import { managementData } from './management/management-data';
 
 export const eventsUrl = '/api/events';
 
@@ -35,6 +36,10 @@ export class EventsApi {
       if (typeof limit !== 'number' || !Number.isSafeInteger(limit) || limit < 0) throw unexpectedResponse();
       return limit;
     }));
+  }
+
+  management(id: string) {
+    return this.read(eventsUrl + '/' + encodeURIComponent(id) + '/dashboard').pipe(map(managementData));
   }
 
   guests(id: string) {

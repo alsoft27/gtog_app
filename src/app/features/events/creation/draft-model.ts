@@ -107,17 +107,11 @@ export function setupPayload(
     }
   }
 
-  if (value.deadline && !localDateTime(value.deadline)) return 'Revisa el plazo de respuesta.';
+  const deadlineIssue = validateDeadline(value.eventType, value.deadline, value.startDate, value.startTime);
+  if (deadlineIssue) return deadlineIssue;
   if (value.eventType === 'DATE_POLL') {
-    if (!value.deadline) return 'La consulta de fechas requiere un plazo de respuesta.';
-    if (candidates.length < 2 || candidates.length > maxDates ||
-        candidates.some(({ date, startTime }) => !isLocalDate(date) || (startTime && !localTime(startTime))) ||
-        new Set(candidates.map(({ date }) => date)).size !== candidates.length) {
-      return 'Introduce entre 2 y 10 fechas distintas con una hora de inicio válida si la indicas.';
-    }
-    return { fields, options: [], candidates: candidates.map(({ id, date, startTime }) => ({
-      ...(id && { id }), date, startTime: startTime || null,
-    })) };
+    const dates = candidatePayload(candidates);
+    return typeof dates === 'string' ? dates : { fields, options: [], candidates: dates };
   }
 
   const { startDate, startTime, endDate, endTime } = value;
@@ -130,24 +124,51 @@ export function setupPayload(
     localTime(endTime) <= localTime(startTime)))) {
     return 'La finalización debe ser posterior al inicio.';
   }
-  if (value.deadline && (startTime
-    ? localDateTime(value.deadline) > startDate + 'T' + localTime(startTime)
-    : value.deadline.slice(0, 10) > startDate)) return 'El plazo no puede ser posterior al inicio.';
-  const labels = options.map(({ label }) => label);
-  if (options.length < 2 || options.length > maxOptions || labels.some((label) => !label.trim()) ||
-      new Set(labels).size !== labels.length || !options.some(({ countsAsAttendance }) => countsAsAttendance)) {
-    return 'Indica entre 2 y 5 opciones distintas y marca al menos una como asistencia.';
-  }
+  const answers = optionPayload(options);
+  if (typeof answers === 'string') return answers;
   return {
     fields: {
       ...fields, startDate, ...(startTime && { startTime }), ...(endDate && { endDate }), ...(endTime && { endTime }),
       allowComment: value.allowComment,
     },
     candidates: [],
-    options: options.map(({ id, label, countsAsAttendance }) => ({
-      ...(id && { id }), label, countsAsAttendance,
-    })),
+    options: answers,
   };
+}
+
+export function validateDeadline(type: EventType, deadline: string, startDate = '', startTime = ''): string | null {
+  if (!deadline) return type === 'DATE_POLL' ? 'La consulta de fechas requiere un plazo de respuesta.' : null;
+  const local = localDateTime(deadline);
+  if (!local) return 'Revisa el plazo de respuesta.';
+  if (type === 'FIXED_DATE' && startDate && (startTime
+    ? local > startDate + 'T' + localTime(startTime)
+    : deadline.slice(0, 10) > startDate)) return 'El plazo no puede ser posterior al inicio.';
+  return null;
+}
+
+export function candidatePayload(candidates: readonly Candidate[]): DatePayload[] | string {
+  if (candidates.length < 2 || candidates.length > maxDates ||
+      candidates.some(({ date, startTime }) => !isLocalDate(date) || (startTime && !localTime(startTime))) ||
+      new Set(candidates.map(({ date }) => date)).size !== candidates.length) {
+    return 'Introduce entre 2 y 10 fechas distintas con una hora de inicio válida si la indicas.';
+  }
+  return candidates.map(({ id, date, startTime }) => ({ ...(id && { id }), date, startTime: startTime || null }));
+}
+
+export function optionPayload(options: readonly AnswerOption[]): OptionPayload[] | string {
+  const labels = options.map(({ label }) => label);
+  if (options.length < 2 || options.length > maxOptions || labels.some((label) => !label.trim()) ||
+      new Set(labels).size !== labels.length || !options.some(({ countsAsAttendance }) => countsAsAttendance)) {
+    return 'Indica entre 2 y 5 opciones distintas y marca al menos una como asistencia.';
+  }
+  return options.map(({ id, label, countsAsAttendance }) => ({ ...(id && { id }), label, countsAsAttendance }));
+}
+
+export function changesPollRound(rows: readonly DatePayload[], event: EventResponse): boolean {
+  const previous = event.datePoll?.candidateDates ?? [];
+  return rows.length !== previous.length || rows.some((row) => !previous.some((saved) =>
+    (!row.id || row.id === saved.id) && row.date === saved.date &&
+    localTime(row.startTime ?? '') === localTime(saved.startTime ?? '')));
 }
 
 export function createBody(payload: DraftPayload) {
@@ -179,11 +200,12 @@ function sameOrder<A, B>(left: readonly A[], right: readonly B[], equal: (left: 
   return left.length === right.length && left.every((value, index) => equal(value, right[index]));
 }
 
-export function guestPayload(input: GuestInput): GuestInput | string {
+export function guestPayload(input: GuestInput, contactRequired = true): GuestInput | string {
   const name = input.name.trim();
   const email = input.email.trim().toLowerCase();
   const phone = input.phone.trim().replace(/[\s().-]/g, '');
-  if (!name || (!email && !phone)) return 'Introduce el nombre y al menos un medio de contacto.';
+  if (!name) return 'Introduce el nombre del invitado.';
+  if (contactRequired && !email && !phone) return 'Introduce al menos un medio de contacto.';
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return 'Introduce un correo válido.';
   if (phone && !/^\+[1-9]\d{1,14}$/.test(phone)) return 'Introduce un teléfono con prefijo internacional explícito.';
   return { name, email, phone };

@@ -6,13 +6,15 @@ export interface SavedGuest {
 }
 
 export function isGuestList(value: unknown): value is SavedGuest[] {
-  return Array.isArray(value) && value.every((item: unknown) => {
-    if (typeof item !== 'object' || !item) return false;
-    const guest = item as Partial<SavedGuest>;
-    return typeof guest.id === 'string' && typeof guest.name === 'string' &&
-      (guest.email === null || typeof guest.email === 'string') &&
-      (guest.phoneE164 === null || typeof guest.phoneE164 === 'string');
-  });
+  return Array.isArray(value) && value.every(isSavedGuest);
+}
+
+export function isSavedGuest(value: unknown): value is SavedGuest {
+  if (typeof value !== 'object' || !value) return false;
+  const guest = value as Partial<SavedGuest>;
+  return typeof guest.id === 'string' && typeof guest.name === 'string' &&
+    (guest.email === null || typeof guest.email === 'string') &&
+    (guest.phoneE164 === null || typeof guest.phoneE164 === 'string');
 }
 
 export function toSavedGuest({ id, name, email, phoneE164 }: SavedGuest): SavedGuest {

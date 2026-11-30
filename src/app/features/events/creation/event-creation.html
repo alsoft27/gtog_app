@@ -130,35 +130,11 @@
                   </div>
                   <h4>Opciones de respuesta</h4>
                   <p>El invitado elegirá una opción. Marca las que cuentan como asistencia.</p>
-                  <div formArrayName="options">
-                    @for (row of setup.controls.options.controls; track row; let index = $index) {
-                      <div class="choice-row fixed" [formGroupName]="index">
-                        <input formControlName="label" [attr.aria-label]="'Opción ' + (index + 1)" required>
-                        <label class="check"><input type="checkbox" formControlName="countsAsAttendance" [attr.aria-label]="'Asistencia, opción ' + (index + 1)">Asistencia</label>
-                        <button type="button" [disabled]="setup.controls.options.length <= 2" (click)="removeRow('options', index)"
-                                [attr.aria-label]="'Eliminar opción ' + (index + 1)">×</button>
-                      </div>
-                    }
-                  </div>
-                  <button type="button" (click)="addOption()" [disabled]="setup.controls.options.length >= maxOptions">＋ Añadir opción</button>
+                  <gtog-schedule-fields [options]="setup.controls.options" />
                 } @else {
                   <h4>Fechas propuestas</h4>
                   <p>El invitado podrá seleccionar varias fechas o ninguna. La hora de inicio es opcional.</p>
-                  <div formArrayName="candidates">
-                    @for (row of setup.controls.candidates.controls; track row; let index = $index) {
-                      <div class="choice-row" [formGroupName]="index">
-                        <input type="date" formControlName="date" [attr.aria-label]="'Fecha candidata ' + (index + 1)" required>
-                        <input type="time" step="1" formControlName="startTime" [attr.aria-label]="'Hora opcional, fecha ' + (index + 1)">
-                        <button type="button" [disabled]="setup.controls.candidates.length <= 2" (click)="removeRow('candidates', index)"
-                                [attr.aria-label]="'Eliminar fecha ' + (index + 1)">×</button>
-                        @if (current.candidates[index].startTime) {
-                          <button type="button" class="link clear-candidate-time" (click)="row.controls.startTime.setValue('')"
-                                  [attr.aria-label]="'Quitar hora de la fecha candidata ' + (index + 1)">Quitar hora</button>
-                        }
-                      </div>
-                    }
-                  </div>
-                  <button type="button" (click)="addCandidate()" [disabled]="setup.controls.candidates.length >= maxDates">＋ Añadir fecha</button>
+                  <gtog-schedule-fields [candidates]="setup.controls.candidates" />
                 }
               </section>
               <section class="section">

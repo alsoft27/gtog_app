@@ -1,0 +1,240 @@
+<nav class="breadcrumbs" aria-label="Navegación del evento">
+  <a class="link" routerLink="/events">‹ Mis eventos</a>
+  @if (event(); as current) {
+    <a class="link" [routerLink]="['/events', current.id]">Ver detalle</a>
+  }
+</nav>
+
+<h1>Gestionar evento</h1>
+@if (loading() || busy()) { <p role="status">{{ busy() ? 'Procesando cambios…' : 'Cargando datos del evento…' }}</p> }
+@if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+@if (feedback()) { <p class="notice success" role="status">{{ feedback() }}</p> }
+@if (needsReload() && !loading() && !busy() && !notFound()) {
+  <button type="button" (click)="reload()">Recargar datos del evento</button>
+}
+@if (notFound()) {
+  <section class="card"><h2>Evento no disponible</h2><p>Comprueba el enlace o vuelve a Mis eventos.</p></section>
+}
+
+@if (event(); as current) {
+  @if (data(); as details) {
+    @let active = section();
+    <div class="heading">
+      <div><h2>{{ current.title }}</h2><span class="pill">{{ statusLabels[current.status] }}</span></div>
+      @if (current.status === 'DRAFT') {
+        <a class="button" [routerLink]="['/events', current.id, 'edit-draft']" [queryParams]="{ paso: 'configurar' }">
+          Editar datos generales
+        </a>
+      } @else if (current.status === 'PUBLISHED') {
+        <button type="button" class="danger" (click)="askCancel()" [disabled]="locked()">Cancelar evento</button>
+      }
+    </div>
+
+    @if (confirmation(); as request) {
+      <section class="card confirmation" aria-labelledby="confirm-management-heading" tabindex="-1">
+        @switch (request.kind) {
+          @case ('cancel') {
+            <h2 id="confirm-management-heading">¿Cancelar el evento?</h2>
+            <p>Esta acción es irreversible. El evento dejará de admitir respuestas e inscripciones.</p>
+            <label for="cancel-reason">Motivo (opcional)</label>
+            <textarea id="cancel-reason" [formControl]="cancelReason"></textarea>
+          }
+          @case ('revoke') {
+            <h2 id="confirm-management-heading">¿Revocar el enlace público?</h2>
+            <p>El enlace anterior dejará de admitir inscripciones. Los invitados que ya se inscribieron se conservan.</p>
+          }
+          @case ('remove') {
+            <h2 id="confirm-management-heading">¿Eliminar a {{ request.guest.name }}?</h2>
+            <p>Su invitación dejará de estar disponible.
+              @if (request.guest.answered) {
+                {{ current.eventType === 'DATE_POLL' ? 'También se eliminará su disponibilidad de la ronda actual.' : 'También se eliminará su respuesta.' }}
+              }
+            </p>
+          }
+          @case ('round') {
+            <h2 id="confirm-management-heading">¿Cambiar las fechas propuestas?</h2>
+            <p>Las respuestas de la ronda actual dejarán de estar vigentes. El plazo se mantiene.</p>
+          }
+        }
+        <div class="actions">
+          <button type="button" class="primary" (click)="confirm()" [disabled]="locked()">
+            @switch (request.kind) {
+              @case ('cancel') { Confirmar cancelación }
+              @case ('revoke') { Confirmar revocación }
+              @case ('remove') { Confirmar eliminación }
+              @case ('round') { Confirmar cambio de fechas }
+            }
+          </button>
+          <button type="button" (click)="cancelConfirmation()">Volver</button>
+        </div>
+      </section>
+    }
+
+    <nav class="sections" aria-label="Secciones de gestión">
+      <button type="button" [attr.aria-pressed]="active === 'general'" (click)="selectSection('general')" [disabled]="busy()">Datos generales</button>
+      <button type="button" [attr.aria-pressed]="active === 'schedule'" (click)="selectSection('schedule')" [disabled]="busy()">
+        {{ current.eventType === 'DATE_POLL' ? 'Fechas propuestas' : 'Opciones de respuesta' }}
+      </button>
+      <button type="button" [attr.aria-pressed]="active === 'deadline'" (click)="selectSection('deadline')" [disabled]="busy()">Plazo de respuesta</button>
+      <button type="button" [attr.aria-pressed]="active === 'guests'" (click)="selectSection('guests')" [disabled]="busy()">Invitados</button>
+      <button type="button" [attr.aria-pressed]="active === 'registration'" (click)="selectSection('registration')" [disabled]="busy()">Enlace público</button>
+    </nav>
+
+    @switch (active) {
+      @case ('general') {
+        @if (current.status === 'PUBLISHED') {
+          <p>Los datos generales, el horario y la ubicación o conexión quedan fijados al publicar.</p>
+        }
+        <gtog-event-preview [event]="current" [guestState]="{ kind: 'loaded', value: details.guests }"
+          [publicLimit]="{ kind: 'loaded', value: details.registration.limit }"
+          [publicLink]="loading() ? { kind: 'loading' } : linkUnavailable() ? { kind: 'error' } : { kind: 'loaded', value: publicLink() }" />
+      }
+      @case ('schedule') {
+        <section class="card">
+          <h2>{{ current.eventType === 'DATE_POLL' ? 'Fechas propuestas' : 'Opciones de respuesta' }}</h2>
+          @if (editable()) {
+            <form (submit)="$event.preventDefault(); saveSchedule()" novalidate>
+              <fieldset [disabled]="locked() || confirmation() !== null">
+                @if (current.eventType === 'DATE_POLL') {
+                  <p>La hora de cada fecha es opcional. Reordenar las candidatas conserva las respuestas.</p>
+                  <gtog-schedule-fields [candidates]="candidates" [reorder]="true" />
+                } @else {
+                  <gtog-schedule-fields [options]="options" [usedOptions]="current.status === 'PUBLISHED' ? details.usedOptions : undefined" />
+                }
+                <div class="actions"><button type="submit" class="primary">Guardar cambios</button></div>
+              </fieldset>
+            </form>
+          } @else {
+            <p>Este evento está en modo de consulta.</p>
+            <button type="button" (click)="selectSection('general')">Ver datos generales</button>
+          }
+        </section>
+      }
+      @case ('deadline') {
+        <section class="card">
+          <h2>Plazo de respuesta</h2>
+          @if (editable()) {
+            <form (submit)="$event.preventDefault(); saveDeadline()" novalidate>
+              <fieldset [disabled]="locked() || confirmation() !== null">
+                <label for="management-deadline">Fecha y hora {{ current.eventType === 'DATE_POLL' ? '(obligatoria)' : '(opcional)' }}</label>
+                <input id="management-deadline" type="datetime-local" step="1" [formControl]="deadline">
+                <p>Zona horaria: {{ current.timeZone }}.
+                  @if (current.eventType === 'FIXED_DATE' && current.status === 'PUBLISHED') { Se puede cambiar antes del inicio del evento. }
+                </p>
+                <button type="submit" class="primary">Guardar plazo</button>
+              </fieldset>
+            </form>
+          } @else {
+            <p>Este evento está en modo de consulta.</p>
+            <button type="button" (click)="selectSection('general')">Ver datos generales</button>
+          }
+        </section>
+      }
+      @case ('guests') {
+        <section class="card">
+          <h2>Invitados <span class="pill">{{ details.guests.length }}</span></h2>
+          <div class="guest-filters">
+            <div><label for="management-guest-search">Buscar invitado</label><input #query id="management-guest-search" type="search"
+               [value]="search()" (input)="search.set(query.value)"></div>
+            <div><label for="management-guest-filter">Origen</label><select #filter id="management-guest-filter" [value]="guestFilter()" (change)="guestFilter.set(filter.value)">
+              <option value="all">Todos</option><option value="HOST">Añadidos por ti</option><option value="PUBLIC_LINK">Enlace público</option>
+            </select></div>
+          </div>
+          @if (details.guests.length === 0) {
+            <p>Aún no hay invitados añadidos.</p>
+          } @else if (!visibleGuests().length) {
+            <p>No hay invitados que coincidan con la búsqueda.</p>
+          } @else {
+            <ul class="guest-list">
+              @for (guest of visibleGuests(); track guest.id) {
+                <li>
+                  <gtog-event-guest-identity [guest]="guest" />
+                  <span class="muted">{{ guest.source === 'PUBLIC_LINK' ? 'Enlace público' : 'Añadido por ti' }}</span>
+                  @if (editable()) {
+                    <div class="row-actions">
+                      <button type="button" (click)="editGuest(guest)" [disabled]="locked() || confirmation() !== null"
+                        [attr.aria-label]="'Editar a ' + guest.name">Editar</button>
+                      <button type="button" (click)="askRemove(guest)" [disabled]="locked() || confirmation() !== null"
+                        [attr.aria-label]="'Eliminar a ' + guest.name">Eliminar</button>
+                    </div>
+                  }
+                </li>
+              }
+            </ul>
+          }
+        </section>
+
+        @if (editable()) {
+          <section class="card">
+            <h2>{{ editingGuest() ? 'Editar invitado' : 'Añadir invitado' }}</h2>
+            <form [formGroup]="guestForm" (ngSubmit)="saveGuest()" novalidate>
+              <fieldset [disabled]="locked() || confirmation() !== null">
+                <label for="management-guest-name">Nombre</label>
+                <input id="management-guest-name" formControlName="name" required>
+                <label for="management-guest-email">Correo electrónico</label>
+                <input id="management-guest-email" type="email" formControlName="email">
+                <gtog-international-phone fieldId="management-guest-phone" formControlName="phone" />
+                @if (editingGuest()?.source !== 'PUBLIC_LINK') { <p>Indica al menos un medio de contacto.</p> }
+                <div class="actions">
+                  <button type="submit" class="primary">{{ editingGuest() ? 'Guardar invitado' : 'Incorporar invitado' }}</button>
+                  @if (editingGuest()) {
+                    <button type="button" (click)="clearGuest()">Cancelar edición</button>
+                  } @else {
+                    <button type="button" (click)="saveGuest(true)" [disabled]="queuedGuests().length >= maxBatch">Añadir al lote</button>
+                  }
+                </div>
+              </fieldset>
+            </form>
+            @if (queuedGuests().length) {
+              <div class="batch">
+                <h3>Lote de invitados · {{ queuedGuests().length }}</h3>
+                <ul class="guest-list">
+                  @for (guest of queuedGuests(); track guest; let index = $index) {
+                    <li>
+                      <gtog-event-guest-identity [guest]="{ id: '', name: guest.name, email: guest.email, phoneE164: guest.phone }" />
+                      @if (batchErrors().get(index); as issue) { <p class="field-error">{{ issue }}</p> }
+                      <button type="button" [disabled]="locked()" (click)="removeQueued(index)" [attr.aria-label]="'Quitar del lote a ' + guest.name">Quitar</button>
+                    </li>
+                  }
+                </ul>
+                <div class="actions"><button type="button" class="primary" [disabled]="locked() || confirmation() !== null" (click)="saveBatch()">Guardar lote</button></div>
+              </div>
+            }
+          </section>
+        }
+      }
+      @case ('registration') {
+        <section class="card registration">
+          <h2>Inscripción mediante enlace público</h2>
+          <p>Inscripciones realizadas <strong>{{ details.registration.joined }} de {{ details.registration.limit }}</strong></p>
+          @if (!details.registration.enabled) {
+            <p>Inscripción pública desactivada.</p>
+          } @else if (current.status === 'DRAFT') {
+            <p>Inscripción habilitada. El enlace estará disponible al publicar.</p>
+          } @else if (current.status === 'PUBLISHED') {
+            <p>{{ details.registration.open ? 'Inscripción abierta.' : 'El enlace no admite nuevas inscripciones en este momento.' }}</p>
+            @if (publicLink(); as url) {
+              <label for="management-public-url">Enlace público</label>
+              <input id="management-public-url" [value]="url" readonly>
+              <button type="button" [disabled]="locked()" (click)="copyPublicLink()">Copiar enlace</button>
+            } @else if (!loading()) {
+              <p>{{ linkUnavailable() ? 'No se pudo consultar el enlace público.' : 'El enlace público no está disponible.' }}</p>
+              @if (linkUnavailable()) { <button type="button" [disabled]="locked()" (click)="reload()">Volver a consultar</button> }
+            }
+          } @else {
+            <p>Inscripción pública cerrada.</p>
+          }
+          @if (editable()) {
+            <div class="actions">
+              <button type="button" [disabled]="locked() || confirmation() !== null" (click)="switchRegistration()">
+                {{ details.registration.enabled
+                  ? (current.status === 'DRAFT' ? 'Desactivar inscripción' : 'Revocar enlace')
+                  : 'Activar inscripción pública' }}
+              </button>
+            </div>
+          }
+        </section>
+      }
+    }
+  }
+}
