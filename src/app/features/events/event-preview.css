@@ -48,7 +48,7 @@ svg {
 .connection-url { margin-block-end: 0; }
 .deadline { padding-block-start: 10px; border-block-start: 1px solid var(--border); }
 
-ul { margin: 0; padding: 0; list-style: none; }
+.option-list, .candidate-list { margin: 0; padding: 0; list-style: none; }
 .option-list { display: flex; flex-wrap: wrap; gap: 8px; }
 .option-list li {
   display: flex;
@@ -71,12 +71,10 @@ ul { margin: 0; padding: 0; list-style: none; }
 .candidate-time { font-size: 13px; color: var(--muted); }
 
 .count { margin-inline-start: auto; padding: 3px 9px; background: var(--soft); border-radius: 20px; font-size: 13px; }
-.guest-list { display: grid; gap: 8px; }
-.guest { display: flex; align-items: flex-start; gap: 10px; padding: 10px; border: 1px solid var(--border); border-radius: 10px; }
 .guest-toggle { margin-block-start: 10px; }
 .public-panel { background: var(--soft); }
 .public-disabled { margin-block: 0; }
 
 @media (width > 720px) {
-  .review-columns, .guest-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .review-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

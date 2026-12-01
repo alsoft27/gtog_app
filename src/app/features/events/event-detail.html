@@ -27,7 +27,9 @@
           <a class="button detail-action" [routerLink]="['/events', event.id, 'manage']">Gestionar evento</a>
         } @else if (event.status === 'PUBLISHED') {
           <a class="button primary detail-action" [routerLink]="['/events', event.id, 'manage']">Gestionar evento</a>
+          <a class="button detail-action" [routerLink]="['/events', event.id, 'invitations']">Enviar invitaciones</a>
         }
+        <a class="button detail-action" [routerLink]="['/events', event.id, 'tracking']">Ver seguimiento</a>
       </gtog-event-preview>
     </section>
   }

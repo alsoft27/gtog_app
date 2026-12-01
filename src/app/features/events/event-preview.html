@@ -126,24 +126,20 @@
     @if (guests.kind === 'loaded') { <span class="count">{{ guests.value.length }}</span> }
   </h4>
   @if (guests.kind === 'loading') {
-    <p role="status">Cargando invitados…</p>
+    <gtog-guest-list-state kind="loading" />
   } @else if (guests.kind !== 'loaded') {
-    <p role="status">No se pudieron consultar los invitados.</p>
+    <gtog-guest-list-state kind="error" />
   } @else if (guests.value.length === 0) {
-    <p>Aún no hay invitados añadidos.</p>
+    <gtog-guest-list-state />
   } @else {
-    <ul class="guest-list" id="review-guest-list">
+    <ul class="guest-list two-columns" id="review-guest-list">
       @for (guest of visibleGuests(); track guest.id) {
-        <li class="guest">
-          <gtog-event-guest-identity [guest]="guest" />
-        </li>
+        <li gtogGuestRow class="guest" [guest]="guest"></li>
       }
     </ul>
     @if (guests.value.length > guestPreviewSize) {
-      <button type="button" class="guest-toggle" [attr.aria-expanded]="showAllGuests()"
-              aria-controls="review-guest-list" (click)="showAllGuests.update(value => !value)">
-        {{ showAllGuests() ? 'Mostrar menos invitados' : 'Ver todos los invitados (' + guests.value.length + ')' }}
-      </button>
+      <button gtogGuestListToggle class="guest-toggle" listId="review-guest-list" [count]="guests.value.length"
+              [expanded]="showAllGuests()" (toggle)="showAllGuests.update(value => !value)"></button>
     }
   }
 </section>

@@ -1,0 +1,321 @@
+<nav class="actions breadcrumbs" aria-label="Navegación del evento">
+  <a class="link" routerLink="/events">‹ Mis eventos</a>
+  @if (snapshot(); as current) {
+    <a class="link" [routerLink]="['/events', current.event.id]">Ver detalle</a>
+  }
+</nav>
+
+@if (loading() || busy()) { <p role="status">{{ busy() ? 'Procesando la operación…' : 'Cargando seguimiento…' }}</p> }
+@if (readError()) {
+  <p class="notice error" role="alert">{{ readError() }}</p>
+  <button type="button" [disabled]="loading() || busy()" (click)="retry()">Volver a consultar</button>
+}
+@if (notFound()) {
+  <section class="card"><h1>Evento no disponible</h1><p>Comprueba el enlace o vuelve a Mis eventos.</p></section>
+}
+@if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+@if (snapshot(); as current) {
+  @let event = current.event;
+  @let data = current.data;
+  @let published = event.status === 'PUBLISHED';
+  <header class="event-heading">
+    <span class="muted">{{ sendingView ? 'Enviar invitaciones' : 'Seguimiento' }}</span>
+    <div class="heading"><h1>{{ event.title }}</h1><span class="pill">{{ statuses[event.status] }}</span></div>
+    <p>{{ types[event.eventType] }}</p>
+    <div class="actions">
+      @if (sendingView) {
+        <a class="button" [routerLink]="['/events', event.id, 'tracking']">Ver seguimiento</a>
+      } @else if (published) {
+        <a class="button primary" [routerLink]="['/events', event.id, 'invitations']">Enviar invitaciones</a>
+      }
+      @if (published || event.status === 'DRAFT') {
+        <a class="button" [routerLink]="['/events', event.id, 'manage']">Gestionar evento</a>
+      }
+    </div>
+  </header>
+
+  @if (!sendingView) { <gtog-result-comparison [data]="data" /> }
+
+  @if (sendingView) {
+    @let totals = invitationTotals();
+    <dl class="metrics invitation-metrics" aria-label="Indicadores de convocatoria">
+      <div class="card"><dt>Invitados</dt><dd>{{ data.totals.guests }}</dd></div>
+      <div class="card"><dt>Correo habilitado</dt><dd>{{ totals.email }}</dd></div>
+      <div class="card"><dt>WhatsApp habilitado</dt><dd>{{ totals.whatsapp }}</dd></div>
+      <div class="card"><dt>Pendientes de envío</dt><dd>{{ totals.pending ?? 'Sin dato' }}</dd></div>
+    </dl>
+  } @else {
+    <dl class="metrics" aria-label="Contadores del evento">
+        <div class="card"><dt>Invitados</dt><dd>{{ data.totals.guests }}</dd></div>
+        <div class="card"><dt>Envíos registrados</dt><dd>{{ sentCount() ?? 'Sin dato' }}</dd></div>
+        <div class="card"><dt>Han respondido</dt><dd>{{ data.totals.answered }}</dd></div>
+        <div class="card"><dt>Pendientes de responder</dt><dd>{{ data.totals.pending }}</dd></div>
+      </dl>
+  }
+
+  @if (sendingView && published) {
+    @if (quota(); as limit) {
+      <section class="card" aria-label="Cuota de correo">
+        <h2>Cuota de correo</h2>
+        <p><strong>{{ limit.remaining }}</strong> de {{ limit.limit }} disponibles al consultar el último resultado.</p>
+        @if (limit.resetsAt) { <p>La ventana termina el <time [attr.datetime]="limit.resetsAt">{{ formatInstant(limit.resetsAt) }}</time>.</p> }
+      </section>
+    }
+    @if (confirmation(); as pending) {
+      <section class="card confirmation" aria-labelledby="send-confirmation" tabindex="-1">
+        <h2 id="send-confirmation">@switch (pending.action) {
+          @case ('email') { ¿Enviar los correos seleccionados? }
+          @case ('prepare') { ¿Preparar mensajes de WhatsApp? }
+          @case ('confirm') { ¿Registrar los envíos por WhatsApp? }
+        }</h2>
+        <p>
+          @if (pending.action === 'email') {
+            GTog solicitará al proveedor el envío a {{ pending.ids.length }} invitados.
+          } @else if (pending.action === 'prepare') {
+            Se prepararán mensajes para {{ pending.ids.length }} invitados. Después podrás abrirlos o copiarlos.
+          } @else {
+            Declara el envío de {{ pending.ids.length }} invitaciones solo si ya las compartiste en WhatsApp.
+          }
+        </p>
+        @if (pending.excluded) {
+          <p>Se excluirán {{ pending.excluded }} de los seleccionados porque este canal no está disponible para ellos.</p>
+        }
+        @if (pending.deferred) {
+          <p>{{ pending.deferred }} invitados aptos quedarán seleccionados para otra operación por el límite de este lote.</p>
+        }
+        <div class="actions">
+          <button type="button" class="primary" [disabled]="!canSend()" (click)="approve()">
+            @switch (pending.action) {
+              @case ('email') { Confirmar envío de correos }
+              @case ('prepare') { Confirmar preparación }
+              @case ('confirm') { Confirmar envíos manuales }
+            }
+          </button>
+          <button type="button" (click)="confirmation.set(null)">Volver</button>
+        </div>
+      </section>
+    }
+    @if (prepared().length) {
+      <section class="card" aria-labelledby="whatsapp-heading">
+        <h2 id="whatsapp-heading">Mensajes preparados para WhatsApp</h2>
+        <p>Abre cada enlace por separado. Marca las invitaciones únicamente después de compartirlas.</p>
+        <ul class="guest-list followup-list">
+          @for (message of prepared(); track message.id) {
+            <li>
+              <strong>{{ nameFor(message.id) }}</strong>
+              <div class="actions">
+                @if (canSend()) {
+                  <a class="button" [href]="message.url" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"
+                    [attr.aria-label]="'Abrir WhatsApp para ' + nameFor(message.id)"
+                    (click)="engage(message.id)">Abrir WhatsApp</a>
+                }
+                <gtog-copy-button [value]="message.message" [disabled]="!canSend()" label="Copiar mensaje"
+                  copiedLabel="¡Mensaje copiado!" successMessage="Mensaje copiado. Confirma el envío cuando lo hayas compartido."
+                  (presented)="engage(message.id)" />
+              </div>
+              <label class="check">
+                <input type="checkbox" #sent [checked]="declarations().has(message.id)"
+                  [disabled]="!canSend() || confirmation() !== null || !engaged().has(message.id) ||
+                    (!declarations().has(message.id) && declarations().size >= maxDeclarations)"
+                  (change)="toggleDeclaration(message.id, sent.checked)">
+                He enviado la invitación a {{ nameFor(message.id) }}
+              </label>
+            </li>
+          }
+        </ul>
+        <button type="button" class="primary" [disabled]="!canSend() || confirmation() !== null || !declarations().size"
+                (click)="askDeclarations()">Registrar envíos seleccionados</button>
+      </section>
+    }
+  } @else if (sendingView) {
+    <p class="notice">El envío y la preparación por WhatsApp están disponibles para eventos publicados.</p>
+  }
+
+  @if (outcomes().length) {
+    <section class="card" aria-labelledby="results-heading">
+      <h2 id="results-heading">{{ outcomeTitle() }}</h2>
+      <ul class="outcomes">
+        @for (row of outcomes(); track row.id) { <li><strong>{{ row.name }}</strong><span>{{ row.message }}</span></li> }
+      </ul>
+    </section>
+  }
+
+  @if (sendingView) {
+    <section class="card invitation-guest-panel" aria-labelledby="invitation-guest-heading">
+      <h2 id="invitation-guest-heading">Invitados y canales</h2>
+      <div class="invitation-filters">
+        <gtog-event-guest-search fieldId="followup-search" [query]="query()"
+          (queryChange)="query.set($event); showAll.set(false)" />
+        <div class="quick-filters" role="group" aria-label="Filtrar invitados">
+          @for (filter of invitationFilters; track filter.id) {
+            <button type="button" [attr.aria-pressed]="invitationFilter() === filter.id"
+                    (click)="chooseInvitationFilter(filter.id)">{{ filter.label }}</button>
+          }
+        </div>
+      </div>
+
+      @if (published) {
+        @let recipients = batches();
+        <div class="selection-bar" [class.with-selection]="selected().size > 0">
+          <div class="selection-summary">
+            <p aria-live="polite"><strong>{{ selected().size }} seleccionados</strong>
+              @if (selectedOutsideFilter()) { <span> · {{ selectedOutsideFilter() }} fuera del filtro</span> }
+            </p>
+            <div class="actions">
+              <button type="button" [disabled]="!canSend() || confirmation() !== null || !filteredInvitations().length"
+                      (click)="selectFiltered()">Seleccionar todos los filtrados ({{ filteredInvitations().length }})</button>
+              @if (selected().size) {
+                <button type="button" [disabled]="!canSend() || confirmation() !== null" (click)="clearSelection()">Limpiar selección</button>
+              }
+            </div>
+          </div>
+          <div class="send-actions">
+            <button type="button" class="primary" [disabled]="!canSend() || confirmation() !== null || !recipients.email.ids.length"
+                    (click)="submitSelection('email')">
+              <svg aria-hidden="true"><use href="brand/event-preview.svg#mail"/></svg>Enviar correo ({{ recipients.email.ids.length }})
+            </button>
+            <button type="button" [disabled]="!canSend() || confirmation() !== null || !recipients.whatsapp.ids.length"
+                    (click)="submitSelection('whatsapp')">
+              <svg aria-hidden="true"><use href="brand/event-preview.svg#phone"/></svg>Preparar WhatsApp ({{ recipients.whatsapp.ids.length }})
+            </button>
+            @if (recipients.email.deferred || recipients.whatsapp.deferred) {
+              <small>Los botones indican el tamaño del próximo lote. Los demás aptos seguirán seleccionados.</small>
+            }
+          </div>
+        </div>
+      }
+
+      @if (data.totals.guests === 0) {
+        <gtog-guest-list-state />
+      } @else if (!filteredInvitations().length) {
+        <gtog-guest-list-state kind="no-match" />
+      } @else {
+        <ul class="guest-list followup-list" id="invitation-guests">
+          @for (row of visibleInvitations(); track row.guest.id) {
+            @let guest = row.guest;
+            <li gtogGuestRow class="invitation-guest" layout="structured" [guest]="guest" [selected]="selected().has(guest.id)"
+                [caption]="guest.source === 'HOST' ? 'Invitación directa' : 'Inscripción pública'">
+              @if (published) {
+                <label guestSelection class="guest-selection">
+                  <input type="checkbox" #chosen [attr.aria-label]="'Seleccionar a ' + guest.name"
+                         [checked]="selected().has(guest.id)" [disabled]="!canSend() || confirmation() !== null"
+                         (change)="toggleGuest(guest, chosen.checked)">
+                </label>
+              }
+
+              <div guestDetails class="channel-availability" aria-label="Canales disponibles">
+                <span class="channel-label" [class.unavailable]="row.emailRestriction !== null">
+                  <svg aria-hidden="true"><use href="brand/event-preview.svg#mail"/></svg>
+                  <span><strong>Correo</strong><small>{{ row.emailRestriction ? 'No disponible · ' + row.emailRestriction : 'Disponible' }}</small></span>
+                </span>
+                <span class="channel-label" [class.unavailable]="row.whatsappRestriction !== null">
+                  <svg aria-hidden="true"><use href="brand/event-preview.svg#phone"/></svg>
+                  <span><strong>WhatsApp</strong><small>{{ row.whatsappRestriction ? 'No disponible · ' + row.whatsappRestriction : 'Disponible' }}</small></span>
+                </span>
+              </div>
+
+              <gtog-guest-invitation-status guestStatus [status]="guest.status" [channel]="guest.channel" />
+
+              @if (event.status !== 'DRAFT' && invitationUrl(guest); as url) {
+                <gtog-copy-button guestActions [value]="url" [disabled]="blocked()"
+                                  [accessibleLabel]="'Copiar enlace individual de ' + guest.name" />
+              }
+            </li>
+          }
+        </ul>
+        @if (filteredInvitations().length > 20) {
+          <button gtogGuestListToggle class="more" listId="invitation-guests" [count]="filteredInvitations().length"
+                  [expanded]="showAll()" [filtered]="true" (toggle)="showAll.set(!showAll())"></button>
+        }
+      }
+    </section>
+  } @else {
+    <section class="card" aria-labelledby="guest-heading">
+      <h2 id="guest-heading">Invitados y respuestas</h2>
+
+      <div class="filters">
+        <gtog-event-guest-search fieldId="followup-search" [query]="query()"
+          (queryChange)="query.set($event); showAll.set(false)" />
+        <div><label for="followup-response">Respuesta</label>
+          <select #response id="followup-response" [value]="responseFilter()" (change)="responseFilter.set(response.value); showAll.set(false)">
+            <option value="all">Todas</option><option value="answered">Han respondido</option><option value="pending">Pendientes</option>
+          </select>
+        </div>
+        <div><label for="followup-status">Invitación</label>
+          <select #status id="followup-status" [value]="statusFilter()" (change)="statusFilter.set(status.value); showAll.set(false)">
+            <option value="all">Todos los estados</option><option value="NOT_SENT">Sin enviar</option>
+            <option value="SENT">Enviada</option><option value="OPENED">Enlace abierto</option>
+          </select>
+        </div>
+        <div><label for="followup-source">Origen</label>
+          <select #source id="followup-source" [value]="sourceFilter()" (change)="sourceFilter.set(source.value); showAll.set(false)">
+            <option value="all">Todos</option><option value="HOST">Invitación directa</option><option value="PUBLIC_LINK">Inscripción pública</option>
+          </select>
+        </div>
+      </div>
+
+      @if (data.totals.guests === 0) {
+        <gtog-guest-list-state />
+      } @else if (filtered().length === 0) {
+        <gtog-guest-list-state kind="no-match" />
+      } @else {
+        <ul class="guest-list followup-list" id="tracking-guests">
+          @for (guest of visible(); track guest.id) {
+            <li gtogGuestRow class="guest-row" layout="structured" [guest]="guest"
+                [caption]="guest.source === 'HOST' ? 'Invitación directa' : 'Inscripción pública'">
+              <div guestDetails class="guest-response">
+                <small>Respuesta</small>
+                <strong class="response-status" [class.answered]="guest.answered">{{ guest.answered ? 'Respondida' : 'Pendiente' }}</strong>
+                @if (guest.answered) {
+                  @if (data.availability; as availability) {
+                    @if (availability.unavailable.has(guest.id)) {
+                      <p>Sin disponibilidad en las fechas propuestas.</p>
+                    } @else if (availabilityByGuest().get(guest.id); as dates) {
+                      <ul class="availability-dates" aria-label="Fechas seleccionadas">
+                        @for (date of dates.slice(0, 2); track $index) { <li>{{ date }}</li> }
+                      </ul>
+                      @if (dates.length > 2) {
+                        <details>
+                          <summary>Ver disponibilidad ({{ dates.length }})</summary>
+                          <ul class="availability-dates" aria-label="Resto de fechas seleccionadas">
+                            @for (date of dates.slice(2); track $index) { <li>{{ date }}</li> }
+                          </ul>
+                        </details>
+                      }
+                    }
+                  } @else if (guest.optionKnown && guest.answerLabel) {
+                    <p class="answer-option">{{ guest.answerLabel }}</p>
+                  } @else {
+                    <p>La opción asociada ya no está disponible.</p>
+                  }
+                  @if (guest.answeredAt) {
+                    <p>Respondió el <time [attr.datetime]="guest.answeredAt">{{ formatInstant(guest.answeredAt) }}</time></p>
+                  }
+                }
+              </div>
+              <gtog-guest-invitation-status guestStatus [status]="guest.status" [channel]="guest.channel" />
+              @if (event.status !== 'DRAFT' && invitationUrl(guest); as url) {
+                <gtog-copy-button guestActions [value]="url" [disabled]="blocked()" label="Copiar enlace individual"
+                                  [accessibleLabel]="'Copiar enlace individual de ' + guest.name" />
+              }
+            </li>
+          }
+        </ul>
+        @if (filtered().length > 20) {
+          <button gtogGuestListToggle class="more" listId="tracking-guests" [count]="filtered().length"
+                  [expanded]="showAll()" [filtered]="true" (toggle)="showAll.set(!showAll())"></button>
+        }
+      }
+    </section>
+  }
+
+  <section class="card" aria-labelledby="registration-heading">
+    <h2 id="registration-heading">Inscripción pública</h2>
+    <p><strong>{{ data.registration.joined }}</strong> de <strong>{{ data.registration.limit }}</strong> plazas utilizadas.</p>
+    <p>{{ !data.registration.enabled ? 'Inscripción desactivada.' : data.registration.open ? 'Inscripción abierta.'
+      : event.status === 'DRAFT' ? 'Disponible al publicar.' : 'Inscripción cerrada.' }}</p>
+    @if (published || event.status === 'DRAFT') {
+      <a class="link" [routerLink]="['/events', event.id, 'manage']">Gestionar enlace de inscripción</a>
+    }
+  </section>
+}

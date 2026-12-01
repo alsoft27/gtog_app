@@ -237,6 +237,18 @@ describe('host event management', () => {
     await see('1 de 27');
     const input = () => root().querySelector<HTMLInputElement>('#management-public-url');
     expect(input()?.value).toBe(location.origin + '/j/anterior');
+    const clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    const writeText = vi.fn<(value: string) => Promise<void>>().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    try {
+      await click('Copiar enlace público');
+      await see('Enlace público copiado al portapapeles');
+      expect(writeText).toHaveBeenCalledWith(location.origin + '/j/anterior');
+      http.expectNone((request) => request.method !== 'GET');
+    } finally {
+      if (clipboard) Object.defineProperty(navigator, 'clipboard', clipboard);
+      else Reflect.deleteProperty(navigator, 'clipboard');
+    }
     await click('Revocar enlace');
     await see('Los invitados que ya se inscribieron se conservan.');
     http.expectNone((request) => request.method === 'PUT');

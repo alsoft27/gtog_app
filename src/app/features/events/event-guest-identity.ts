@@ -1,5 +1,5 @@
 import { Component, input } from '@angular/core';
-import { type SavedGuest } from './event-invitations';
+import { type GuestContact } from './event-invitations';
 
 @Component({
   selector: 'gtog-event-guest-identity',
@@ -35,7 +35,7 @@ import { type SavedGuest } from './event-invitations';
   `,
 })
 export class EventGuestIdentity {
-  readonly guest = input.required<SavedGuest>();
+  readonly guest = input.required<GuestContact>();
 
   protected initials(name: string): string {
     return name.trim().split(/\s+/).slice(0, 2).map((part) => [...part][0] ?? '').join('').toLocaleUpperCase('es');

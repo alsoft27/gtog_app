@@ -4,6 +4,7 @@ import { AuthSession } from '../auth/auth-session';
 import { requireSession } from '../auth/session-guard';
 import { EventsLayout } from './events-layout';
 import { type EventCreation } from './creation/event-creation';
+import { type EventFollowUp } from './follow-up/event-follow-up';
 import { type EventManagement } from './management/event-management';
 
 const requireVerifiedEmail: CanActivateFn = () =>
@@ -13,6 +14,8 @@ const requireVerifiedEmail: CanActivateFn = () =>
 const wizard = () => import('./creation/event-creation').then(({ EventCreation }) => EventCreation);
 const canLeaveWizard: CanDeactivateFn<EventCreation> = (page) => page.canLeave();
 const canLeaveManagement: CanDeactivateFn<EventManagement> = (page) => page.canLeave();
+const canLeaveFollowUp: CanDeactivateFn<EventFollowUp> = (page) => page.canLeave();
+const followUp = () => import('./follow-up/event-follow-up').then(({ EventFollowUp }) => EventFollowUp);
 
 const eventDetail = () => import('./event-detail').then(({ EventDetail }) => EventDetail);
 
@@ -34,6 +37,8 @@ export const eventRoutes: Routes = [{
       canDeactivate: [canLeaveManagement],
       loadComponent: () => import('./management/event-management').then(({ EventManagement }) => EventManagement),
     },
+    { path: ':id/tracking', loadComponent: followUp },
+    { path: ':id/invitations', data: { view: 'invitations' }, canDeactivate: [canLeaveFollowUp], loadComponent: followUp },
     { path: ':id', loadComponent: eventDetail },
   ],
 }];

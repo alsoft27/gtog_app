@@ -4,19 +4,22 @@ import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom, forkJoin, map, type Observable } from 'rxjs';
 import { apiProblem, apiStatus, authErrorMessage, MissingCsrfToken } from '../../../core/http/api-errors';
+import { CopyButton } from '../../../shared/clipboard/copy-button';
 import { InternationalPhoneField } from '../../../shared/phone/international-phone-field';
 import { AuthSession } from '../../auth/auth-session';
 import {
   candidatePayload, changesPollRound, guestPayload, maxBatch, optionPayload, unconfirmedGuests, validateDeadline,
   type DraftPayload, type GuestInput,
 } from '../creation/draft-model';
-import { EventGuestIdentity } from '../event-guest-identity';
+import { EventGuestListState } from '../event-guest-list-controls';
+import { EventGuestRow } from '../event-guest-row';
+import { EventGuestSearch, guestSearch } from '../event-guest-search';
 import { eventStatuses, type EventResponse } from '../event-model';
 import { EventPreview } from '../event-preview';
 import { EventWriteApi } from '../event-write-api';
 import { EventsApi } from '../events-api';
 import { ScheduleFields, candidateRow, optionRow } from '../schedule-fields';
-import { type ManagedGuest, type managementData } from './management-data';
+import { type ManagedGuest, type managementData } from '../event-dashboard-data';
 
 type Section = 'general' | 'schedule' | 'deadline' | 'guests' | 'registration';
 type Confirmation =
@@ -36,7 +39,7 @@ const guestFields: Readonly<Record<string, string>> = {
 };
 
 @Component({
-  imports: [RouterLink, ReactiveFormsModule, EventPreview, ScheduleFields, InternationalPhoneField, EventGuestIdentity],
+  imports: [RouterLink, ReactiveFormsModule, EventPreview, ScheduleFields, InternationalPhoneField, EventGuestRow, EventGuestListState, EventGuestSearch, CopyButton],
   templateUrl: './event-management.html',
   styleUrls: ['../event-styles.css', './event-management.css'],
 })
@@ -84,12 +87,11 @@ export class EventManagement {
   });
   protected readonly locked = computed(() => this.busy() || this.loading() || this.needsReload());
   protected readonly visibleGuests = computed(() => {
-    const normalize = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
-    const search = normalize(this.search().trim());
+    const matches = guestSearch(this.search());
     const source = this.guestFilter();
     return (this.data()?.guests ?? []).filter((guest) =>
       (source === 'all' || guest.source === source) &&
-      [guest.name, guest.email ?? '', guest.phoneE164 ?? ''].some((value) => normalize(value).includes(search)));
+      matches(guest));
   });
   private loadVersion = 0;
   private unconfirmed: { rows: GuestInput[]; baseline: Set<string>; batch: boolean } | null = null;
@@ -227,19 +229,6 @@ export class EventManagement {
     const enabled = !registration.enabled;
     void this.write(this.writes.setPublicInvitation(event.id, enabled),
       enabled ? 'Inscripción habilitada.' : 'Inscripción desactivada.');
-  }
-
-  protected async copyPublicLink(): Promise<void> {
-    const url = this.publicLink();
-    if (!url || this.locked()) return;
-    this.error.set('');
-    this.feedback.set('');
-    try {
-      await navigator.clipboard.writeText(url);
-      if (this.publicLink() === url) this.feedback.set('Enlace copiado.');
-    } catch {
-      if (this.publicLink() === url) this.error.set('No se pudo copiar automáticamente. Selecciona y copia el enlace.');
-    }
   }
 
   protected askCancel(): void {

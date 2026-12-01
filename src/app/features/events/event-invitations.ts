@@ -5,6 +5,13 @@ export interface SavedGuest {
   readonly phoneE164: string | null;
 }
 
+export type GuestContact = Pick<SavedGuest, 'name' | 'email' | 'phoneE164'>;
+
+export const invitationStatuses = { NOT_SENT: 'Sin enviar', SENT: 'Enviada', OPENED: 'Enlace abierto' } as const;
+export const deliveryChannels = { EMAIL: 'Correo', WHATSAPP: 'WhatsApp', TELEGRAM: 'Telegram', LINK: 'Enlace' } as const;
+export type InvitationStatus = keyof typeof invitationStatuses;
+export type DeliveryChannel = keyof typeof deliveryChannels;
+
 export function isGuestList(value: unknown): value is SavedGuest[] {
   return Array.isArray(value) && value.every(isSavedGuest);
 }
@@ -22,6 +29,10 @@ export function toSavedGuest({ id, name, email, phoneE164 }: SavedGuest): SavedG
 }
 
 interface PublicInvitation { enabled: boolean; path: string | null }
+
+export function safeInvitationPath(value: unknown): string | null {
+  return typeof value === 'string' && /^\/r\/[\w-]+$/.test(value) ? value : null;
+}
 
 export function safePublicPath(value: unknown): string | null {
   return typeof value === 'string' && /^\/j\/[\w-]+$/.test(value) ? value : null;

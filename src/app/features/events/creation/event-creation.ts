@@ -7,6 +7,8 @@ import { apiProblem, apiStatus, authErrorMessage, MissingCsrfToken } from '../..
 import { InternationalPhoneField } from '../../../shared/phone/international-phone-field';
 import { PlatformField } from '../../../shared/platform/platform-field';
 import { AuthSession } from '../../auth/auth-session';
+import { EventGuestListState } from '../event-guest-list-controls';
+import { EventGuestRow } from '../event-guest-row';
 import { type SavedGuest } from '../event-invitations';
 import { formatEventDate } from '../event-list';
 import { type EventResponse } from '../event-model';
@@ -40,7 +42,7 @@ const guestErrors: Readonly<Record<string, string>> = {
 };
 
 @Component({
-  imports: [ReactiveFormsModule, RouterLink, InternationalPhoneField, PlatformField, EventPreview, ScheduleFields],
+  imports: [ReactiveFormsModule, RouterLink, InternationalPhoneField, PlatformField, EventPreview, ScheduleFields, EventGuestRow, EventGuestListState],
   templateUrl: './event-creation.html',
   styleUrls: ['../event-styles.css', './event-creation.css'],
 })

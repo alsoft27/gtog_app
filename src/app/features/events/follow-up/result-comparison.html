@@ -1,0 +1,41 @@
+@let summary = data();
+@let totals = summary.totals;
+@let poll = summary.availability;
+<section class="card" aria-labelledby="comparison-heading">
+  <h2 id="comparison-heading">{{ poll ? 'Disponibilidad por fecha' : 'Respuestas por opción' }}</h2>
+  <p class="summary"><strong>{{ totals.answered }}</strong> han respondido <span aria-hidden="true">·</span>
+    <strong>{{ totals.pending }}</strong> pendientes</p>
+  @if (totals.guests === 0) {
+    <p>Todavía no hay invitados.</p>
+  } @else if (totals.answered === 0) {
+    <p>Todavía no hay respuestas.</p>
+  } @else if (totals.pending === 0) {
+    <p>Todos los invitados han respondido.</p>
+  }
+  @if (totals.answered > 0) {
+    <p>{{ poll ? 'Porcentaje sobre el total de invitados. Cada persona puede estar disponible en más de una fecha.'
+      : 'Porcentaje sobre los invitados que han respondido.' }}</p>
+  }
+  <ul>
+    @for (row of rows(); track row.id) {
+      <li>
+        <div class="row-heading">
+          <strong>{{ row.label }}</strong>
+          <span>{{ row.count }}{{ row.percent === null ? '' : ' · ' + row.percent + ' %' }}</span>
+        </div>
+        <div class="bar" [class.highlight]="row.highlight" aria-hidden="true">
+          <span [style.width.%]="row.percent ?? 0"></span>
+        </div>
+        @if (row.highlight) { <p class="highlight-label">{{ row.highlight }}</p> }
+      </li>
+    }
+  </ul>
+  @if (poll) {
+    <p class="summary"><strong>{{ poll.unavailable.size }}</strong> sin disponibilidad en ninguna fecha.</p>
+  } @else if (totals.answered > knownAnswers()) {
+    @let old = totals.answered - knownAnswers();
+    <p class="summary"><strong>{{ old }}</strong> {{ old === 1
+      ? 'respuesta asociada a una opción que ya no está disponible.'
+      : 'respuestas asociadas a opciones que ya no están disponibles.' }}</p>
+  }
+</section>

@@ -29,7 +29,7 @@ Estructura orientativa; mantener cada feature autocontenida y evitar duplicació
 | /events | host | sesión |
 | /events/:id | host | sesión, consulta de solo lectura |
 | /events/new, /events/:id/edit-draft | host | creación nueva verificada; edición conforme estado |
-| /events/:id/manage, /events/:id/track, /events/:id/send | host | sesión, permisos backend |
+| /events/:id/manage, /events/:id/tracking, /events/:id/invitations | host | sesión, permisos backend |
 | /profile | host | sesión, lectura |
 | /j/:joinToken | public | token enlace público |
 | /r/:token | public | token personal |
@@ -46,6 +46,10 @@ La creación mantiene fechas y horas en controles separados y los envía como ca
 La vista previa y el detalle comparten `EventPreview` como componente de presentación. Cada pantalla carga y entrega sus datos y conserva sus acciones por separado.
 
 La gestión se carga bajo demanda en `/events/:id/manage` y reutiliza `EventPreview` para consulta. Comparte los campos de opciones y candidatas con el asistente, y la identidad visual del invitado con el detalle. `EventWriteApi` integra las mutaciones del anfitrión. La gestión lee del panel privado una proyección de contactos, opciones usadas y alta pública. Los formularios y las confirmaciones viven en la pantalla de gestión.
+
+Seguimiento y convocatoria comparten la carga de datos del evento y la identidad de invitados. `ResultComparison` presenta la comparativa con CSS. `InvitationApi` valida las respuestas de correo y WhatsApp y únicamente admite enlaces preparados al dominio `wa.me`. `EventFollowUp` mantiene selecciones y resultados en memoria, y reconsulta el evento tras cada operación.
+
+`EventGuestRow` compone `EventGuestIdentity` con los bloques de selección, información, estado y acciones que proyecta cada pantalla. La fila acepta un contacto con nombre y canales opcionales, por lo que puede representar borradores de invitados sin inventar IDs. Las listas usan estilos comunes, un buscador y controles de estado y expansión donde corresponde. `EventGuestInvitationStatus` muestra el estado registrado en convocatoria y seguimiento. La elegibilidad de canales, los filtros de origen y respuesta y las operaciones de escritura pertenecen a sus pantallas. `CopyButton` reutiliza la confirmación y copia manual en convocatoria, seguimiento y gestión del enlace público.
 
 La creación presencial no depende de ningún proveedor. En el bloque 7, encapsular la búsqueda del lugar del invitado detrás de una interfaz común. Mapbox es el primer proveedor previsto. Normalizar la consulta a nombre y dirección, mantener resultados de corta duración fuera de la persistencia del backend y mostrar un marcador solo si se identifica una coincidencia fiable. Las rutas con token deben aplicar la política de referente; el proveedor solo necesita datos del lugar.
 

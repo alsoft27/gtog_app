@@ -51,3 +51,17 @@ export function dashboardTotals(events: readonly EventSummaryResponse[]) {
     return totals;
   }, { published: 0, guests: 0, answered: 0 });
 }
+
+const months = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto',
+  'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const weekdays = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const monthOffsets = [0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4];
+
+export function calendarParts(date: string) {
+  const [year, month, day] = date.split('-').map(Number);
+  // Día de la semana del calendario gregoriano a partir de la fecha civil.
+  const adjustedYear = month < 3 ? year - 1 : year;
+  const index = (adjustedYear + Math.floor(adjustedYear / 4) - Math.floor(adjustedYear / 100) +
+    Math.floor(adjustedYear / 400) + monthOffsets[month - 1] + day) % 7;
+  return { day, month: months[month - 1], weekday: weekdays[index], year };
+}

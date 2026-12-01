@@ -2,6 +2,7 @@
   <a class="link" routerLink="/events">‹ Mis eventos</a>
   @if (event(); as current) {
     <a class="link" [routerLink]="['/events', current.id]">Ver detalle</a>
+    <a class="link" [routerLink]="['/events', current.id, 'tracking']">Ver seguimiento</a>
   }
 </nav>
 
@@ -134,24 +135,22 @@
         <section class="card">
           <h2>Invitados <span class="pill">{{ details.guests.length }}</span></h2>
           <div class="guest-filters">
-            <div><label for="management-guest-search">Buscar invitado</label><input #query id="management-guest-search" type="search"
-               [value]="search()" (input)="search.set(query.value)"></div>
+            <gtog-event-guest-search fieldId="management-guest-search" [query]="search()" (queryChange)="search.set($event)" />
             <div><label for="management-guest-filter">Origen</label><select #filter id="management-guest-filter" [value]="guestFilter()" (change)="guestFilter.set(filter.value)">
               <option value="all">Todos</option><option value="HOST">Añadidos por ti</option><option value="PUBLIC_LINK">Enlace público</option>
             </select></div>
           </div>
           @if (details.guests.length === 0) {
-            <p>Aún no hay invitados añadidos.</p>
+            <gtog-guest-list-state />
           } @else if (!visibleGuests().length) {
-            <p>No hay invitados que coincidan con la búsqueda.</p>
+            <gtog-guest-list-state kind="no-match" />
           } @else {
             <ul class="guest-list">
               @for (guest of visibleGuests(); track guest.id) {
-                <li>
-                  <gtog-event-guest-identity [guest]="guest" />
-                  <span class="muted">{{ guest.source === 'PUBLIC_LINK' ? 'Enlace público' : 'Añadido por ti' }}</span>
+                <li gtogGuestRow layout="actions" [guest]="guest"
+                    [caption]="guest.source === 'PUBLIC_LINK' ? 'Inscripción pública' : 'Invitación directa'">
                   @if (editable()) {
-                    <div class="row-actions">
+                    <div guestActions class="row-actions">
                       <button type="button" (click)="editGuest(guest)" [disabled]="locked() || confirmation() !== null"
                         [attr.aria-label]="'Editar a ' + guest.name">Editar</button>
                       <button type="button" (click)="askRemove(guest)" [disabled]="locked() || confirmation() !== null"
@@ -190,10 +189,13 @@
                 <h3>Lote de invitados · {{ queuedGuests().length }}</h3>
                 <ul class="guest-list">
                   @for (guest of queuedGuests(); track guest; let index = $index) {
-                    <li>
-                      <gtog-event-guest-identity [guest]="{ id: '', name: guest.name, email: guest.email, phoneE164: guest.phone }" />
-                      @if (batchErrors().get(index); as issue) { <p class="field-error">{{ issue }}</p> }
-                      <button type="button" [disabled]="locked()" (click)="removeQueued(index)" [attr.aria-label]="'Quitar del lote a ' + guest.name">Quitar</button>
+                    <li gtogGuestRow layout="actions" caption="Pendiente de guardar"
+                        [guest]="{ name: guest.name, email: guest.email, phoneE164: guest.phone }">
+                      <div guestActions class="row-actions">
+                        @if (batchErrors().get(index); as issue) { <p class="field-error">{{ issue }}</p> }
+                        <button type="button" [disabled]="locked()" (click)="removeQueued(index)"
+                                [attr.aria-label]="'Quitar del lote a ' + guest.name">Quitar</button>
+                      </div>
                     </li>
                   }
                 </ul>
@@ -216,7 +218,8 @@
             @if (publicLink(); as url) {
               <label for="management-public-url">Enlace público</label>
               <input id="management-public-url" [value]="url" readonly>
-              <button type="button" [disabled]="locked()" (click)="copyPublicLink()">Copiar enlace</button>
+              <gtog-copy-button [value]="url" [disabled]="locked()" accessibleLabel="Copiar enlace público"
+                successMessage="Enlace público copiado al portapapeles" />
             } @else if (!loading()) {
               <p>{{ linkUnavailable() ? 'No se pudo consultar el enlace público.' : 'El enlace público no está disponible.' }}</p>
               @if (linkUnavailable()) { <button type="button" [disabled]="locked()" (click)="reload()">Volver a consultar</button> }

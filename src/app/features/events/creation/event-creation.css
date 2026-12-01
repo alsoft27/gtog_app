@@ -24,9 +24,8 @@ fieldset { padding: 0; margin: 0; border: 0; min-inline-size: 0; }
 .footer { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding-top: 18px; margin-top: 12px; border-top: 1px solid var(--border); }
 .footer > :first-child { flex: 0 1 auto; }
 .review-actions { margin-block-start: 18px; }
-.line { padding: 14px 0; border-bottom: 1px solid var(--border); }
-.line p { margin: 4px 0; }
-.line button + button { margin-inline-start: 8px; }
+.guest-entry-list { margin-block-start: 12px; }
+.guest-entry-actions .field-error { margin: 0 0 5px; }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; }
 .success-icon { color: var(--success); font-size: 36px; }
 

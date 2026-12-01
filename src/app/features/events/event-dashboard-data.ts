@@ -1,15 +1,15 @@
-import { isSavedGuest, toSavedGuest, type SavedGuest } from '../event-invitations';
+import { isSavedGuest, toSavedGuest, type SavedGuest } from './event-invitations';
 
 export interface ManagedGuest extends SavedGuest {
   readonly source: 'HOST' | 'PUBLIC_LINK';
   readonly answered: boolean;
 }
 
-function record(value: unknown): Record<string, unknown> {
+export function record(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }
 
-function count(value: unknown): value is number {
+export function count(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }
 

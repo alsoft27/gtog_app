@@ -10,7 +10,8 @@
 | 3 · Dashboard y detalle | Cerrado y aprobado | Builds correctos y 42 pruebas unitarias en verde. El titular aprobó la revisión manual. Las tarjetas, los filtros y el detalle con eventos reales se comprobarán durante la validación del bloque 4. |
 | 4 · Creación | Cerrado y aprobado por el titular | Validación funcional y visual completa. Implementación consolidada en `59e1007`. Builds de producción y visual, tipado y 82 pruebas unitarias correctos. |
 | 5 · Gestión | Cerrado y aprobado por el titular | Validación funcional y visual completa. Builds de producción y visual, tipado y 91 pruebas unitarias correctos. |
-| 6–8 | Pendientes | El titular autorizó iniciar el bloque 6. |
+| 6 · Invitaciones y seguimiento | Cerrado y aprobado por el titular | Validación funcional y visual completa, incluidos el rediseño de convocatoria y la unificación de listados. Compilaciones, tipado y 109 pruebas unitarias correctos. |
+| 7–8 | Pendientes | El bloque 7 comienza tras consolidar el bloque 6 en Git. |
 
 ## Decisiones vigentes
 
@@ -242,3 +243,58 @@ El titular completó satisfactoriamente la validación funcional y visual y apro
 6. Revisa navegación, foco, textos largos y acciones en móvil y escritorio, en ambos temas.
 
 Siguen pendientes el rechazo de la contraseña actual al restablecerla, los logotipos oficiales de las plataformas, Mapbox en el bloque 7 y la transición automática a `FINISHED`.
+
+## Bloque 6 · Invitaciones y seguimiento
+
+El bloque 5 se consolidó en `f36e3c8`, «feat: implementar gestión de eventos e invitados», después de la aprobación funcional y visual del titular.
+
+- `/events/:id/tracking` abre con la comparativa. Fecha fija muestra opciones configuradas y porcentajes sobre las personas que respondieron. Consulta muestra disponibilidad sobre el total de invitados, máximos y empates, y distingue pendientes de respuestas sin disponibilidad. El listado comparte la identidad visual del invitado y admite búsqueda y filtros por respuesta, estado de invitación y origen.
+- `/events/:id/invitations` permite seleccionar invitados individuales o múltiples de un evento publicado. Solicita confirmación antes de enviar correo. Muestra aceptación, fallos u omisiones por destinatario, con la cuota devuelta por la API. Si el proveedor aceptó un correo cuyo registro falló, o el resultado del lote es incierto, avisa y evita repetirlo en la vista actual.
+- La generación de WhatsApp produce mensajes preparados. El anfitrión abre uno por pulsación o copia el texto y, después de compartirlo, declara qué mensajes envió. Angular muestra la declaración y los resultados del servidor. Si el lote devuelve conflicto, vuelve a consultar el evento y los invitados sin reiterar la operación.
+- El enlace individual se copia desde la lista y se distingue del enlace público de inscripción. Los contadores de inscripción vienen del servidor y la gestión del enlace sigue en el bloque 5. Si el portapapeles falla, se muestra el texto para copiar manualmente.
+- El contador incluye una vez a cada invitado con envío registrado, a partir de `SENT` y los enlaces `OPENED` que tienen `sentAt`. `OPENED` indica la apertura del enlace, con independencia del canal. La vista del anfitrión muestra la fecha de respuesta si la proyección la incluye. El detalle de disponibilidad para DATE_POLL contiene fechas seleccionadas, sin marcas temporales por invitado en la proyección actual.
+
+### API
+
+- `GET /api/events/{id}`, `GET …/dashboard` y `GET …/guests`.
+- `POST …/invitations/send`, `POST …/invitations/whatsapp-links` y `POST …/invitations/whatsapp-sent`, siempre con una lista explícita de IDs.
+
+### Validación técnica
+
+Compilación de producción y compilación visual correctas. Tipado correcto en aplicación, visual y pruebas. `npm test` pasó 102 pruebas en 15 archivos, con peticiones interceptadas por Angular y portapapeles simulado. Incluye resultados parciales, reenvío deliberado, recarga tras 409, copia, filtros, conteos, porcentajes, ausencia de respuestas y empates. La integridad documental se verificó mediante SHA-256.
+
+### Refinamiento de convocatoria
+
+- `/events/:id/invitations` incorpora indicadores de invitados, disponibilidad por canal y pendientes de envío. Los filtros de pendientes y enviados usan el registro de envío del servidor, incluidas las aperturas con fecha registrada. La falta de metadatos de un enlace abierto mantiene su registro de envío indeterminado.
+- Búsqueda y filtros se combinan. «Seleccionar todos los filtrados» incluye filas de toda la lista que coinciden, aunque estén en la vista contraída. Se indica cuántos seleccionados quedan fuera del filtro.
+- Los botones muestran el número del próximo lote por canal. Los invitados excluidos y los aptos que exceden el límite se explican antes de confirmar. Los que no forman parte del lote siguen seleccionados. El servidor conserva la autorización final sobre cuotas, reenvíos y concurrencia.
+- La copia del enlace individual, del enlace público en gestión y del texto preparado de WhatsApp reutiliza `CopyButton`. Muestra éxito al terminar la copia, restaura el botón y ofrece copia manual si falla. La comparativa de seguimiento conserva su presentación.
+- Las compilaciones de producción y visual y el tipado de aplicación, visual y pruebas pasaron. La suite completa pasó 106 pruebas en 16 archivos. Los casos nuevos cubren filtros, selección de listas contraídas, lotes, exclusión por canal, fallo de portapapeles y restauración del botón. Las llamadas HTTP y el portapapeles se simularon.
+
+### Unificación de listados de invitados
+
+El titular validó y aprobó el diseño de convocatoria como referencia. La auditoría encontró una composición específica en seguimiento, tarjetas independientes en gestión y su lote, filas de texto en el paso de invitados y una cuadrícula propia en el resumen compartido con el detalle. El dashboard muestra recuentos. Los resultados de envíos y los mensajes preparados de WhatsApp conservan su presentación contextual.
+
+- `EventGuestRow` y `EventGuestIdentity` unifican identidad, contactos y estructura visual. Se reutilizan buscador, estado de invitación, mensajes de lista y expansión donde corresponde. La convocatoria conserva el orden, los indicadores de canal, la selección y sus acciones aprobadas.
+- Seguimiento prioriza la participación y mantiene la comparativa en primer lugar. Una consulta muestra dos candidatas seleccionadas y permite desplegar el resto. Las etiquetas distinguen respuesta pendiente, respuesta sin disponibilidad y estado de invitación. Se reutiliza `CopyButton` para el enlace individual.
+- Gestión conserva el filtro por origen y las acciones de alta, edición y eliminación. Creación diferencia invitados guardados y pendientes de guardar. Detalle y resumen conservan la consulta de invitados persistidos, con cinco visibles inicialmente.
+- Verificación del 30 de noviembre de 2026. Compilaciones de producción y visual correctas, comprobación de tipos de aplicación, visual y pruebas correcta y 109 pruebas unitarias en 17 archivos. Los casos nuevos cubren composición de la fila, búsqueda, expansión de fechas candidatas y copia en seguimiento sin mutación. Las pruebas usan HTTP y portapapeles simulados. Pasaron la verificación SHA-256 y `git diff --check`. La revisión visual de la unificación y la aprobación definitiva quedan pendientes.
+
+El 1 de diciembre de 2026, el titular confirmó la revisión funcional y visual y aprobó definitivamente el bloque 6, incluidos el rediseño de convocatoria y el patrón común de listados de invitados.
+
+### Validación manual
+
+1. Abre el seguimiento de un evento de cada tipo. Comprueba comparativa antes del listado, porcentajes, contadores y filtros. En una consulta, revisa un empate y un invitado disponible en varias fechas frente a otro sin disponibilidad.
+2. Usa destinatarios de prueba para seleccionar uno o varios correos. Comprueba los mensajes de aceptación, fallos u omisiones y el estado tras refrescar. En un reenvío, verifica que el servidor aplica sus límites. Las altas públicas se excluyen del correo de GTog.
+3. Prepara un lote de WhatsApp. Abre un enlace por gesto y comprueba que generar o abrir conserva el estado registrado. Declara solo los envíos que hayas compartido. Comprueba la copia del mensaje y del enlace individual.
+4. Revisa un borrador y un cancelado, los recuentos del enlace público, los estados de carga y error y la legibilidad en móvil y escritorio, en ambos temas.
+5. En convocatoria, combina búsqueda y filtros con más de 20 invitados. Verifica selección total, filas fuera del filtro, aptos por canal y exclusiones antes de confirmar. Comprueba que la barra permanece accesible y que la navegación móvil se mantiene libre.
+6. Copia un enlace individual y uno público. Comprueba el texto e icono temporales y el aviso. Repite con el portapapeles bloqueado y comprueba la alternativa manual y el estado de envío.
+7. Contrasta convocatoria con seguimiento, gestión, invitados del asistente, detalle y resumen. Revisa nombres largos, contactos ausentes, invitados pendientes del lote y más de cinco invitados en resumen. Usa teclado y comprueba ambos temas en móvil y escritorio.
+8. En seguimiento, combina filtros y revisa una fecha definida con opción y momento de respuesta. En una consulta, prueba un invitado con más de dos candidatas, otro sin disponibilidad y otro pendiente. Despliega y contrae las candidatas con teclado y revisa que la comparativa y sus cifras siguen en primer lugar.
+
+### Validaciones reservadas al bloque 7
+
+- Abrir una invitación individual en `/r/:token` como invitado, registrar y editar una respuesta o disponibilidad y comprobar el resultado en el seguimiento del anfitrión.
+- Completar la inscripción pública en `/j/:joinToken`, volver con la cookie de inscripción y comprobar el cupo, el cierre y el acceso al enlace individual.
+- Validar desde las pantallas del invitado los estados de enlace revocado o inválido, permisos de respuesta y acceso a la sala o al calendario.

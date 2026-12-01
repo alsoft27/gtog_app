@@ -5,7 +5,8 @@ import { apiStatus } from '../../core/http/api-errors';
 import { AuthSession } from '../auth/auth-session';
 import { isGuestList, isPublicInvitation, toSavedGuest } from './event-invitations';
 import { eventStatuses, eventTypes, modalities, type EventHeader, type EventResponse, type EventSummaryResponse } from './event-model';
-import { managementData } from './management/management-data';
+import { managementData } from './event-dashboard-data';
+import { followUpData, invitationDates } from './follow-up/follow-up-data';
 
 export const eventsUrl = '/api/events';
 
@@ -40,6 +41,14 @@ export class EventsApi {
 
   management(id: string) {
     return this.read(eventsUrl + '/' + encodeURIComponent(id) + '/dashboard').pipe(map(managementData));
+  }
+
+  followUp(id: string) {
+    return this.read(eventsUrl + '/' + encodeURIComponent(id) + '/dashboard').pipe(map(followUpData));
+  }
+
+  invitationDates(id: string) {
+    return this.read(eventsUrl + '/' + encodeURIComponent(id) + '/guests').pipe(map(invitationDates));
   }
 
   guests(id: string) {

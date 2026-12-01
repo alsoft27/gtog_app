@@ -10,11 +10,9 @@
 fieldset { padding: 0; margin: 0; border: 0; min-inline-size: 0; }
 .actions { margin-block-start: 16px; }
 .guest-filters { display: grid; gap: 10px; margin-block-end: 12px; }
-.guest-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.guest-list > li { padding: 10px; border: 1px solid var(--border); border-radius: 10px; min-inline-size: 0; overflow-wrap: anywhere; }
-.guest-list .muted, .row-actions { display: flex; margin-block-start: 6px; }
 .batch { margin-block-start: 20px; }
 .registration input { margin-block-end: 8px; }
 @media (width > 560px) {
-  .guest-filters, .guest-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .guest-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+.row-actions .field-error { flex-basis: 100%; margin: 0; }

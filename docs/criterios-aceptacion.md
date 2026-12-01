@@ -27,10 +27,10 @@ Registrar por separado la evidencia técnica automatizada y la revisión manual.
 | A21 | Invitados individuales y lote | Nombre + al menos un contacto HOST. Selector de país con bandera y prefijo buscable, España por defecto, prefijo recuperado, pegado internacional sin duplicación y teléfono vacío sin prefijo. Duplicados y límites tratados. |
 | A22 | Editar y eliminar invitado respondido | Conserva token en edición. Confirmación explícita y query `confirmDeleteResponse=true` para borrar respuesta o disponibilidad vigente. Si se recibe un 409 por un cambio concurrente, recargar y confirmar con los datos actuales. |
 | A23 | Cancelar publicado | Confirmación irreversible, motivo si procede; lectura posterior, no escrituras |
-| A24 | Correo mezcla SENT/FAILED/SKIPPED | Cada invitado y razón visible; SENT no significa entrega; recorded=false advertido; cuota real |
-| A25 | PUBLIC_LINK con email añadido | Correo GTog nunca disponible; WhatsApp según teléfono y elegibilidad |
+| A24 | Selección, exclusiones y resultado parcial | Seleccionar uno o todos los filtrados, indicar los seleccionados fuera del filtro y contar destinatarios aptos por canal. Advertir exclusiones y límite de lote antes de confirmar. Mostrar resultado y razón individual, cuota y `recorded=false`. |
+| A25 | Disponibilidad y estado de invitación | Disponibilidad de correo y WhatsApp con texto y motivo, aparte del estado de invitación. Inscripción pública excluida del correo. Las respuestas existentes excluyen a la persona de ambos canales. WhatsApp requiere teléfono válido. |
 | A26 | WhatsApp generar/abrir/confirmar | No marca al generar/abrir; un enlace por gesto; confirmación manual y resultados individuales |
-| A27 | Copiar enlaces | Solo copiar; no cambia estado de envío; no log de URL |
+| A27 | Copiar enlaces y mensajes | Al finalizar correctamente, confirmación temporal con icono, texto y aviso accesible. En error, alternativa de copia manual. La copia conserva el estado de envío y la credencial queda en memoria. |
 | A28 | Alta pública, nombre sin contacto y contacto duplicado | 201 redirige a invitación propia, cookie enviada; no revelar otros titulares |
 | A29 | alreadyJoined, cerrado, revocado, cupo agotado | CTA propia cuando proceda; no alta si canJoin=false; 404 genérico, 409 recuperable |
 | A30 | Desactivar y reactivar enlace público | Confirmar revocación. Copiar el enlace publicado devuelto por el servidor, mostrando total inscrito y cupo de lectura. Reactivar genera un enlace nuevo y conserva los invitados previos. |
@@ -42,12 +42,13 @@ Registrar por separado la evidencia técnica automatizada y la revisión manual.
 | A36 | Sala ALWAYS/ON_CONFIRMATION/HOURS_BEFORE y cancelación | Mostrar solo onlineAccess devuelto; preview plataforma sin secretos; disponibilidad no confirma asistencia |
 | A37 | Calendario fecha fija y consulta | Descargar blob real text/calendar; no generar en cliente; consulta no CTA, 409 tratado |
 | A38 | Zona distinta, horario verano y candidata sin hora | Fecha y hora civiles separadas + IANA al escribir. Las vistas conservan la precisión informada y solo convierten zonas con un instante UTC de la API. Ordenar por fecha y luego por hora conocida, con consultas al final. |
-| A39 | Dashboard de consulta | availability vigente, pendientes y sin disponibilidad distintos; sin sumar votos como asistentes |
+| A39 | Comparativa antes del listado individual | Fecha fija con opciones personalizadas y porcentajes sobre respuestas. Consulta con disponibilidad vigente, fechas civiles, máximos y empates, porcentajes sobre el total de invitados y detalle por persona. Mostrar las dos primeras candidatas elegidas y permitir desplegar el resto. Distinguir pendientes y respuestas sin disponibilidad. Mostrar opción, fecha de respuesta y hora de candidata cuando el contrato las proporcione. Mostrar carga, vacío, error y respuesta completa. |
 | A40 | Error red/422/409/500, doble clic | No duplicar mutación ni auto-reintento; preservar datos, mensajes seguros, foco y recarga si conflicto |
 | A41 | XSRF y sesión real, invitación pública | Mutaciones auth/host con cabecera correcta; pública sin XSRF, join con cookie, no JWT |
 | A42 | Texto malicioso en nombre/comentario y URL | Texto escapado; no ejecución ni URL insegura, no token en telemetry/cache |
 | A43 | Comparación visual manual con v6 | Mantener logo, colores, formularios, layout y CTA; diferencias justificadas y aceptadas |
 | A44 | Ubicación del invitado, bloque 7 | Búsqueda temporal por lugar y dirección, adaptador independiente del proveedor, mapa y «Cómo llegar» solo con coincidencia fiable. Si falla, conservar dirección e indicaciones sin marcador. |
+| A45 | Patrón común de invitados | Convocatoria, seguimiento, gestión, creación, detalle y resumen comparten avatar, identidad, contactos informados y tratamiento de filas. Cada lista conserva sus acciones y filtros. Revisar nombres largos, expansión, foco de teclado, contraste en ambos temas y ajuste a móvil. |
 
 ## Cierre
 

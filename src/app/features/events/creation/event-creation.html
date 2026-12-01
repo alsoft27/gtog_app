@@ -179,23 +179,28 @@
                 }
               </fieldset>
             </form>
-            @for (guest of guests(); track guest.id) {
-              <div class="line">
-                <strong>{{ guest.name }}</strong>
-                @if (guest.email) { <p>{{ guest.email }}</p> }
-                @if (guest.phoneE164) { <p>{{ guest.phoneE164 }}</p> }
-                <span class="muted">Guardado</span>
-              </div>
-            }
-            @for (guest of queued(); track guest; let index = $index) {
-              <div class="line">
-                <strong>{{ guest.name }}</strong>
-                @if (guest.email) { <p>{{ guest.email }}</p> }
-                @if (guest.phone) { <p>{{ guest.phone }}</p> }
-                @for (message of guestMessages(index); track $index) { <p class="field-error">{{ message }}</p> }
-                <button type="button" [disabled]="busy() || batchNeedsCheck() || needsReload()" (click)="editGuest(index)">Editar</button>
-                <button type="button" [disabled]="busy() || batchNeedsCheck() || needsReload()" (click)="removeGuest(index)">Quitar</button>
-              </div>
+            @if (guests().length || queued().length) {
+              <ul class="guest-list guest-entry-list">
+                @for (guest of guests(); track guest.id) {
+                  <li gtogGuestRow [guest]="guest" caption="Guardado"></li>
+                }
+                @for (guest of queued(); track guest; let index = $index) {
+                  <li gtogGuestRow layout="actions" caption="Pendiente de guardar"
+                      [guest]="{ name: guest.name, email: guest.email, phoneE164: guest.phone }">
+                    <div guestActions class="guest-entry-actions">
+                      @for (message of guestMessages(index); track $index) { <p class="field-error">{{ message }}</p> }
+                      <div class="actions">
+                        <button type="button" [disabled]="busy() || batchNeedsCheck() || needsReload()" (click)="editGuest(index)"
+                                [attr.aria-label]="'Editar a ' + guest.name">Editar</button>
+                        <button type="button" [disabled]="busy() || batchNeedsCheck() || needsReload()" (click)="removeGuest(index)"
+                                [attr.aria-label]="'Quitar a ' + guest.name">Quitar</button>
+                      </div>
+                    </div>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <gtog-guest-list-state />
             }
           </section>
           <section class="section">
@@ -244,10 +249,9 @@
               <button type="button" [disabled]="busy()" (click)="readPublicLink()">Volver a consultar</button>
             }
             <div class="actions">
-              <button type="button" class="primary" disabled aria-describedby="send-availability">Enviar invitaciones</button>
+              <a class="button primary" [routerLink]="['/events', saved?.id, 'invitations']">Enviar invitaciones</a>
               <a class="button" [routerLink]="['/events', saved?.id]">Ir al evento</a>
             </div>
-            <p class="small" id="send-availability">El envío se habilitará en el bloque de convocatoria.</p>
           </section>
         }
       }

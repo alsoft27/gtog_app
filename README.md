@@ -82,6 +82,8 @@ Usa el mismo arranque y proxy de la revisión de cuenta. Tras iniciar sesión, a
 | `/events/:id/edit-draft` | Retomar el borrador desde el detalle. |
 | `/events/:id/manage` | Gestión del anfitrión con secciones de datos, respuestas o candidatas, plazo, invitados e inscripción pública. |
 | `/events/:id/edit-draft?paso=configurar` | Configuración general de un borrador desde gestión. |
+| `/events/:id/tracking` | Comparativa de resultados, seguimiento de invitados y cupo de inscripción. |
+| `/events/:id/invitations` | Convocatoria de un evento publicado por correo, WhatsApp asistido o copia del enlace individual. |
 
 Consulta los casos de verificación manual en el [seguimiento](docs/seguimiento-implementacion.md).
 
@@ -91,8 +93,12 @@ Con el backend en marcha, ejecuta `npm start` y abre [Crear evento](http://local
 
 Con una versión del backend que implemente el [contrato sincronizado](docs/integracion-api.md#fechas-parciales-y-ubicación-presencial), prueba una fecha definida con solo fecha de inicio y una ubicación presencial con nombre y dirección. Reabre el borrador, añade o quita horas y publica. En un evento online de fecha definida, «Horas antes» exige hora de inicio. La consulta de fechas mantiene las candidatas con hora opcional y el plazo obligatorio.
 
-Tras guardar el borrador, la URL conserva su ID. Puedes volver desde Mis eventos y retomar la configuración o añadir más invitados. Publicar solo publica el evento. El envío de invitaciones y la inscripción de invitados se habilitarán en sus respectivos bloques. Consulta el [seguimiento](docs/seguimiento-implementacion.md) para las pruebas de ambos tipos y la revisión del dashboard con datos reales.
+Tras guardar el borrador, la URL conserva su ID. Puedes volver desde Mis eventos y retomar la configuración o añadir más invitados. El envío de invitaciones se inicia desde una pantalla separada una vez publicado el evento. Consulta el [seguimiento](docs/seguimiento-implementacion.md) para la validación de ambos tipos.
 
 ## Revisión manual del bloque 5 · Gestión de eventos
 
 Con el backend disponible, ejecuta `npm start`. Desde Mis eventos, abre un borrador o un evento publicado y elige «Gestionar evento». Usa un evento de cada tipo y revisa los escenarios de modificación y confirmación del [seguimiento](docs/seguimiento-implementacion.md#bloque-5--gestión).
+
+## Revisión manual del bloque 6 · Invitaciones y seguimiento
+
+Con un evento publicado en el backend de pruebas, abre el detalle y elige «Ver seguimiento» o «Enviar invitaciones». Usa destinatarios de prueba para los envíos que decidas confirmar. El [seguimiento](docs/seguimiento-implementacion.md#bloque-6--invitaciones-y-seguimiento) recoge los casos de comparativa, envío, copia y confirmación.

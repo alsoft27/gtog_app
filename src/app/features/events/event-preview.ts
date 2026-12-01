@@ -1,28 +1,15 @@
 import { Component, computed, input, signal } from '@angular/core';
 import { PlatformIdentity } from '../../shared/platform/platform-identity';
-import { EventGuestIdentity } from './event-guest-identity';
+import { EventGuestListState, EventGuestListToggle } from './event-guest-list-controls';
+import { EventGuestRow } from './event-guest-row';
 import { type SavedGuest } from './event-invitations';
-import { formatEventDate, formatLocalDateTime } from './event-list';
+import { calendarParts, formatEventDate, formatLocalDateTime } from './event-list';
 import { eventStatuses, eventTypes, modalities, type EventResponse } from './event-model';
 import { type EventReadState } from './event-read-state';
 
-const months = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto',
-  'septiembre', 'octubre', 'noviembre', 'diciembre'];
-const weekdays = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
-const monthOffsets = [0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4];
-
-function calendarParts(date: string) {
-  const [year, month, day] = date.split('-').map(Number);
-  // Día de la semana del calendario gregoriano a partir de la fecha civil.
-  const adjustedYear = month < 3 ? year - 1 : year;
-  const index = (adjustedYear + Math.floor(adjustedYear / 4) - Math.floor(adjustedYear / 100) +
-    Math.floor(adjustedYear / 400) + monthOffsets[month - 1] + day) % 7;
-  return { day, month: months[month - 1], weekday: weekdays[index], year };
-}
-
 @Component({
   selector: 'gtog-event-preview',
-  imports: [PlatformIdentity, EventGuestIdentity],
+  imports: [PlatformIdentity, EventGuestRow, EventGuestListState, EventGuestListToggle],
   templateUrl: './event-preview.html',
   styleUrl: './event-preview.css',
 })

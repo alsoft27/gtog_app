@@ -127,6 +127,10 @@ describe('event creation route', () => {
     fill('#guest-name', 'Eva');
     fill('#guest-email', 'eva@example.invalid');
     submit();
+    const queued = root().querySelector('.guest-list > li')!;
+    expect(queued.querySelector('.avatar')?.textContent).toBe('E');
+    expect(queued.textContent).toContain('Pendiente de guardar');
+    expect(queued.textContent).toContain('eva@example.invalid');
     const publicToggle = [...root().querySelectorAll('input[type=checkbox]')][0] as HTMLInputElement;
     publicToggle.click();
     click('Continuar a publicación');
