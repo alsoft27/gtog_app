@@ -19,6 +19,14 @@
   }
   @case ('loaded') {
     @let event = load.value;
+    @if (saved) {
+      <p class="notice" role="status">Cambios guardados.
+        @if (load.dashboard?.kind === 'loaded') {
+          @let totals = load.dashboard!.value.totals;
+          {{ totals.answered }} {{ totals.answered === 1 ? 'respuesta registrada' : 'respuestas registradas' }} · {{ totals.pending }} por responder.
+        }
+      </p>
+    }
     <section class="card detail-card">
       <gtog-event-preview [event]="event" [showStatus]="true" [guestState]="load.guestState"
                           [publicLimit]="load.publicLimit" [publicLink]="load.publicLink">
@@ -26,6 +34,7 @@
           <a class="button primary detail-action" [routerLink]="['/events', event.id, 'edit-draft']">Continuar borrador</a>
           <a class="button detail-action" [routerLink]="['/events', event.id, 'manage']">Gestionar evento</a>
         } @else if (event.status === 'PUBLISHED') {
+          <a class="button detail-action" [routerLink]="['/events', event.id, 'edit']">Editar evento</a>
           <a class="button primary detail-action" [routerLink]="['/events', event.id, 'manage']">Gestionar evento</a>
           <a class="button detail-action" [routerLink]="['/events', event.id, 'invitations']">Enviar invitaciones</a>
         }

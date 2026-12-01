@@ -1,26 +1,32 @@
-<a class="link" routerLink="/events">‹ Mis eventos</a>
-<h1>Organiza tu próximo encuentro</h1>
-<p>Define tu evento, reúne a tus invitados y comparte la invitación.</p>
+@if (editPublished) {
+  @if (draft(); as event) { <a class="link" [routerLink]="['/events', event.id]">‹ Volver al evento</a> }
+  <h1>Editar evento</h1>
+} @else {
+  <a class="link" routerLink="/events">‹ Mis eventos</a>
+  <h1>Organiza tu próximo encuentro</h1>
+  <p>Define tu evento, reúne a tus invitados y comparte la invitación.</p>
 
-<div class="progress">
-  <span class="stage">{{ step() === 4 ? 'Evento publicado' : 'Paso ' + step() + ' de 3' }}</span>
-  <div class="track" role="progressbar" aria-label="Progreso de creación" aria-valuemin="0" aria-valuemax="3"
-       [attr.aria-valuenow]="step() === 4 ? 3 : step()">
-    <span [style.width.%]="step() >= 3 ? 100 : step() / 3 * 100"></span>
+  <div class="progress">
+    <span class="stage">{{ step() === 4 ? 'Evento publicado' : 'Paso ' + step() + ' de 3' }}</span>
+    <div class="track" role="progressbar" aria-label="Progreso de creación" aria-valuemin="0" aria-valuemax="3"
+         [attr.aria-valuenow]="step() === 4 ? 3 : step()">
+      <span [style.width.%]="step() >= 3 ? 100 : step() / 3 * 100"></span>
+    </div>
   </div>
-</div>
-<ol class="milestones">
-  @for (label of stages; track label; let index = $index) {
-    <li [class.current]="step() === index + 1" [attr.aria-current]="step() === index + 1 ? 'step' : null">
-      @if (step() > index + 1) { <span aria-hidden="true">✓ </span> }{{ label }}
-    </li>
-  }
-</ol>
+  <ol class="milestones">
+    @for (label of stages; track label; let index = $index) {
+      <li [class.current]="step() === index + 1" [attr.aria-current]="step() === index + 1 ? 'step' : null">
+        @if (step() > index + 1) { <span aria-hidden="true">✓ </span> }{{ label }}
+      </li>
+    }
+  </ol>
+
+}
 
 @let current = value();
 @let saved = draft();
 @let hoursBeforeUnavailable = current.eventType === 'FIXED_DATE' && !current.startTime;
-<div class="wizard-layout" [class.review-layout]="step() === 3">
+<div class="wizard-layout" [class.review-layout]="editPublished || step() === 3">
   <section class="card" [attr.aria-busy]="busy()">
     @if (error()) {
       <p id="wizard-error" class="notice error" role="alert" tabindex="-1">{{ error() }}</p>
@@ -29,24 +35,24 @@
       <a class="link" routerLink="/profile" [queryParams]="{ verificar: '1' }">Verificar correo</a>
     }
     @if (needsReload()) {
-      <button type="button" (click)="reloadDraft()" [disabled]="busy()">Recargar borrador</button>
+      <button type="button" (click)="reloadDraft()" [disabled]="busy()">{{ editPublished ? 'Recargar evento' : 'Recargar borrador' }}</button>
     }
     @if (busy()) {
-      <p class="small" role="status">{{ resumed && !saved ? 'Cargando borrador…' : 'Procesando solicitud…' }}</p>
+      <p class="small" role="status">{{ resumed && !saved ? (editPublished ? 'Cargando evento…' : 'Cargando borrador…') : 'Procesando solicitud…' }}</p>
     }
 
     @if (resumed && !saved) {
       @if (!busy()) { <button type="button" (click)="reloadDraft()">Reintentar carga</button> }
     } @else if (saved && saved.status !== 'DRAFT' && saved.status !== 'PUBLISHED') {
-      <h2 id="stage-heading" tabindex="-1">El evento ya no está en borrador</h2>
+      <h2 id="stage-heading" tabindex="-1">{{ editPublished ? 'El evento está en modo de consulta' : 'El evento ya no está en borrador' }}</h2>
       <a class="button" [routerLink]="['/events', saved.id]">Ver evento</a>
     } @else {
       @switch (step()) {
         @case (1) {
-          <h2 id="stage-heading" tabindex="-1">Configura tu evento</h2>
-          <p>Todo lo necesario para crear el borrador.</p>
+          <h2 id="stage-heading" tabindex="-1">{{ editPublished ? 'Datos del evento' : 'Configura tu evento' }}</h2>
+          @if (!editPublished) { <p>Todo lo necesario para crear el borrador.</p> }
           <form [formGroup]="setup" (ngSubmit)="saveSetup()" novalidate>
-            <fieldset [disabled]="busy()">
+            <fieldset [disabled]="busy() || resetConfirmation() !== null">
               <section class="section">
                 <h3>Datos generales</h3>
                 <label for="event-title">Nombre del evento</label>
@@ -128,30 +134,45 @@
                       }
                     </div>
                   </div>
-                  <h4>Opciones de respuesta</h4>
-                  <p>El invitado elegirá una opción. Marca las que cuentan como asistencia.</p>
-                  <gtog-schedule-fields [options]="setup.controls.options" />
-                } @else {
+                  @if (!editPublished) {
+                    <h4>Opciones de respuesta</h4>
+                    <p>Marca las opciones que cuentan como asistencia.</p>
+                    <gtog-schedule-fields [options]="setup.controls.options" />
+                  }
+                } @else if (!editPublished) {
                   <h4>Fechas propuestas</h4>
                   <p>El invitado podrá seleccionar varias fechas o ninguna. La hora de inicio es opcional.</p>
                   <gtog-schedule-fields [candidates]="setup.controls.candidates" />
                 }
               </section>
-              <section class="section">
-                <h3>Plazo y configuración</h3>
-                <label for="deadline">Plazo de respuesta {{ current.eventType === 'DATE_POLL' ? '(obligatorio)' : '(opcional)' }}</label>
-                <input id="deadline" type="datetime-local" step="1" formControlName="deadline" [required]="current.eventType === 'DATE_POLL'">
-                @if (current.eventType === 'FIXED_DATE') {
-                  <label class="check"><input type="checkbox" formControlName="allowComment">Permitir comentarios</label>
-                }
-                <label class="check"><input type="checkbox" formControlName="allowResponseChange">Permitir cambiar la respuesta</label>
-              </section>
+              @if (!editPublished || current.eventType === 'FIXED_DATE') {
+                <section class="section">
+                  <h3>Plazo y configuración</h3>
+                  <label for="deadline">Plazo de respuesta {{ current.eventType === 'DATE_POLL' ? '(obligatorio)' : '(opcional)' }}</label>
+                  <input id="deadline" type="datetime-local" step="1" formControlName="deadline" [required]="current.eventType === 'DATE_POLL'">
+                  @if (editPublished) {
+                    <p class="small">Si solo cambias el plazo, puedes hacerlo antes del inicio.</p>
+                  }
+                  @if (editPublished && current.deadline) {
+                    <button type="button" class="link" (click)="setup.controls.deadline.setValue('')">Quitar plazo de respuesta</button>
+                  }
+                  @if (current.eventType === 'FIXED_DATE') {
+                    <label class="check"><input type="checkbox" formControlName="allowComment">Permitir comentarios</label>
+                  }
+                  <label class="check"><input type="checkbox" formControlName="allowResponseChange">Permitir cambiar la respuesta</label>
+                </section>
+              }
               <div class="footer">
-                <span class="muted">Se guardará como borrador</span>
-                @if (uncertainCreation()) {
-                  <a class="button" routerLink="/events">Ir a Mis eventos</a>
+                @if (editPublished) {
+                  <a class="button" [routerLink]="['/events', saved!.id]">Cancelar edición</a>
+                  <button id="save-event" type="submit" class="primary" [disabled]="needsReload()">Guardar cambios</button>
                 } @else {
-                  <button type="submit" class="primary" [disabled]="needsReload()">{{ saved ? 'Guardar y continuar' : 'Crear evento y continuar' }} →</button>
+                  <span class="muted">Se guardará como borrador</span>
+                  @if (uncertainCreation()) {
+                    <a class="button" routerLink="/events">Ir a Mis eventos</a>
+                  } @else {
+                    <button type="submit" class="primary" [disabled]="needsReload()">{{ saved ? 'Guardar y continuar' : 'Crear evento y continuar' }} →</button>
+                  }
                 }
               </div>
             </fieldset>
@@ -257,7 +278,7 @@
       }
     }
   </section>
-  @if (step() !== 3) {
+  @if (!editPublished && step() !== 3) {
     <aside class="card summary" aria-label="Resumen del evento">
       <div class="poster" aria-hidden="true">♡</div>
       <p class="muted">TU EVENTO</p>
@@ -278,3 +299,21 @@
     </aside>
   }
 </div>
+
+@if (resetConfirmation(); as confirmation) {
+  <dialog id="reset-response-dialog" class="card reset-dialog" role="alertdialog"
+          aria-labelledby="reset-title" aria-describedby="reset-explanation"
+          (cancel)="dismissReset($event)" (keydown.escape)="dismissReset($event)">
+    <h2 id="reset-title">Cambiar planificación del evento</h2>
+    <div id="reset-explanation">
+      <p>Al cambiar la fecha o el horario del evento se eliminarán las respuestas anteriores. Los invitados deberán responder nuevamente.</p>
+      <p><strong>{{ confirmation.affected }}</strong> {{ confirmation.affected === 1 ? 'respuesta afectada' : 'respuestas afectadas' }}.</p>
+      <p>También se eliminarán las respuestas que se reciban antes de aplicar el cambio.</p>
+      <p>Se conservarán los invitados, las opciones de respuesta, los enlaces individuales, el enlace público y el historial de envíos.</p>
+    </div>
+    <div class="actions">
+      <button type="button" (click)="dismissReset()">Cancelar</button>
+      <button type="button" class="danger" [disabled]="busy()" (click)="confirmReset()">Confirmar cambio</button>
+    </div>
+  </dialog>
+}

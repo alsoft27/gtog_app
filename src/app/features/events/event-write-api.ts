@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { catchError, map, throwError, type Observable } from 'rxjs';
 import { apiStatus } from '../../core/http/api-errors';
 import { AuthSession } from '../auth/auth-session';
-import { type DraftPayload, type GuestInput, createBody } from './creation/draft-model';
+import { type DraftPayload, type EventUpdateFields, type GuestInput, createBody } from './creation/draft-model';
 import { isGuestList, isPublicInvitation, isSavedGuest, toSavedGuest } from './event-invitations';
 import { eventsUrl, isEventDetail } from './events-api';
 
@@ -20,8 +20,16 @@ export class EventWriteApi {
     return this.write('POST', eventsUrl, createBody(fields), 201, isEventDetail);
   }
 
-  update(id: string, fields: DraftPayload['fields']) {
+  update(id: string, fields: EventUpdateFields) {
     return this.write('PUT', this.url(id), fields, 200, isEventDetail);
+  }
+
+  replaceVenue(id: string, venue: NonNullable<EventUpdateFields['venue']>) {
+    return this.write('PUT', this.url(id, '/venue'), venue, 200, isEventDetail);
+  }
+
+  replaceOnlineAccess(id: string, onlineAccess: NonNullable<EventUpdateFields['onlineAccess']>) {
+    return this.write('PUT', this.url(id, '/online-access'), onlineAccess, 200, isEventDetail);
   }
 
   replaceOptions(id: string, responseOptions: DraftPayload['options']) {

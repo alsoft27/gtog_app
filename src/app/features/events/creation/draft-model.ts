@@ -56,6 +56,17 @@ interface DraftFields {
   };
 }
 
+export type EventUpdateFields = Omit<DraftFields, 'responseDeadline' | 'allowResponseChange'> & {
+  responseDeadline?: string | null;
+  allowResponseChange?: boolean;
+  confirmResponseReset?: true;
+};
+
+export type PublishedChange =
+  | { kind: 'general'; fields: EventUpdateFields }
+  | { kind: 'venue'; venue: NonNullable<DraftFields['venue']> }
+  | { kind: 'online'; onlineAccess: NonNullable<DraftFields['onlineAccess']> };
+
 type OptionPayload = Omit<AnswerOption, 'id'> & { id?: string };
 type DatePayload = { id?: string; date: string; startTime: string | null };
 
@@ -65,9 +76,7 @@ export interface DraftPayload {
   candidates: DatePayload[];
 }
 
-export function setupPayload(
-  value: SetupValue, options: AnswerOption[], candidates: Candidate[], savedVenue?: EventResponse['venue'],
-): DraftPayload | string {
+function setupFields(value: SetupValue, savedVenue?: EventResponse['venue']): DraftFields | string {
   const title = value.title.trim();
   const timeZone = value.timeZone.trim();
   if (!title) return 'Introduce el nombre del evento.';
@@ -109,10 +118,7 @@ export function setupPayload(
 
   const deadlineIssue = validateDeadline(value.eventType, value.deadline, value.startDate, value.startTime);
   if (deadlineIssue) return deadlineIssue;
-  if (value.eventType === 'DATE_POLL') {
-    const dates = candidatePayload(candidates);
-    return typeof dates === 'string' ? dates : { fields, options: [], candidates: dates };
-  }
+  if (value.eventType === 'DATE_POLL') return fields;
 
   const { startDate, startTime, endDate, endTime } = value;
   if (!isLocalDate(startDate)) return 'Introduce la fecha de inicio.';
@@ -124,16 +130,62 @@ export function setupPayload(
     localTime(endTime) <= localTime(startTime)))) {
     return 'La finalización debe ser posterior al inicio.';
   }
-  const answers = optionPayload(options);
-  if (typeof answers === 'string') return answers;
   return {
-    fields: {
-      ...fields, startDate, ...(startTime && { startTime }), ...(endDate && { endDate }), ...(endTime && { endTime }),
-      allowComment: value.allowComment,
-    },
-    candidates: [],
-    options: answers,
+    ...fields, startDate, ...(startTime && { startTime }), ...(endDate && { endDate }), ...(endTime && { endTime }),
+    allowComment: value.allowComment,
   };
+}
+
+export function setupPayload(
+  value: SetupValue, options: AnswerOption[], candidates: Candidate[], savedVenue?: EventResponse['venue'],
+): DraftPayload | string {
+  const fields = setupFields(value, savedVenue);
+  if (typeof fields === 'string') return fields;
+  if (value.eventType === 'DATE_POLL') {
+    const dates = candidatePayload(candidates);
+    return typeof dates === 'string' ? dates : { fields, options: [], candidates: dates };
+  }
+  const answers = optionPayload(options);
+  return typeof answers === 'string' ? answers : { fields, candidates: [], options: answers };
+}
+
+export function publishedChange(value: SetupValue, original: SetupValue, event: EventResponse): PublishedChange | string {
+  const poll = event.eventType === 'DATE_POLL';
+  const keepTimeNotation = (time: string, previous: string) => {
+    const normalized = localTime(time);
+    return normalized && normalized === localTime(previous) ? previous : time;
+  };
+  const fields = setupFields({
+    ...value, eventType: event.eventType, modality: event.modality,
+    ...(poll && { timeZone: original.timeZone, deadline: original.deadline }),
+    // Keep the original civil precision when a native control normalizes the notation.
+    startTime: keepTimeNotation(value.startTime, original.startTime),
+    endTime: keepTimeNotation(value.endTime, original.endTime),
+  }, event.venue);
+  if (typeof fields === 'string') return fields;
+  const { venue, onlineAccess, responseDeadline, allowComment, allowResponseChange, ...general } = fields;
+  const baseline = setupFields(original, event.venue);
+  const venueChanged = !!venue && (typeof baseline === 'string' || JSON.stringify(venue) !== JSON.stringify(baseline.venue));
+  const onlineChanged = !!onlineAccess && (typeof baseline === 'string' || JSON.stringify(onlineAccess) !== JSON.stringify(baseline.onlineAccess));
+  const deadlineChanged = !poll && localDateTime(value.deadline) !== localDateTime(original.deadline);
+  const policyChanged = !poll && (allowComment !== original.allowComment || allowResponseChange !== original.allowResponseChange);
+  const generalChanged = general.title !== original.title.trim() || general.description !== original.description.trim() ||
+    general.timeZone !== original.timeZone || (general.startDate ?? '') !== original.startDate ||
+    (general.startTime ?? '') !== original.startTime || (general.endDate ?? '') !== original.endDate || (general.endTime ?? '') !== original.endTime;
+  if (!generalChanged && !deadlineChanged && !policyChanged) {
+    if (venueChanged && venue) return { kind: 'venue', venue };
+    if (onlineChanged && onlineAccess) return { kind: 'online', onlineAccess };
+  }
+  return { kind: 'general', fields: {
+    ...general,
+    // Preserve values the host did not edit, even if a legacy title or description contains whitespace.
+    title: value.title === original.title ? event.title : general.title,
+    description: value.description === original.description ? event.description ?? undefined : general.description,
+    ...(venueChanged && { venue }), ...(onlineChanged && { onlineAccess }),
+    ...(deadlineChanged && { responseDeadline }),
+    ...(!poll && allowComment !== original.allowComment && { allowComment }),
+    ...(!poll && allowResponseChange !== original.allowResponseChange && { allowResponseChange }),
+  } };
 }
 
 export function validateDeadline(type: EventType, deadline: string, startDate = '', startTime = ''): string | null {

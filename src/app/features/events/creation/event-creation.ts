@@ -18,8 +18,8 @@ import { EventsApi } from '../events-api';
 import { EventWriteApi } from '../event-write-api';
 import { ScheduleFields, candidateRow, optionRow } from '../schedule-fields';
 import {
-  type GuestInput, type GuestProblem, type SetupValue,
-  guestPayload, maxBatch, sameOptions, scheduleChanged, setupPayload, unconfirmedGuests, visibilityRequiresStartTime,
+  type EventUpdateFields, type GuestInput, type GuestProblem, type PublishedChange, type SetupValue,
+  guestPayload, maxBatch, publishedChange, sameOptions, scheduleChanged, setupPayload, unconfirmedGuests, visibilityRequiresStartTime,
 } from './draft-model';
 
 function defaultSetup(timeZone: string): SetupValue {
@@ -59,6 +59,7 @@ export class EventCreation {
   private readonly timeZone = this.session.user()?.timeZone ?? 'UTC';
   private readonly routeId = this.route.snapshot.paramMap.get('id');
   private batchBaseline: ReadonlySet<string> | null = null;
+  private originalSetup: SetupValue | null = null;
 
   protected readonly setup = this.fb.nonNullable.group({
     ...defaultSetup(this.timeZone),
@@ -96,6 +97,8 @@ export class EventCreation {
   protected readonly uncertainCreation = signal(false);
   protected readonly verificationNeeded = signal(false);
   protected readonly resumed = this.routeId !== null;
+  protected readonly editPublished = this.route.snapshot.data['editPublished'] === true;
+  protected readonly resetConfirmation = signal<{ fields: EventUpdateFields; affected: number } | null>(null);
   protected readonly formatEventDate = formatEventDate;
   protected readonly visibilityRequiresStartTime = visibilityRequiresStartTime;
   protected readonly stages = ['Configurar', 'Invitados', 'Publicar'];
@@ -118,11 +121,18 @@ export class EventCreation {
   }
 
   protected async saveSetup(): Promise<void> {
-    if (this.busy() || this.uncertainCreation() || this.needsReload()) return;
+    if (this.busy() || this.uncertainCreation() || this.needsReload() || this.resetConfirmation()) return;
     this.error.set('');
     this.verificationNeeded.set(false);
     const value = this.setup.getRawValue();
     const original = this.draft();
+    if (this.editPublished) {
+      if (original?.status !== 'PUBLISHED' || !this.originalSetup) return;
+      const change = publishedChange(value, this.originalSetup, original);
+      if (typeof change === 'string') this.fail(change);
+      else await this.savePublished(original.id, change);
+      return;
+    }
     const payload = setupPayload(value, value.options, value.candidates, original?.venue);
     if (typeof payload === 'string') {
       this.fail(payload);
@@ -188,7 +198,16 @@ export class EventCreation {
   protected async reloadDraft(): Promise<void> {
     const id = this.routeId ?? this.draft()?.id;
     if (!id) return;
+    this.resetConfirmation.set(null);
     await this.run(async () => {
+      if (this.editPublished) {
+        const event = await this.read(this.events.detail(id));
+        this.applyDraft(event);
+        this.originalSetup = this.setup.getRawValue();
+        this.needsReload.set(false);
+        this.advance(1);
+        return;
+      }
       const loaded = await this.read(forkJoin({ event: this.events.detail(id), guests: this.events.guests(id) }));
       this.applyDraft(loaded.event);
       this.guests.set(loaded.guests);
@@ -197,7 +216,55 @@ export class EventCreation {
       else if (loaded.event.status === 'DRAFT') {
         this.advance(this.route.snapshot.queryParamMap.get('paso') === 'configurar' ? 1 : 2);
       }
-    }, (failure) => this.fail(this.writeError(failure, 'No se pudo cargar el borrador.')));
+    }, (failure) => this.fail(this.writeError(failure, this.editPublished ? 'No se pudo cargar el evento.' : 'No se pudo cargar el borrador.')));
+    if (this.editPublished && this.draft()?.status === 'DRAFT' && !this.destroy.destroyed) {
+      void this.router.navigate(['/events', id, 'edit-draft'], { replaceUrl: true, queryParams: { paso: 'configurar' } });
+    }
+  }
+
+  protected dismissReset(event?: Event): void {
+    event?.preventDefault();
+    this.resetConfirmation.set(null);
+    this.focus('#save-event');
+  }
+
+  protected async confirmReset(): Promise<void> {
+    const pending = this.resetConfirmation();
+    const event = this.draft();
+    if (!pending || event?.status !== 'PUBLISHED' || this.busy()) return;
+    this.resetConfirmation.set(null);
+    await this.savePublished(event.id, { kind: 'general', fields: { ...pending.fields, confirmResponseReset: true } });
+  }
+
+  private async savePublished(id: string, change: PublishedChange): Promise<void> {
+    let saved = false;
+    await this.run(async () => {
+      const result = await this.read(change.kind === 'venue' ? this.api.replaceVenue(id, change.venue) :
+        change.kind === 'online' ? this.api.replaceOnlineAccess(id, change.onlineAccess) : this.api.update(id, change.fields));
+      if (result.id !== id || result.status !== 'PUBLISHED') throw new Error('Edición no confirmada');
+      saved = true;
+    }, (failure) => {
+      const { code, affectedResponses } = apiProblem(failure);
+      const status = apiStatus(failure);
+      if (status === 409 && code === 'RESPONSE_RESET_CONFIRMATION_REQUIRED' && change.kind === 'general' &&
+        !change.fields.confirmResponseReset && typeof affectedResponses === 'number' &&
+        Number.isSafeInteger(affectedResponses) && affectedResponses > 0) {
+        this.resetConfirmation.set({ fields: change.fields, affected: affectedResponses });
+        afterNextRender({ write: () => {
+          const dialog = this.element.nativeElement.querySelector<HTMLDialogElement>('#reset-response-dialog');
+          if (!dialog) return;
+          if (typeof dialog.showModal === 'function') dialog.showModal();
+          else dialog.setAttribute('open', '');
+          dialog.querySelector<HTMLElement>('button')?.focus();
+        } }, { injector: this.injector });
+      } else if (status === 409 || this.uncertain(failure)) {
+        this.needsReload.set(true);
+        this.fail('No se pudo confirmar el guardado. Recarga el evento y revisa sus datos antes de volver a guardar.');
+      } else {
+        this.fail(this.writeError(failure, 'No se pudieron guardar los cambios.'));
+      }
+    });
+    if (saved && !this.destroy.destroyed) void this.router.navigate(['/events', id], { info: 'event-saved' });
   }
 
   protected putGuest(): void {
@@ -372,6 +439,10 @@ export class EventCreation {
       }))));
     }
     this.setup.controls.eventType.disable();
+    if (this.editPublished && event.status === 'PUBLISHED') {
+      this.setup.controls.modality.disable();
+      if (event.eventType === 'DATE_POLL') this.setup.controls.timeZone.disable();
+    }
   }
 
   private async reconcile(id: string): Promise<void> {

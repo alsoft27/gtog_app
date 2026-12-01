@@ -14,7 +14,7 @@ const joinApi = '/api/invitations/join/test-public';
 const fixed: PublicInvitation = {
   title: 'Reunión de lectura', description: '<b>Descripción del evento</b>', guest: { name: 'Sofía' },
   status: 'PUBLISHED', modality: 'ONLINE', eventType: 'FIXED_DATE', startDate: '2028-05-21',
-  timeZone: 'Europe/Madrid', canRespond: true, canChangeResponse: false, allowComment: true,
+  timeZone: 'Europe/Madrid', canRespond: true, canChangeResponse: false, allowComment: true, scheduleVersion: 0,
   responseOptions: [{ id: 'principal', label: 'Voy al debate' }, { id: 'tarde', label: 'Solo al coloquio' }],
   onlineAccessInfo: { platform: 'Zoom', linkVisibility: 'HOURS_BEFORE' },
 };
@@ -25,7 +25,7 @@ const datePoll = {
     { id: 'tue', date: '2028-05-23', startTime: null },
   ],
 };
-const poll: PublicInvitation = { ...fixed, eventType: 'DATE_POLL', startDate: undefined, datePoll };
+const poll: PublicInvitation = { ...fixed, eventType: 'DATE_POLL', startDate: undefined, scheduleVersion: undefined, datePoll };
 const joined = { invitationPath: '/r/test-personal' };
 const join: PublicJoinPreview = {
   title: fixed.title, status: 'PUBLISHED', modality: 'ONLINE', eventType: 'FIXED_DATE', timeZone: 'Europe/Madrid',
@@ -232,7 +232,7 @@ describe('public guest routes', () => {
     submit();
     const request = http.expectOne({ method: 'PUT', url: guestApi + '/response' });
     expect(request.request.headers.has('X-XSRF-TOKEN')).toBe(false);
-    expect(request.request.body).toEqual({ responseOptionIds: ['tarde'], comment: 'Llegaré al final', email: 'sofia@example.invalid' });
+    expect(request.request.body).toEqual({ responseOptionIds: ['tarde'], scheduleVersion: 0, comment: 'Llegaré al final', email: 'sofia@example.invalid' });
     expect(root().textContent).not.toContain('Respuesta guardada.');
     request.flush({ ...fixed, canChangeResponse: true, myResponse: { responseOptionIds: ['tarde'], comment: 'Llegaré al final', answeredAt } });
     await see('Respuesta guardada.');
@@ -246,7 +246,7 @@ describe('public guest routes', () => {
     choices[1].click();
     submit();
     const edited = http.expectOne({ method: 'PUT', url: guestApi + '/response' });
-    expect(edited.request.body).toEqual({ responseOptionIds: ['principal'], comment: 'Llegaré al final' });
+    expect(edited.request.body).toEqual({ responseOptionIds: ['principal'], scheduleVersion: 0, comment: 'Llegaré al final' });
     edited.flush({ ...fixed, myResponse: { responseOptionIds: ['principal'], answeredAt }, canRespond: false });
     await see('Voy al debate');
     expect(root().textContent).not.toContain('Cambiar mi respuesta');
@@ -294,7 +294,7 @@ describe('public guest routes', () => {
     harness.detectChanges();
     press('Enviar respuesta');
     const request = http.expectOne({ method: 'PUT', url: guestApi + '/response' });
-    expect(request.request.body).toEqual({ responseOptionIds: ['principal', 'tarde'], comment: 'Nota guardada' });
+    expect(request.request.body).toEqual({ responseOptionIds: ['principal', 'tarde'], scheduleVersion: 0, comment: 'Nota guardada' });
     request.flush({
       ...snapshot, canChangeResponse: false, myResponse: { responseOptionIds: ['tarde', 'principal'], answeredAt },
       onlineAccess: { url: 'https://meet.example.invalid/authorized' },
@@ -323,6 +323,30 @@ describe('public guest routes', () => {
       .toEqual([true, true]);
     expect(root().textContent).not.toContain('Respuesta guardada.');
     http.expectNone({ method: 'PUT', url: guestApi + '/response' });
+  });
+
+  it('reloads a stale fixed schedule, clears the selection and waits for a new explicit response', async () => {
+    await invitation({ ...fixed, scheduleVersion: 2 });
+    root().querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+    harness.detectChanges();
+    press('Enviar respuesta');
+    const obsolete = http.expectOne({ method: 'PUT', url: guestApi + '/response' });
+    expect(obsolete.request.body).toEqual({ responseOptionIds: ['principal'], scheduleVersion: 2 });
+    obsolete.flush({ code: 'STALE_SCHEDULE' }, { status: 409, statusText: 'Conflict' });
+    (await get(guestApi)).flush({ ...fixed, startDate: '2028-05-24', scheduleVersion: 3 });
+    await see('El anfitrión ha cambiado la fecha o el horario del evento.');
+    await see('miércoles, 24 de mayo de 2028');
+    expect(root().querySelector<HTMLInputElement>('input[type=checkbox]')?.checked).toBe(false);
+    expect(root().querySelector<HTMLButtonElement>('button[type=submit]')?.disabled).toBe(true);
+    http.expectNone({ method: 'PUT', url: guestApi + '/response' });
+    root().querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+    harness.detectChanges();
+    press('Enviar respuesta');
+    const reviewed = http.expectOne({ method: 'PUT', url: guestApi + '/response' });
+    expect(reviewed.request.body).toEqual({ responseOptionIds: ['principal'], scheduleVersion: 3 });
+    reviewed.flush({ ...fixed, startDate: '2028-05-24', scheduleVersion: 3,
+      myResponse: { responseOptionIds: ['principal'], answeredAt } });
+    await see('Respuesta guardada.');
   });
 
   it('guards closed or cancelled invitations and permits ICS for a finished fixed event', async () => {

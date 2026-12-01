@@ -32,6 +32,7 @@ export const eventRoutes: Routes = [{
       loadComponent: wizard,
     },
     { path: ':id/edit-draft', canDeactivate: [canLeaveWizard], loadComponent: wizard },
+    { path: ':id/edit', data: { editPublished: true }, canDeactivate: [canLeaveWizard], loadComponent: wizard },
     {
       path: ':id/manage',
       canDeactivate: [canLeaveManagement],

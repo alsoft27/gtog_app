@@ -62,3 +62,13 @@ fieldset { padding: 0; margin: 0; border: 0; min-inline-size: 0; }
 @media (prefers-reduced-motion: reduce) {
   .track span { transition: none; }
 }
+
+.reset-dialog {
+  box-sizing: border-box;
+  width: min(34rem, calc(100% - 28px));
+  margin: auto;
+  color: var(--text);
+  background: var(--surface);
+}
+.reset-dialog::backdrop { background: rgb(0 0 0 / 55%); }
+.reset-dialog .danger { color: var(--error); }

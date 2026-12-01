@@ -59,5 +59,7 @@ El editor de candidatas comparte una etiqueta visible de fecha y el control desp
 
 Fecha definida usa el texto «Selecciona todas las opciones que correspondan» y un contador accesible. Al editar se precargan todas las opciones guardadas que sigan vigentes. En seguimiento, `EventGuestRow` presenta las etiquetas elegidas con expansión y `ResultComparison` usa barras independientes con los porcentajes del backend.
 
+La edición de un publicado reutiliza los campos de creación en una sola pantalla. El diálogo «Cambiar planificación del evento» muestra el total de respuestas afectadas y explica el borrado y los datos que se conservan. Cancelar devuelve al formulario con los cambios introducidos. El detalle muestra la confirmación de guardado y consulta los datos vigentes.
+
 ## Accesibilidad propuesta como requisito de entrega
 WCAG 2.2 AA como objetivo de pruebas (no se certifica el HTML). Contraste, navegación por teclado, foco al abrir/cerrar diálogo, nombres accesibles, aria-live para cambios relevantes, estados con texto no solo color, tabla con encabezados y alternativas, zoom 200%, reduced motion. El titular revisa manualmente 320/375/768/1280 px en Chrome y Edge. Las diferencias visuales respecto de v6 deben justificarse por accesibilidad o contrato y validarse con el usuario.

@@ -36,7 +36,7 @@ export class GuestApi {
     }).pipe(map(({ status, body }) => status === 201 ? safeInvitationPath(body?.invitationPath) : null));
   }
 
-  respond(token: string, body: { responseOptionIds: string[]; comment?: string; email?: string }) {
+  respond(token: string, body: { responseOptionIds: string[]; scheduleVersion: number; comment?: string; email?: string }) {
     return this.http.put<PublicInvitation>(root + encodeURIComponent(token) + '/response', body, read);
   }
 

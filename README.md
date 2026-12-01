@@ -81,6 +81,7 @@ Usa el mismo arranque y proxy de la revisión de cuenta. Tras iniciar sesión, a
 | `/events/new` | Asistente de creación para anfitriones con correo verificado. |
 | `/events/:id/edit-draft` | Retomar el borrador desde el detalle. |
 | `/events/:id/manage` | Gestión del anfitrión con secciones de datos, respuestas o candidatas, plazo, invitados e inscripción pública. |
+| `/events/:id/edit` | Editor de un evento publicado. Ante una reprogramación con respuestas, pide confirmación antes de guardar. |
 | `/events/:id/edit-draft?paso=configurar` | Configuración general de un borrador desde gestión. |
 | `/events/:id/tracking` | Comparativa de resultados, seguimiento de invitados y cupo de inscripción. |
 | `/events/:id/invitations` | Convocatoria de un evento publicado por correo, WhatsApp asistido o copia del enlace individual. |

@@ -12,6 +12,7 @@
 | 5 · Gestión | Cerrado y aprobado por el titular | Validación funcional y visual completa. Builds de producción y visual, tipado y 91 pruebas unitarias correctos. |
 | 6 · Invitaciones y seguimiento | Cerrado y aprobado por el titular | Validación funcional y visual completa, incluidos el rediseño de convocatoria y la unificación de listados. Consolidado en `cbbfc5a`. |
 | 7 · Experiencia del invitado | Cerrado y aprobado por el titular | Validación funcional y visual completa, incluida la integración real de Mapbox, el marcador y el zoom. |
+| Ampliación · Edición de eventos publicados | Cerrada y aprobada por el titular | Validación funcional y visual completa del editor, la confirmación de borrado y la gestión de la versión del horario en la invitación. |
 | 8 | Pendiente | Requiere autorización expresa de inicio. |
 
 ## Decisiones vigentes
@@ -368,3 +369,24 @@ El titular confirmó la validación real de la integración. Los mapas ahora se 
 Pasaron las compilaciones de producción, visual y desarrollo, los tres chequeos de tipos, 156 pruebas unitarias, la integridad documental y `git diff --check`.
 
 El titular completó la validación funcional y visual y aprobó definitivamente el bloque 7. La aprobación incluye la integración real de Mapbox, el marcador y el nivel de zoom. El inicio del bloque 8 queda pendiente de autorización expresa.
+
+## Ampliación previa al bloque 8 · Edición de eventos publicados
+
+Se sincronizaron OpenAPI, la definición funcional, los casos de uso, los modelos de evento e invitado y el plan técnico. Se contrastaron los ejemplos completos de petición, conflicto y respuesta en los casos de uso del backend.
+
+- «Editar evento» desde detalle y gestión abre `/events/:id/edit` para publicados. Se reutilizan los campos del asistente y se vuelve directamente al detalle. Tipo y modalidad permanecen de solo lectura. En consultas también se conserva la zona y las candidatas, la ronda y su plazo se gestionan por sus operaciones específicas.
+- Los cambios aislados de lugar o conexión usan sus PUT específicos. El PUT general envía las fechas civiles sin conversiones y conserva el plazo cuando permanece intacto. Los cambios de horario indican si el plazo se reemplaza o se quita expresamente.
+- La confirmación de borrado solo aparece ante el conflicto con contador válido emitido por el backend. Cancelar conserva el formulario. Confirmar reenvía el mismo cuerpo con el booleano de confirmación. No se repiten escrituras tras errores de resultado incierto. El detalle reconsulta el evento, invitados y dashboard y muestra los contadores actualizados.
+- FIXED_DATE responde con la versión del horario consultado. Ante versión obsoleta, la invitación avisa, recarga y requiere una nueva selección explícita. Los plazos, permisos, respuestas y registros de envío los gobierna el servidor.
+
+La verificación técnica incluye las compilaciones de producción, desarrollo y visual, los tres chequeos de tipos y 164 pruebas unitarias en 19 archivos. También se verificaron ambas copias de OpenAPI, las referencias del backend, 22 sumas SHA-256 y `git diff --check`. Los recorridos HTTP automatizados usan dobles.
+
+El titular completó la validación funcional y visual y aprobó definitivamente la ampliación. El muro social y el bloque 8 quedan pendientes de autorización expresa.
+
+### Validación manual
+
+1. Edita un borrador y un publicado desde sus enlaces habituales. En publicado, confirma que tipo y modalidad están bloqueados, que el editor se abre en una sola pantalla y que un cambio de título conserva fechas, plazo, respuestas y enlaces.
+2. Cambia la ubicación o conexión de forma aislada y comprueba la operación correspondiente. En una consulta publicada, verifica que se conservan zona, ronda, candidatas y disponibilidades.
+3. Reprograma un FIXED_DATE con fecha anterior al momento actual. Prueba fecha sin hora, medianoche y eliminación del fin. Guarda primero con plazo intacto y después con un plazo nuevo o quitándolo expresamente. Si el plazo queda después del nuevo inicio, corrígelo desde el mismo formulario.
+4. Con respuestas registradas, cancela el aviso y comprueba que los campos siguen intactos. Vuelve a guardar y confirma. Revisa el detalle, las estadísticas y el seguimiento de invitados, enlaces e historial de envíos. Añade después una opción de respuesta y comprueba que se conservan las respuestas vigentes.
+5. Deja una invitación personal abierta antes de reprogramar. Intenta responder desde esa vista y comprueba el aviso, el nuevo horario, el botón desactivado sin nueva selección y el envío con la versión actual. Revisa el diálogo y el aviso con teclado, en ambos temas y en móvil.

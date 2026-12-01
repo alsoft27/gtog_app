@@ -344,7 +344,8 @@ con una lista explícita no vacía.
 | Modalidad incoherente con `venue` u `onlineAccess` en la creación | 422 |
 | Plazo posterior al inicio del evento | 422 |
 | Menos de 2 o más de 5 opciones, ninguna que cuente como asistencia, etiquetas vacías o repetidas | 422 |
-| Editar un evento que no está en `DRAFT` | 409 |
+| Editar `CANCELLED` o `FINISHED`, o cambiar la modalidad de un publicado | 409 |
+| Reprogramar fecha fija con respuestas sin confirmar el borrado | 409, `RESPONSE_RESET_CONFIRMATION_REQUIRED`, `affectedResponses` |
 | `PUT …/venue` en un evento en línea, o `…/online-access` en uno presencial | 409 |
 | Publicar un evento ya publicado | 409 |
 | Publicar sin ubicación o acceso, o con menos de 2 opciones | 422 |
@@ -362,6 +363,8 @@ con una lista explícita no vacía.
 
 | Qué | Llamada | Reglas |
 |---|---|---|
+| Editar evento | `PUT /api/events/{id}` | Título, descripción, ubicación o conexión. En fecha fija, también fecha, hora y zona. El inicio anterior puede haber pasado. Se conservan tipo y modalidad |
+| Cambiar ubicación o conexión | `PUT …/venue` o `PUT …/online-access` | 200 con el evento. Conserva respuestas y, en consultas, también la ronda |
 | Cambiar el plazo | `PUT …/response-deadline` | Fecha fija: DRAFT, o PUBLISHED antes del inicio, nunca posterior a él. Consulta: DRAFT/PUBLISHED con plazo obligatorio |
 | Cambiar opciones | `PUT …/response-options` | Se pueden renombrar y añadir. No eliminar ni cambiar si cuenta como asistencia una opción con respuestas (409) |
 | Cancelar | `POST …/cancel` `{reason?}` | Solo desde `PUBLISHED`; irreversible. Desde `DRAFT`, 409 |
@@ -374,9 +377,71 @@ comprueba el 409 sin confirmar y la retirada antes de la limpieza con el paráme
 llega entre la comprobación y la retirada, se elimina igualmente en cascada aunque no se hubiera confirmado.
 Editar la misma ficha desde dos pestañas usa última escritura, manteniendo las condiciones de unicidad y cuotas.
 
+#### Ejemplos de edición publicada
+
+El anfitrión usa su cookie de sesión y la cabecera CSRF habituales. Para cambiar el lugar de un evento
+presencial, puede usar la operación específica. Devuelve 200 con el evento actualizado y conserva
+las respuestas.
+
+```http
+PUT /api/events/event-demo/venue
+Content-Type: application/json
+Cookie: JSESSIONID=sesion-ficticia; XSRF-TOKEN=csrf-ficticio
+X-XSRF-TOKEN: csrf-ficticio
+
+{"placeName":"Sala Norte","address":"Calle Mayor 10","directions":"Entrada por el patio"}
+```
+
+Para reprogramar el evento de fecha fija:
+
+```http
+PUT /api/events/event-demo
+Content-Type: application/json
+Cookie: JSESSIONID=sesion-ficticia; XSRF-TOKEN=csrf-ficticio
+X-XSRF-TOKEN: csrf-ficticio
+
+{
+  "eventType":"FIXED_DATE","modality":"IN_PERSON","title":"Cena",
+  "startDate":"2027-06-05","startTime":"20:00","timeZone":"Europe/Madrid",
+  "responseDeadline":"2027-06-04T20:00:00"
+}
+```
+
+Si hay respuestas, recibe:
+
+```http
+HTTP/1.1 409 Conflict
+Content-Type: application/problem+json
+
+{
+  "type":"about:blank","title":"Conflict","status":409,
+  "detail":"Changing the schedule removes existing responses; confirm to proceed",
+  "instance":"/api/events/event-demo",
+  "code":"RESPONSE_RESET_CONFIRMATION_REQUIRED","affectedResponses":2
+}
+```
+
+Tras confirmar en la interfaz, el anfitrión reenvía los mismos datos con el booleano
+`confirmResponseReset: true`:
+
+```json
+{
+  "eventType":"FIXED_DATE","modality":"IN_PERSON","title":"Cena",
+  "startDate":"2027-06-05","startTime":"20:00","timeZone":"Europe/Madrid",
+  "responseDeadline":"2027-06-04T20:00:00","confirmResponseReset":true
+}
+```
+
+El 200 devuelve `EventResponse` con las fechas nuevas. Si el invitado responde desde una pantalla
+anterior, recibe 409 `STALE_SCHEDULE`. Tras ver el horario actualizado puede enviar, por ejemplo,
+`{"responseOptionIds":["yes-id"],"scheduleVersion":1}` con la versión recibida en el nuevo GET.
+
 ### Reglas
 
-- Tras publicar, la ubicación no se puede cambiar y las opciones solo se pueden cambiar con los límites de arriba.
+- Un cambio exclusivo de título, descripción, ubicación, conexión u opciones conserva las respuestas.
+- La reprogramación real de fecha fija borra todas las respuestas en la misma transacción. Si había
+  respuestas, el anfitrión debe confirmar. Se incluyen las recibidas después de la advertencia.
+  Los enlaces, invitados, opciones y registros de envío permanecen. La edición no envía avisos.
 - El correo se envía desde gtog, con límite por invitado (3 envíos, 1 hora entre envíos) y por anfitrión
   (100 por ventana de 24 horas desde el primer envío), y lote máximo 20. El intervalo de 1 hora es
   inclusivo; cambiar realmente el correo reinicia la cuota del invitado. No hay reintentos automáticos.
@@ -458,6 +523,8 @@ previa del enlace público omite el resultado.
   fin exacto. Un plazo pasado cierra las respuestas.
 - **Una respuesta por invitado.** El PUT sustituye todas las selecciones. Como transición, el campo
   singular `responseOptionId` aún se acepta en la entrada para una opción.
+- Copia `scheduleVersion` desde el GET de fecha fija. En caso de 409 `STALE_SCHEDULE`, recarga la
+  invitación y enseña el nuevo horario antes de que el invitado vuelva a enviar.
 - **El correo opcional de la respuesta** se guarda sin uso: no se muestra al anfitrión ni se le escribe.
 - Un comentario en blanco se trata como ausente y se guarda como null; solo su contenido se rechaza si
   `allowComment=false`.

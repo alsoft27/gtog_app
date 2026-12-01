@@ -118,15 +118,22 @@ describe('host event management', () => {
   it('locks used attendance controls and keeps option IDs when editing a published event', async () => {
     await open(fixed);
     expect(root().querySelector('a[href*="edit-draft"]')).toBeNull();
+    expect(root().querySelector('a[href="/events/reunion/edit"]')?.textContent).toContain('Editar evento');
     await click('Opciones de respuesta');
     expect(root().querySelector<HTMLInputElement>('[aria-label="Asistencia, opción 1"]')?.disabled).toBe(true);
     expect(root().querySelector<HTMLButtonElement>('[aria-label="Eliminar opción 1"]')?.disabled).toBe(true);
     fill('[aria-label="Opción 1"]', 'Confirmo asistencia');
+    await click('＋ Añadir opción');
+    fill('[aria-label="Opción 4"]', 'Llevaré bebida');
     await click('Guardar cambios');
     const request = http.expectOne({ method: 'PUT', url: url + '/response-options' });
     expect(request.request.body.responseOptions[0]).toEqual({ id: 'yes', label: 'Confirmo asistencia', countsAsAttendance: true });
+    expect(request.request.body.responseOptions[3]).toEqual({ label: 'Llevaré bebida', countsAsAttendance: false });
     expect(request.request.headers.get('X-XSRF-TOKEN')).toBe('fixture');
-    const edited = { ...fixed, responseOptions: [{ ...fixed.responseOptions[0], label: 'Confirmo asistencia' }, ...fixed.responseOptions.slice(1)] };
+    const edited = { ...fixed, responseOptions: [
+      { ...fixed.responseOptions[0], label: 'Confirmo asistencia' }, ...fixed.responseOptions.slice(1),
+      { id: 'drink', label: 'Llevaré bebida', countsAsAttendance: false },
+    ] };
     request.flush(edited);
     await refresh(edited);
     await see('Opciones guardadas.');

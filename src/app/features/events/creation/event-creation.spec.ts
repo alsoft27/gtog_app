@@ -5,6 +5,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { routes } from '../../../app.routes';
 import { provideApiHttp } from '../../../core/http/api-xsrf';
+import { type EventResponse } from '../event-model';
 
 const account = { id: 'host-1', name: 'Ana', email: 'ana@example.invalid', timeZone: 'Europe/Madrid', emailVerified: true };
 const poll = {
@@ -15,7 +16,7 @@ const poll = {
     { id: 'date-b', date: '2027-12-09', startTime: '18:30' },
   ] }, responseOptions: [], onlineAccess: { platform: 'Jitsi', url: 'https://example.invalid/meeting', linkVisibility: 'ALWAYS' },
   publicInvitationEnabled: false, allowResponseChange: true,
-};
+} satisfies EventResponse;
 
 const fixed = {
   id: 'id-2', title: 'Encuentro fijo', timeZone: 'Europe/Madrid', modality: 'IN_PERSON', eventType: 'FIXED_DATE',
@@ -26,7 +27,7 @@ const fixed = {
     { id: 'opt-a', label: 'Asisto', countsAsAttendance: true },
     { id: 'opt-b', label: 'No asisto', countsAsAttendance: false },
   ],
-};
+} satisfies EventResponse;
 
 describe('event creation route', () => {
   let http: HttpTestingController;
@@ -112,6 +113,161 @@ describe('event creation route', () => {
     fill('[aria-label="Hora opcional, fecha 2"]', '18:30');
     fill('#deadline', poll.responseDeadline);
   }
+
+  const published = { ...fixed, status: 'PUBLISHED', responseDeadline: '2027-12-01T20:00:00', publicInvitationEnabled: false } satisfies EventResponse;
+  const publishedUrl = '/api/events/id-2';
+
+  async function editPublished(event: EventResponse = published) {
+    await open('/events/id-2/edit');
+    http.expectOne({ method: 'GET', url: publishedUrl }).flush(event);
+    await sees('Datos del evento');
+  }
+
+  async function returnToDetail(event: EventResponse) {
+    const url = '/api/events/' + event.id;
+    await vi.waitFor(() => http.expectOne('/api/auth/me').flush(account));
+    await vi.waitFor(() => http.expectOne({ method: 'GET', url }).flush(event));
+    const guest = { id: 'guest-kept', name: 'Ana', email: 'ana@example.invalid', phoneE164: null };
+    http.expectOne(url + '/guests').flush([guest]);
+    http.expectOne(url + '/dashboard').flush({
+      guests: [{ ...guest, source: 'HOST', answered: false, invitationStatus: 'SENT', deliveryChannel: 'EMAIL', response: null }],
+      byOption: [],
+      totals: { guests: 1, answered: 0, pending: 1, attending: 0, totalSelections: 0 },
+      publicInvitation: { enabled: !!event.publicInvitationEnabled, joined: 0, limit: 27, open: !!event.publicInvitationEnabled },
+      ...(event.datePoll && { availability: { pollRevision: event.datePoll.pollRevision, byCandidate: [],
+        pendingGuests: [{ id: guest.id, name: guest.name }], unavailableGuests: [] } }),
+    });
+    if (event.publicInvitationEnabled) http.expectOne(url + '/public-invitation').flush({ enabled: true, path: '/j/kept-link' });
+    await sees('0 respuestas registradas · 1 por responder.');
+    expect(TestBed.inject(Router).url).toBe('/events/' + event.id);
+    expect(root().querySelector('a[href="/events/' + event.id + '/edit"]')?.textContent).toContain('Editar evento');
+    expect(root().textContent).toContain(event.title);
+    http.expectNone((request) => request.method !== 'GET');
+  }
+
+  it('edits a published event in one step and keeps its required civil times and unchanged deadline', async () => {
+    await editPublished();
+    expect(root().querySelector<HTMLSelectElement>('#event-type')?.disabled).toBe(true);
+    expect(root().querySelector<HTMLSelectElement>('#modality')?.disabled).toBe(true);
+    expect(root().querySelector('[role=progressbar]')).toBeNull();
+    fill('#event-title', 'Nuevo título');
+    submit();
+    const write = http.expectOne({ method: 'PUT', url: publishedUrl });
+    expect(write.request.body).toEqual({
+      title: 'Nuevo título', timeZone: published.timeZone, modality: published.modality, eventType: published.eventType,
+      startDate: published.startDate, startTime: published.startTime, endDate: published.endDate, endTime: published.endTime,
+    });
+    write.flush({ ...published, title: 'Nuevo título' });
+    await returnToDetail({ ...published, title: 'Nuevo título' });
+  });
+
+  it('explicitly confirms a schedule reset, keeps the fields on cancel and refreshes statistics after the save', async () => {
+    await editPublished({ ...published, startDate: '2000-12-02', endDate: '2000-12-02', responseDeadline: '2000-12-01T20:00:00',
+      publicInvitationEnabled: true });
+    fill('#start-date', '2027-12-03');
+    fill('#start-time', '00:00');
+    click('Quitar fecha de finalización');
+    click('Quitar plazo de respuesta');
+    submit();
+    submit();
+    const first = http.expectOne({ method: 'PUT', url: publishedUrl });
+    const snapshot = first.request.body;
+    expect(snapshot).toMatchObject({ startDate: '2027-12-03', startTime: '00:00', responseDeadline: null });
+    expect(snapshot).not.toHaveProperty('endDate');
+    expect(snapshot).not.toHaveProperty('endTime');
+    expect(snapshot).not.toHaveProperty('confirmResponseReset');
+    const warning = { code: 'RESPONSE_RESET_CONFIRMATION_REQUIRED', affectedResponses: 2 };
+    first.flush(warning, { status: 409, statusText: 'Conflict' });
+    await sees('Cambiar planificación del evento');
+    const dialog = root().querySelector<HTMLDialogElement>('dialog')!;
+    expect(dialog.textContent).toContain('2 respuestas afectadas');
+    expect(dialog.textContent).toContain('antes de aplicar el cambio');
+    dialog.querySelector('button')!.click();
+    harness.detectChanges();
+    expect(root().querySelector('dialog')).toBeNull();
+    expect(root().querySelector<HTMLInputElement>('#start-date')?.value).toBe('2027-12-03');
+    http.expectNone({ method: 'PUT', url: publishedUrl });
+
+    submit();
+    const retry = http.expectOne({ method: 'PUT', url: publishedUrl });
+    expect(retry.request.body).toEqual(snapshot);
+    retry.flush(warning, { status: 409, statusText: 'Conflict' });
+    await sees('Cambiar planificación del evento');
+    click('Confirmar cambio');
+    const confirmed = http.expectOne({ method: 'PUT', url: publishedUrl });
+    expect(confirmed.request.body).toEqual({ ...snapshot, confirmResponseReset: true });
+    const updated = { ...published, startDate: '2027-12-03', startTime: '00:00', endDate: undefined, endTime: undefined,
+      responseDeadline: null, publicInvitationEnabled: true };
+    confirmed.flush(updated);
+    await returnToDetail(updated);
+    expect(root().textContent).toContain('2027-12-03 · 00:00');
+    await sees('/j/kept-link');
+  });
+
+  it('validates the existing deadline against the new start and allows correcting it', async () => {
+    await editPublished();
+    fill('#start-date', '2027-11-30');
+    click('Quitar fecha de finalización');
+    submit();
+    await sees('El plazo no puede ser posterior al inicio.');
+    http.expectNone({ method: 'PUT', url: publishedUrl });
+    fill('#deadline', '2027-11-29T20:00');
+    submit();
+    const write = http.expectOne({ method: 'PUT', url: publishedUrl });
+    expect(write.request.body).toMatchObject({ startDate: '2027-11-30', responseDeadline: '2027-11-29T20:00' });
+    write.error(new ProgressEvent('error'));
+    await sees('Recarga el evento y revisa sus datos');
+    submit();
+    http.expectNone({ method: 'PUT', url: publishedUrl });
+  });
+
+  it('uses the specific location update and drops coordinates for a changed address', async () => {
+    await editPublished();
+    fill('#address', 'Calle Nueva');
+    fill('#directions', 'Puerta lateral');
+    submit();
+    const write = http.expectOne({ method: 'PUT', url: publishedUrl + '/venue' });
+    expect(write.request.body).toEqual({ placeName: 'Sala', address: 'Calle Nueva', directions: 'Puerta lateral' });
+    const updated = { ...published, venue: { placeName: 'Sala', address: 'Calle Nueva', directions: 'Puerta lateral' } };
+    write.flush(updated);
+    await returnToDetail(updated);
+  });
+
+  it('uses the specific online update for a published DATE_POLL and keeps the zone and round', async () => {
+    await open('/events/id-1/edit');
+    const event = { ...poll, status: 'PUBLISHED', modality: 'ONLINE', eventType: 'DATE_POLL' } satisfies EventResponse;
+    http.expectOne('/api/events/id-1').flush(event);
+    await sees('Datos del evento');
+    expect(root().querySelector<HTMLInputElement>('#timezone')?.disabled).toBe(true);
+    expect(root().querySelector('#deadline')).toBeNull();
+    expect(root().querySelector('input[type=date]')).toBeNull();
+    fill('#room-url', 'https://example.invalid/new-room');
+    submit();
+    const write = http.expectOne({ method: 'PUT', url: '/api/events/id-1/online-access' });
+    expect(write.request.body).toMatchObject({ platform: 'Jitsi', url: 'https://example.invalid/new-room' });
+    http.expectNone({ method: 'PUT', url: '/api/events/id-1/candidate-dates' });
+    write.flush({}, { status: 422, statusText: 'Unprocessable Entity' });
+    await sees('No se pudieron guardar los cambios.');
+    fill('#event-title', 'Consulta actualizada');
+    submit();
+    const general = http.expectOne({ method: 'PUT', url: '/api/events/id-1' });
+    expect(general.request.body).toMatchObject({ eventType: 'DATE_POLL', timeZone: poll.timeZone, title: 'Consulta actualizada' });
+    for (const key of ['datePoll', 'responseDeadline', 'startDate', 'confirmResponseReset', 'allowResponseChange']) {
+      expect(general.request.body).not.toHaveProperty(key);
+    }
+    const updated = { ...event, title: 'Consulta actualizada', onlineAccess: { ...event.onlineAccess, url: 'https://example.invalid/new-room' } };
+    general.flush(updated);
+    await returnToDetail(updated);
+    expect(root().querySelectorAll('.candidate-list li')).toHaveLength(2);
+  });
+
+  it.each(['CANCELLED', 'FINISHED'])('keeps %s events read-only on the editor route', async (status) => {
+    await open('/events/id-2/edit');
+    http.expectOne(publishedUrl).flush({ ...published, status });
+    await sees('El evento está en modo de consulta');
+    expect(root().querySelector('form')).toBeNull();
+    http.expectNone((request) => request.method !== 'GET');
+  });
 
   it('creates one draft, reconciles a lost atomic batch response and publishes separately', async () => {
     await fillPoll();

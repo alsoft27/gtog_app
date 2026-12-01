@@ -29,6 +29,7 @@ Estructura orientativa; mantener cada feature autocontenida y evitar duplicació
 | /events | host | sesión |
 | /events/:id | host | sesión, consulta de solo lectura |
 | /events/new, /events/:id/edit-draft | host | creación nueva verificada; edición conforme estado |
+| /events/:id/edit | host | editor de publicados con formulario único |
 | /events/:id/manage, /events/:id/tracking, /events/:id/invitations | host | sesión, permisos backend |
 | /profile | host | sesión, lectura |
 | /j/:joinToken | public | token enlace público |

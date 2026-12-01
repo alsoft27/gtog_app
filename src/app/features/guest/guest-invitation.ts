@@ -3,7 +3,7 @@ import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-int
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { type Observable } from 'rxjs';
-import { apiStatus, authErrorMessage } from '../../core/http/api-errors';
+import { apiProblem, apiStatus, authErrorMessage } from '../../core/http/api-errors';
 import { PageLayout } from '../../layouts/page-layout';
 import { calendarParts } from '../events/event-list';
 import { GuestApi, readGuest } from './guest-api';
@@ -46,6 +46,7 @@ export class GuestInvitation {
   });
   protected readonly selection = signal<readonly string[]>([]);
   private readonly optionSelection = signal<ReadonlySet<string>>(new Set());
+  private readonly optionVersion = signal<number | undefined>(undefined);
   protected readonly none = signal(false);
   protected readonly editing = signal(false);
   protected readonly sending = signal(false);
@@ -80,12 +81,14 @@ export class GuestInvitation {
     return { known, hasUnavailable: known.length < savedIds.length };
   });
   protected readonly selectedOptionIds = computed(() => {
-    const validIds = new Set(this.event()?.responseOptions.map(({ id }) => id));
+    const event = this.event();
+    if (event?.scheduleVersion === undefined || event.scheduleVersion !== this.optionVersion()) return [];
+    const validIds = new Set(event.responseOptions.map(({ id }) => id));
     return [...this.optionSelection()].filter((id) => validIds.has(id));
   });
   protected readonly meeting = computed(() => {
     const event = this.event();
-    return event?.status === 'PUBLISHED' && event.modality === 'ONLINE' ? event.onlineAccess ?? null : null;
+    return !this.invitation.isLoading() && event?.status === 'PUBLISHED' && event.modality === 'ONLINE' ? event.onlineAccess ?? null : null;
   });
   protected readonly meetingUrl = computed(() => safeMeetingUrl(this.meeting()?.url));
   protected readonly civilLabel = civilLabel;
@@ -106,6 +109,7 @@ export class GuestInvitation {
         this.feedback.set('');
         this.form.reset();
         this.optionSelection.set(new Set());
+        this.optionVersion.set(undefined);
         this.selection.set([]);
         this.none.set(false);
         this.reviewedRevision = undefined;
@@ -135,6 +139,7 @@ export class GuestInvitation {
     this.feedback.set('');
     this.form.reset({ comment: event.myResponse?.comment || '' });
     this.optionSelection.set(new Set(this.priorOptions().known.map(({ id }) => id)));
+    this.optionVersion.set(event.scheduleVersion);
     const dates = this.priorDates();
     this.selection.set(dates ?? []);
     this.none.set(dates?.length === 0);
@@ -147,13 +152,14 @@ export class GuestInvitation {
     this.issue.set('');
   }
 
-  protected selectOption(id: string, selected: boolean): void {
+  protected selectOption(id: string, selected: boolean, version: number | undefined): void {
     this.optionSelection.update((current) => {
-      const options = new Set(current);
+      const options = new Set(version === this.optionVersion() ? current : []);
       if (selected) options.add(id);
       else options.delete(id);
       return options;
     });
+    this.optionVersion.set(version);
   }
 
   protected selectDate(id: string, selected: boolean): void {
@@ -189,6 +195,11 @@ export class GuestInvitation {
       }
       request = this.api.availability(token, { pollRevision: poll.pollRevision, candidateDateIds });
     } else {
+      const scheduleVersion = event.scheduleVersion;
+      if (typeof scheduleVersion !== 'number' || !Number.isSafeInteger(scheduleVersion) || scheduleVersion < 0) {
+        this.issue.set('No se pudo comprobar el horario. Actualiza la invitación antes de responder.');
+        return;
+      }
       this.form.markAllAsTouched();
       const { comment, email } = this.form.getRawValue();
       const responseOptionIds = this.selectedOptionIds();
@@ -197,7 +208,7 @@ export class GuestInvitation {
         return;
       }
       request = this.api.respond(token, {
-        responseOptionIds, ...(event.allowComment && comment.trim() ? { comment: comment.trim() } : {}),
+        responseOptionIds, scheduleVersion, ...(event.allowComment && comment.trim() ? { comment: comment.trim() } : {}),
         ...(email.trim() ? { email: email.trim() } : {}),
       });
     }
@@ -222,6 +233,7 @@ export class GuestInvitation {
         this.joined.set(false);
         this.form.reset();
         this.optionSelection.set(new Set());
+        this.optionVersion.set(undefined);
         this.selection.set([]);
         this.none.set(false);
         this.feedback.set(response.eventType === 'DATE_POLL' ? 'Disponibilidad guardada.' : 'Respuesta guardada.');
@@ -230,6 +242,14 @@ export class GuestInvitation {
         if (token !== this.token()) return;
         this.sending.set(false);
         const status = apiStatus(error);
+        if (status === 409 && event.eventType === 'FIXED_DATE' && apiProblem(error).code === 'STALE_SCHEDULE') {
+          this.issue.set('El anfitrión ha cambiado la fecha o el horario del evento. Revisa los nuevos datos antes de enviar tu respuesta.');
+          this.optionSelection.set(new Set());
+          this.optionVersion.set(undefined);
+          this.editing.set(false);
+          this.invitation.reload();
+          return;
+        }
         this.issue.set(status === 409 ? 'El evento ha cambiado o ya no admite esta respuesta. Hemos vuelto a consultar la invitación.' :
           status === 400 && event.eventType === 'FIXED_DATE' ? 'No se pudo guardar la selección. Revisa las opciones y vuelve a intentarlo.' :
           status === 422 ? 'La respuesta no es válida. Revisa las opciones disponibles.' : authErrorMessage(error));

@@ -27,6 +27,7 @@
           Editar datos generales
         </a>
       } @else if (current.status === 'PUBLISHED') {
+        <a class="button" [routerLink]="['/events', current.id, 'edit']">Editar evento</a>
         <button type="button" class="danger" (click)="askCancel()" [disabled]="locked()">Cancelar evento</button>
       }
     </div>
@@ -83,9 +84,6 @@
 
     @switch (active) {
       @case ('general') {
-        @if (current.status === 'PUBLISHED') {
-          <p>Los datos generales, el horario y la ubicación o conexión quedan fijados al publicar.</p>
-        }
         <gtog-event-preview [event]="current" [guestState]="{ kind: 'loaded', value: details.guests }"
           [publicLimit]="{ kind: 'loaded', value: details.registration.limit }"
           [publicLink]="loading() ? { kind: 'loading' } : linkUnavailable() ? { kind: 'error' } : { kind: 'loaded', value: publicLink() }" />

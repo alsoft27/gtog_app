@@ -70,9 +70,10 @@ edición general, sustitución de acceso en línea y publicación de FIXED_DATE 
 - `responseOptions` queda vacío: no se generan «Asisto/No asisto». En el alta se rechazan con 422
   las opciones de asistencia no vacías, las fechas definitivas y el bloque de consulta en un `FIXED_DATE`.
   Reemplazar opciones de asistencia de un `DATE_POLL` da 409.
-- `PUT /api/events/{id}` permite editar los datos generales del borrador indicando `eventType=DATE_POLL`,
+- `PUT /api/events/{id}` permite editar los datos generales indicando `eventType=DATE_POLL`,
   sin `startsAt` ni `endsAt`, y con plazo. Conserva ids, fechas y horas de las candidatas y la intención
   del enlace público. El tipo no se puede convertir. Las candidatas cambian por su endpoint específico.
+  En publicado se conservan modalidad, zona horaria, candidatas y ronda.
 - Las vistas del anfitrión incluyen `datePoll: {candidateDates:[{id,date,startTime}],pollRevision,selectedCandidateDateId}` solo para consultas;
   inicio y fin definitivos son null. El listado conserva sus diez campos, con `eventType=DATE_POLL`
   y `startsAt=null`. Los datos generales de modalidad, lugar/acceso y propiedad se validan como antes.
@@ -348,6 +349,40 @@ conserva, pero una opción inexistente no confirma asistencia ni abre ON_CONFIRM
 
 ---
 
+## Edición de eventos publicados
+
+`PUT /api/events/{id}`, `/venue` y `/online-access` aceptan `DRAFT` y `PUBLISHED`, con sesión, CSRF y
+comprobación de propiedad. En publicado se conservan modalidad y tipo. `CANCELLED` y `FINISHED` devuelven 409.
+La edición de título, descripción, ubicación, conexión y opciones conserva las respuestas.
+En un `DATE_POLL` publicado se conservan planificación y configuración de la respuesta en el PUT general.
+Las candidatas y el plazo se editan por sus operaciones específicas con las reglas vigentes.
+
+`Event.edit` compara `FixedDateSchedule` por fecha y hora locales y zona. Si solo cambia la representación
+HTTP del horario, las respuestas permanecen. Si cambia un horario publicado, incrementa `scheduleVersion`.
+Un documento antiguo sin el campo tiene versión cero. Es una precondición de escritura de la invitación,
+independiente de `version` y de `pollRevision`. No se guarda ningún historial.
+
+`UpdateEventService` guarda la planificación y elimina las respuestas fijas en una transacción de MongoDB.
+El guardado toma el mismo bloqueo de documento que el registro transaccional de respuestas. Si existen
+respuestas y falta `confirmResponseReset: true`, se revierte todo y devuelve 409 con
+`RESPONSE_RESET_CONFIRMATION_REQUIRED` y `affectedResponses`. Confirmar autoriza borrar todas las
+respuestas presentes al aplicar la operación, incluidas las recibidas después de mostrar la advertencia.
+Ante fallo de guardado o borrado, no se hace visible ningún cambio parcial.
+
+El puerto `EventConsistencyPort` se implementa en infraestructura con el gestor transaccional MongoDB.
+La escritura pública adquiere el bloqueo mediante una actualización parcial de un campo técnico del evento.
+Un conflicto transitorio puede reejecutar la transacción con la misma versión presentada. Un resultado
+incierto reintenta solo el commit de la misma sesión. Panel, listado, invitación y calendario
+leen el evento y sus respuestas en una instantánea coherente. La apertura se sigue escribiendo aparte.
+La excepción multidocumento se limita a estas operaciones. SMTP y WhatsApp permanecen fuera de la transacción.
+
+Si el PUT publicado omite `responseDeadline`, se conserva el plazo existente y se valida contra el nuevo
+horario. Al reprogramar, se puede ajustar o quitar con `null` aun tras el inicio anterior. Un cambio
+exclusivo de plazo en fecha fija mantiene la restricción anterior al inicio. `ResponseAcceptancePolicy`
+sigue siendo la fuente de las reglas de respuesta y alta por enlace. `ON_CONFIRMATION` pierde acceso
+cuando se borra la respuesta y `HOURS_BEFORE` toma el nuevo inicio. Los tokens y eventos ICS mantienen
+su identidad. El servidor no envía avisos automáticamente.
+
 ## `Venue` (ubicación)
 
 `record` en `domain.model`. El nombre y la dirección son obligatorios. Las coordenadas son
@@ -517,14 +552,14 @@ las fechas no se exigen en consultas. Las reglas de candidatas y plazo se valida
 | `GET` | `/api/events/{id}` | — | `200` (`EventResponse` completo), `404` |
 | `GET` | `/api/events/{id}/dashboard` | — (sesión del propietario) | `200` (`EventDashboardResponse`) con no-store exacto; `401`, `404` |
 | `GET` | `/api/events` | — (el host se lee del principal autenticado) | `200` (lista de `EventSummaryResponse`: `id`, `title`, `startsAt`, componentes de fecha disponibles, `modality`, `status`, `totalGuests`, `answered`, `pending`, `attending`, `eventType`), `401` si no hay sesión |
-| `PUT` | `/api/events/{id}` | `UpdateEventRequest` (título, fechas, zona horaria, modalidad, venue/onlineAccess opcionales, `allowComment`, `allowResponseChange`, `responseDeadline`) | `200` (`EventResponse` completo), `404`, `409` (no `DRAFT`), `422` |
+| `PUT` | `/api/events/{id}` | `UpdateEventRequest`, con `confirmResponseReset` opcional para autorizar el borrado al reprogramar | `200` (`EventResponse`), `400`, `401`, `403`, `404`, `409` (estado cerrado, incompatibilidad, concurrencia o confirmación requerida), `422` |
 | `PUT` | `/api/events/{id}/response-deadline` | `{ "responseDeadline": LocalDateTime o null }`, sesión y CSRF | `200` (`EventResponse`), `401`, `403`, `404` (inexistente o ajeno), `409` (estado, inicio alcanzado o carrera), `422` (plazo posterior al inicio) |
 | `PUT` | `/api/events/{id}/candidate-dates` | `{pollRevision,candidateDates:[{id?,date,startTime?}]}`, sesión y CSRF | `200` (`EventResponse`), `400`, `401`, `403`, `404`, `409` (tipo/estado/revisión/versión), `422` (reglas de candidatas/revisión) |
 | `POST` | `/api/events/{id}/publish` | — | `200` (`EventResponse` completo), `404`, `409` (no `DRAFT`), `422` (falta venue/onlineAccess o < 2 opciones) |
 | `POST` | `/api/events/{id}/cancel` | `CancelEventRequest` (`reason` opcional) | `200` (`EventResponse` completo con `cancelledAt`), `404`, `409` (no `PUBLISHED`) |
 | `PUT` | `/api/events/{id}/response-options` | `ReplaceResponseOptionsRequest` (solo la lista de opciones) | `200` (`EventResponse` completo), `404`, `409`, `422` |
-| `PUT` | `/api/events/{id}/venue` | `VenueRequest` | `200` (`EventResponse` completo), `404`, `409` (no `DRAFT` o el evento es `ONLINE`), `422` (falta campo obligatorio) |
-| `PUT` | `/api/events/{id}/online-access` | `OnlineAccessRequest` | `200` (`EventResponse` completo), `404`, `409` (no `DRAFT` o el evento es `IN_PERSON`), `422` (falta campo obligatorio, url inválida o `hoursBefore` incoherente) |
+| `PUT` | `/api/events/{id}/venue` | `VenueRequest` | `200` (`EventResponse` completo), `404`, `409` (evento cerrado o modalidad incompatible), `422` (falta campo obligatorio) |
+| `PUT` | `/api/events/{id}/online-access` | `OnlineAccessRequest` | `200` (`EventResponse` completo), `404`, `409` (evento cerrado o modalidad incompatible), `422` (falta campo obligatorio, URL inválida o `hoursBefore` incoherente) |
 
 Los cuatro endpoints de invitados también son autenticados; las escrituras requieren CSRF:
 

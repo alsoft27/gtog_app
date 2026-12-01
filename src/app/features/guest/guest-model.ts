@@ -52,6 +52,7 @@ export interface PublicInvitation extends PublicEvent {
   readonly onlineAccessInfo?: { readonly platform: string; readonly linkVisibility: 'ALWAYS' | 'HOURS_BEFORE' | 'ON_CONFIRMATION'; readonly hoursBefore?: number };
   readonly onlineAccess?: { readonly url?: string; readonly roomId?: string; readonly password?: string; readonly instructions?: string };
   readonly myResponse?: { readonly responseOptionIds: string[]; readonly comment?: string; readonly answeredAt: string };
+  readonly scheduleVersion?: number;
   readonly myAvailability?: { readonly pollRevision: number; readonly candidateDateIds: readonly string[]; readonly answeredAt: string };
   readonly pollResults?: { readonly pollRevision: number; readonly votes: readonly PollVote[] };
 }

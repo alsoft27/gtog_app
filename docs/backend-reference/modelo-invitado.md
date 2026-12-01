@@ -563,6 +563,17 @@ identificadores internos. Si no hay respuesta se omite el bloque. `canChangeResp
 existente, allowResponseChange y las mismas condiciones de tiempo y estado. El plazo rige toda escritura,
 incluida la primera: se acepta exactamente en el plazo, pero nunca en el instante exacto del fin.
 
+La vista de fecha fija incluye `scheduleVersion`. El cliente copia el valor al PUT. Un valor omitido o
+nulo equivale a cero por compatibilidad. Tras una reprogramación, una versión anterior o ausente
+devuelve 409 `STALE_SCHEDULE`, con `no-store`, antes de escribir. Recarga la invitación, muestra la
+nueva planificación y pide al invitado que vuelva a enviar. Cambiar título, ubicación o conexión no
+incrementa la versión. La disponibilidad de `DATE_POLL` sigue usando únicamente `pollRevision`.
+
+Si una respuesta gana la carrera antes de un cambio de horario confirmado, se incluye en el borrado.
+Si el cambio gana primero, la respuesta antigua se rechaza. Los envíos siguen siendo manuales. Un
+invitado que vuelve a estar pendiente recupera la elegibilidad habitual, con sus cuotas y estado de
+envío conservados.
+
 En fecha fija, GET y PUT incluyen además `canRespond` (boolean). Es true si el evento está PUBLISHED, no ha vencido el
 plazo (inclusive), no se ha alcanzado el cierre exclusivo calculado por el evento y, si existe respuesta, allowResponseChange es true. El cierre de fecha fija usa la hora de fin si existe, o el comienzo del día siguiente a la fecha de fin o, si falta, a la de inicio.
 Sin respuesta y con ventana abierta puede ser true aunque canChangeResponse sea false. Este último
