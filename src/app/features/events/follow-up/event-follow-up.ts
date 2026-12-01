@@ -67,6 +67,7 @@ export class EventFollowUp {
   protected readonly busy = signal(false);
   protected readonly query = signal('');
   protected readonly responseFilter = signal('all');
+  protected readonly optionFilter = signal('');
   protected readonly sourceFilter = signal('all');
   protected readonly statusFilter = signal('all');
   protected readonly invitationFilters = invitationFilters;
@@ -134,7 +135,9 @@ export class EventFollowUp {
   });
   protected readonly filtered = computed(() => {
     const matches = guestSearch(this.query());
+    const option = this.optionFilter();
     return (this.snapshot()?.data.guests ?? []).filter((guest) =>
+      (!option || guest.selectedOptions.some(({ optionId }) => optionId === option)) &&
       (this.responseFilter() === 'all' || (this.responseFilter() === 'answered') === guest.answered) &&
       (this.sourceFilter() === 'all' || guest.source === this.sourceFilter()) &&
       (this.statusFilter() === 'all' || guest.status === this.statusFilter()) &&
@@ -180,6 +183,7 @@ export class EventFollowUp {
         this.query.set('');
         this.invitationFilter.set('all');
         this.responseFilter.set('all');
+        this.optionFilter.set('');
         this.sourceFilter.set('all');
         this.statusFilter.set('all');
         this.showAll.set(false);
@@ -286,7 +290,10 @@ export class EventFollowUp {
         dates: this.events.invitationDates(id).pipe(catchError(() => of(null))),
       }));
       if (this.id() !== id || version !== this.version) return;
-      if (result.event.eventType === 'DATE_POLL' && !result.data.availability) throw new Error('Falta disponibilidad');
+      if ((result.event.eventType === 'DATE_POLL') !== (result.data.availability !== null)) {
+        throw new Error('Tipo de seguimiento inesperado');
+      }
+      if (!result.data.options.some(({ id }) => id === this.optionFilter())) this.optionFilter.set('');
       this.snapshot.set(result);
       this.pruneSelections(result);
       this.stale.set(false);

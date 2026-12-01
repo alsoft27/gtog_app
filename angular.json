@@ -19,7 +19,7 @@
             "tsConfig": "tsconfig.app.json",
             "index": "src/index.html",
             "styles": ["src/styles.css"],
-            "assets": [{ "glob": "**/*", "input": "public" }]
+            "assets": [{ "glob": "**/*", "input": "public", "ignore": ["config/mapbox.json"] }]
           },
           "configurations": {
             "production": {
@@ -31,7 +31,8 @@
             },
             "development": {
               "optimization": false,
-              "sourceMap": true
+              "sourceMap": true,
+              "assets": [{ "glob": "**/*", "input": "public" }]
             },
             "visual": {
               "browser": "e2e/fixtures/main.ts",

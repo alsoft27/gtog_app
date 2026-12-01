@@ -1,4 +1,5 @@
 @if (options(); as rows) {
+  <p>Los invitados pueden marcar varias opciones. Evita combinar opciones contradictorias.</p>
   @for (row of rows.controls; track row.controls.id.value || row; let index = $index) {
     @let used = usedOptions()?.has(row.controls.id.value) === true;
     <div class="choice-row fixed">
@@ -16,9 +17,24 @@
 }
 @if (candidates(); as rows) {
   @for (row of rows.controls; track row.controls.id.value || row; let index = $index) {
-    <div class="choice-row">
-      <input type="date" [formControl]="row.controls.date" [attr.aria-label]="'Fecha candidata ' + (index + 1)" required>
-      <input type="time" step="1" [formControl]="row.controls.startTime" [attr.aria-label]="'Hora opcional, fecha ' + (index + 1)">
+    <div class="choice-row candidate">
+      <label class="candidate-date">
+        Fecha candidata {{ index + 1 }}
+        <input type="date" [formControl]="row.controls.date" [attr.aria-label]="'Fecha candidata ' + (index + 1)" required>
+      </label>
+      <details class="candidate-time" [open]="!!row.controls.startTime.value">
+        <summary #timeSummary>
+          {{ row.controls.startTime.value ? 'Hora de inicio · ' + row.controls.startTime.value : 'Añadir hora (opcional)' }}
+        </summary>
+        <label>
+          Hora de inicio (opcional)
+          <input type="time" step="1" [formControl]="row.controls.startTime" [attr.aria-label]="'Hora opcional, fecha ' + (index + 1)">
+        </label>
+        @if (row.controls.startTime.value) {
+          <button type="button" class="link" (click)="clearTime(rows, index, timeSummary)"
+                  [attr.aria-label]="'Quitar hora de la fecha candidata ' + (index + 1)">Quitar hora</button>
+        }
+      </details>
       <button type="button" class="remove" [disabled]="rows.length <= 2" (click)="rows.removeAt(index)"
               [attr.aria-label]="'Eliminar fecha ' + (index + 1)">×</button>
       <div class="row-actions">
@@ -27,10 +43,6 @@
                   [attr.aria-label]="'Subir fecha ' + (index + 1)">↑</button>
           <button type="button" [disabled]="index === rows.length - 1" (click)="move(rows, index, 1)"
                   [attr.aria-label]="'Bajar fecha ' + (index + 1)">↓</button>
-        }
-        @if (row.controls.startTime.value) {
-          <button type="button" class="link" (click)="clearTime(rows, index)"
-                  [attr.aria-label]="'Quitar hora de la fecha candidata ' + (index + 1)">Quitar hora</button>
         }
       </div>
     </div>

@@ -49,5 +49,15 @@ Shell host/public/auth, logo, luna, botones, tarjeta, etiqueta/field/error, sele
 - En gestión y creación, presentar las acciones por fila que correspondan al contexto. Identificar los invitados pendientes de guardar y conservar los avisos por fila durante el alta. En detalle y resumen, mostrar los primeros cinco invitados guardados y ofrecer expansión sin añadir acciones de edición.
 - Reutilizar el buscador con etiqueta visible donde ya exista búsqueda, junto con los filtros de la pantalla. Distinguir lista vacía, filtro sin coincidencias y carga. Los controles de expansión deben indicar el total y su estado accesible.
 
+### Invitación e inscripción pública
+
+El layout público muestra el logotipo y la luna. Una cabecera con degradado presenta título, descripción, modalidad, tipo y estado. Debajo se agrupan horario, lugar o plataforma y la acción principal de la visita. La dirección permanece disponible al abrir el mapa o si el proveedor falla. El mapa estático se centra en el marcador grande de color violeta principal (`#6554e8`) y conserva la atribución de Mapbox. Usa zoom 16 para una ubicación fiable y 15 para una aproximada. El mapa aproximado presenta el aviso accesible «Ubicación aproximada» y reserva «Cómo llegar» para ubicaciones fiables.
+
+Las respuestas de fecha definida se muestran con casillas, etiqueta del anfitrión y área táctil de al menos 44 px. La consulta señala día, mes, año y hora disponible en tarjetas de selección múltiple. Presenta el recuento seleccionado y una elección explícita para ninguna fecha. La confirmación accesible y la respuesta guardada aparecen al completarse la escritura. Los resultados usan barras con texto y una matriz paginada, con alternativas por persona y por fecha.
+
+El editor de candidatas comparte una etiqueta visible de fecha y el control desplegable «Añadir hora (opcional)». La fecha ocupa su propio campo y el selector de hora permanece plegado al crear una candidata sin hora. Una hora existente se muestra en el encabezado del desplegable. «Quitar hora» limpia el campo, pliega el control y devuelve el foco al encabezado. La medianoche explícita se muestra como hora.
+
+Fecha definida usa el texto «Selecciona todas las opciones que correspondan» y un contador accesible. Al editar se precargan todas las opciones guardadas que sigan vigentes. En seguimiento, `EventGuestRow` presenta las etiquetas elegidas con expansión y `ResultComparison` usa barras independientes con los porcentajes del backend.
+
 ## Accesibilidad propuesta como requisito de entrega
 WCAG 2.2 AA como objetivo de pruebas (no se certifica el HTML). Contraste, navegación por teclado, foco al abrir/cerrar diálogo, nombres accesibles, aria-live para cambios relevantes, estados con texto no solo color, tabla con encabezados y alternativas, zoom 200%, reduced motion. El titular revisa manualmente 320/375/768/1280 px en Chrome y Edge. Las diferencias visuales respecto de v6 deben justificarse por accesibilidad o contrato y validarse con el usuario.

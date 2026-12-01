@@ -147,11 +147,12 @@ export function validateDeadline(type: EventType, deadline: string, startDate = 
 }
 
 export function candidatePayload(candidates: readonly Candidate[]): DatePayload[] | string {
-  if (candidates.length < 2 || candidates.length > maxDates ||
-      candidates.some(({ date, startTime }) => !isLocalDate(date) || (startTime && !localTime(startTime))) ||
-      new Set(candidates.map(({ date }) => date)).size !== candidates.length) {
-    return 'Introduce entre 2 y 10 fechas distintas con una hora de inicio válida si la indicas.';
+  if (candidates.length < 2 || candidates.length > maxDates || candidates.some(({ date }) => !isLocalDate(date))) {
+    return 'Introduce entre 2 y 10 fechas candidatas válidas.';
   }
+  if (new Set(candidates.map(({ date }) => date)).size !== candidates.length) return 'Introduce fechas distintas.';
+  const invalidTime = candidates.findIndex(({ startTime }) => startTime !== '' && !localTime(startTime));
+  if (invalidTime !== -1) return 'Revisa la hora de la fecha candidata ' + (invalidTime + 1) + '. Puedes dejarla vacía.';
   return candidates.map(({ id, date, startTime }) => ({ ...(id && { id }), date, startTime: startTime || null }));
 }
 

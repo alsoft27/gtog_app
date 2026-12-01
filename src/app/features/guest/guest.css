@@ -1,0 +1,35 @@
+:host { display: block; }
+.card { overflow-wrap: anywhere; }
+.guest-hero { padding: clamp(18px, 5vw, 36px); background: linear-gradient(125deg, var(--soft), var(--surface) 88%); border-color: transparent; }
+.guest-hero h1 { margin-block: 4px 8px; font-size: clamp(24px, 6vw, 38px); line-height: 1.15; }
+.eyebrow { font-size: 13px; font-weight: 800; margin: 0; color: var(--primary); }
+.description { white-space: pre-wrap; }
+.badges { display: flex; flex-wrap: wrap; gap: 6px; margin-block-start: 12px; }
+.facts { display: grid; gap: 14px; align-items: start; }
+.facts h2 { display: flex; align-items: center; gap: 8px; }
+.facts h2 svg { inline-size: 19px; block-size: 19px; flex: none; fill: none; stroke: var(--primary); stroke-width: 1.7; }
+.facts p { margin-block: 6px; }
+.date-list { padding-inline-start: 18px; }
+.date-list li { margin-block: 5px; }
+fieldset { min-inline-size: 0; border: 0; padding: 0; margin: 0; }
+legend { padding: 0; }
+.choices { display: grid; gap: 8px; margin-block: 10px; }
+.choice {
+  display: flex; align-items: center; gap: 10px; min-block-size: 52px; margin: 0; padding: 8px 10px;
+  border: 1px solid var(--border); border-radius: 12px; cursor: pointer;
+}
+.choice:has(input:checked) { border-color: var(--primary); background: var(--soft); }
+.choice:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
+.choice input { flex: 0 0 auto; margin: 0; }
+.choice span { min-inline-size: 0; }
+.choice small { display: block; color: var(--muted); }
+.choice .day { flex: 0 0 36px; text-align: center; font-size: 20px; color: var(--primary); }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 14px; }
+.actions > .primary { flex: 1 1 100%; justify-content: center; text-align: center; }
+.summary { padding: 12px; border-radius: 12px; background: var(--success-background); }
+.summary strong { color: var(--success); }
+.summary p { margin-block: 6px; }
+@media (width > 650px) {
+  .facts:has(> :nth-child(2)), .date-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .actions > .primary { flex: 0 1 auto; }
+}

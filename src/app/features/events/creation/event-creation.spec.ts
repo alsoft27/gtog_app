@@ -103,6 +103,12 @@ describe('event creation route', () => {
     fill('#event-type', 'DATE_POLL', 'change');
     fill('[aria-label="Fecha candidata 1"]', '2027-12-02');
     fill('[aria-label="Fecha candidata 2"]', '2027-12-09');
+    const timeFields = root().querySelectorAll<HTMLDetailsElement>('gtog-schedule-fields details');
+    expect(timeFields[0].open || timeFields[1].open).toBe(false);
+    expect(timeFields[0].querySelector('input')?.value).toBe('');
+    expect(timeFields[1].querySelector('input')?.value).toBe('');
+    timeFields[1].querySelector('summary')!.click();
+    expect(timeFields[1].open).toBe(true);
     fill('[aria-label="Hora opcional, fecha 2"]', '18:30');
     fill('#deadline', poll.responseDeadline);
   }
@@ -150,6 +156,9 @@ describe('event creation route', () => {
     await sees('27 invitados');
     const preview = root().querySelector('gtog-event-preview')!;
     expect(preview.querySelectorAll('.guest')).toHaveLength(1);
+    const previewDates = preview.querySelectorAll('.candidate-list li');
+    expect(previewDates[0].querySelector('.candidate-time')).toBeNull();
+    expect(previewDates[1].querySelector('.candidate-time')?.textContent).toContain('18:30');
     expect(preview.textContent).toContain('eva@example.invalid');
     expect(preview.textContent).toContain('El enlace de inscripción estará disponible tras publicar el evento.');
     http.expectNone('/api/events');
@@ -250,6 +259,36 @@ describe('event creation route', () => {
     submit();
     http.expectNone({ method: 'PUT', url: '/api/events/id-1' });
     http.expectNone('/api/events/id-1/candidate-dates');
+  });
+
+  it('removes a draft candidate time and saves another at explicit midnight', async () => {
+    await open('/events/id-1/edit-draft');
+    http.expectOne('/api/events/id-1').flush(poll);
+    http.expectOne('/api/events/id-1/guests').flush([]);
+    await sees('Añade a tus invitados');
+    click('Atrás');
+    const times = root().querySelectorAll<HTMLDetailsElement>('gtog-schedule-fields details');
+    expect(times[0].open).toBe(false);
+    expect(times[1].open).toBe(true);
+    times[0].querySelector('summary')!.click();
+    fill('[aria-label="Hora opcional, fecha 1"]', '00:00');
+    times[1].querySelector<HTMLButtonElement>('[aria-label^="Quitar hora"]')!.click();
+    harness.detectChanges();
+    expect(times[1].open).toBe(false);
+    expect(times[1].querySelector('input')?.value).toBe('');
+    expect(times[1].querySelector('summary')).toBe(document.activeElement);
+    submit();
+    http.expectOne({ method: 'PUT', url: '/api/events/id-1' }).flush(poll);
+    const write = await vi.waitFor(() => http.expectOne('/api/events/id-1/candidate-dates'));
+    expect(write.request.body).toEqual({ pollRevision: 0, candidateDates: [
+      { id: 'date-a', date: '2027-12-02', startTime: '00:00' },
+      { id: 'date-b', date: '2027-12-09', startTime: null },
+    ] });
+    write.flush({ ...poll, datePoll: { pollRevision: 1, candidateDates: write.request.body.candidateDates } });
+    await sees('Añade a tus invitados');
+    click('Atrás');
+    expect(root().querySelector<HTMLInputElement>('[aria-label="Hora opcional, fecha 1"]')?.value).toBe('00:00');
+    expect(root().querySelector<HTMLInputElement>('[aria-label="Hora opcional, fecha 2"]')?.value).toBe('');
   });
 
   it('keeps fixed times independent and sends a date-only request after a chosen time is cleared', async () => {

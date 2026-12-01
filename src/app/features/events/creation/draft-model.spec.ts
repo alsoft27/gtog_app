@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { safePublicPath } from '../event-invitations';
-import { createBody, guestPayload, setupPayload, unconfirmedGuests, type SetupValue } from './draft-model';
+import { candidatePayload, createBody, guestPayload, setupPayload, unconfirmedGuests, type SetupValue } from './draft-model';
 
 const setup: SetupValue = {
   title: 'Encuentro', description: '', timeZone: 'Europe/Madrid', modality: 'IN_PERSON', eventType: 'FIXED_DATE',
@@ -102,6 +102,18 @@ describe('creation contract', () => {
       { id: '', date: '2027-12-01', startTime: '' }, { id: '', date: '2027-12-01', startTime: '18:00' },
     ])).toMatch(/fechas distintas/);
     expect(setupPayload({ ...setup, eventType: 'DATE_POLL', deadline: '' }, [], [])).toMatch(/requiere un plazo/);
+  });
+
+  it('distinguishes cleared candidate hours from midnight and reports an invalid supplied time separately', () => {
+    const first = { id: 'existing', date: '2027-12-01', startTime: '' };
+    const second = { id: '', date: '2027-12-03', startTime: '00:00' };
+    expect(candidatePayload([first, second])).toEqual([
+      { id: 'existing', date: '2027-12-01', startTime: null },
+      { date: '2027-12-03', startTime: '00:00' },
+    ]);
+    expect(candidatePayload([first, { ...second, date: '' }])).toBe('Introduce entre 2 y 10 fechas candidatas válidas.');
+    expect(candidatePayload([first, { ...second, startTime: '24:00' }]))
+      .toBe('Revisa la hora de la fecha candidata 2. Puedes dejarla vacía.');
   });
 
   it('normalizes contacts and reconciles only guests absent from the baseline', () => {

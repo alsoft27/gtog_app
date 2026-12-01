@@ -102,3 +102,36 @@ Con el backend disponible, ejecuta `npm start`. Desde Mis eventos, abre un borra
 ## Revisión manual del bloque 6 · Invitaciones y seguimiento
 
 Con un evento publicado en el backend de pruebas, abre el detalle y elige «Ver seguimiento» o «Enviar invitaciones». Usa destinatarios de prueba para los envíos que decidas confirmar. El [seguimiento](docs/seguimiento-implementacion.md#bloque-6--invitaciones-y-seguimiento) recoge los casos de comparativa, envío, copia y confirmación.
+
+## Revisión manual del bloque 7 · Experiencia del invitado
+
+Con el backend de pruebas disponible y su `PUBLIC_BASE_URL` configurada para el origen del frontend, ejecuta `npm start`. Abre los enlaces reales que ofrece el anfitrión.
+
+Usa una versión del backend con el contrato plural de fecha definida. Cada guardado sustituye la selección completa. En seguimiento, «Total de selecciones» incluye las opciones históricas y puede ser mayor que el número de invitados que han respondido. [Contrato de integración](docs/integracion-api.md).
+
+| Ruta | Uso |
+|---|---|
+| `/r/:token` | Consultar la invitación, marcar una o varias opciones de fecha definida o indicar disponibilidad, y editar según permiso del backend. |
+| `/j/:joinToken` | Consultar el evento, inscribirse con nombre y contactos opcionales, o recuperar la invitación asociada a la cookie. |
+
+### Mapbox opcional
+
+El mapa usa Geocoding v6 y Static Images directamente. Se carga al pulsar «Ver mapa» y funciona sin instalar paquetes. La página puede mostrar la dirección y las indicaciones y completar sus operaciones aunque el mapa esté desactivado.
+
+1. Crea un token público `pk.` dedicado, con `styles:tiles` para la imagen estática y sin permisos de escritura ni ámbitos secretos. Limítalo al origen frontend exacto de cada entorno. Para desarrollo, autoriza el origen que realmente usarás, por ejemplo `http://localhost:4200`, y usa un token distinto al de producción. [Gestión de tokens](https://docs.mapbox.com/accounts/guides/tokens/) · [Static Images](https://docs.mapbox.com/api/maps/static-images/)
+2. Si el fichero aún no existe, copia `public/config/mapbox.example.json` a `public/config/mapbox.json`. Introduce tu token en `publicToken`. Git ignora ese fichero.
+3. Ejecuta `npm start` y abre un enlace de invitación presencial en `http://localhost:4200`. Pulsa «Ver mapa». Comprueba el marcador violeta grande, el centro y la atribución. Una ubicación fiable usa zoom 16 y ofrece «Cómo llegar». Una ubicación aproximada usa zoom 15 y remite a la dirección e indicaciones del anfitrión.
+
+Ejemplo con un token ficticio
+
+```json
+{
+  "publicToken": "pk.token-ficticio-de-prueba"
+}
+```
+
+En producción, sirve el mismo JSON en `/config/mapbox.json` desde el origen del frontend, con `Content-Type: application/json` y `Cache-Control: no-store`. El despliegue puede crearlo bajo `config/mapbox.json` en el directorio publicado o servir esa ruta directamente. La compilación de producción excluye el fichero local y la aplicación lee la configuración al pulsar «Ver mapa». Ausencia de fichero o de token público válido desactiva el mapa.
+
+Si el despliegue aplica CSP, permite el origen propio y `https://api.mapbox.com` en `connect-src` y `blob:` en `img-src`. Mapbox recibe un referente de solo origen para comprobar la restricción del token. Los enlaces de reunión y de indicaciones usan `no-referrer`. [Referente y restricción de tokens](https://docs.mapbox.com/mapbox-gl-js/guides/security-and-testing/)
+
+El [seguimiento](docs/seguimiento-implementacion.md#bloque-7--experiencia-del-invitado) recoge los casos manuales y el comportamiento de recuperación ante errores.

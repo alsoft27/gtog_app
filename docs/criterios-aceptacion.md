@@ -34,21 +34,22 @@ Registrar por separado la evidencia técnica automatizada y la revisión manual.
 | A28 | Alta pública, nombre sin contacto y contacto duplicado | 201 redirige a invitación propia, cookie enviada; no revelar otros titulares |
 | A29 | alreadyJoined, cerrado, revocado, cupo agotado | CTA propia cuando proceda; no alta si canJoin=false; 404 genérico, 409 recuperable |
 | A30 | Desactivar y reactivar enlace público | Confirmar revocación. Copiar el enlace publicado devuelto por el servidor, mostrando total inscrito y cupo de lectura. Reactivar genera un enlace nuevo y conserva los invitados previos. |
-| A31 | FIXED_DATE invitado nuevo, respuesta y edición | Radio por id, comentario permitido ≤500, correo opcional privado; permisos de API respetados |
+| A31 | FIXED_DATE invitado nuevo, respuesta y edición | Una o varias opciones por ID, contador, guardado bloqueado con selección vacía, comentario permitido ≤500, correo opcional privado y permisos de API respetados. |
 | A32 | FIXED_DATE cerrado/cancelado/404 | Lectura o error seguro; sin respuestas ajenas, sin acción de escritura |
 | A33 | DATE_POLL pendiente, múltiple y ninguna explícita | No preselección; enviar IDs/revisión; [] válido solo tras elección explícita; distinguir pendiente |
 | A34 | GET personal antes/al plazo y después | Comparativa solo si pollResults presente; no anticipar por reloj; PUT no muestra votos |
 | A35 | Resultados con nombres repetidos, 10 fechas y votos vacíos | Matriz inicial, totales correctos, paginación de columnas, pendiente distinto de ninguna |
 | A36 | Sala ALWAYS/ON_CONFIRMATION/HOURS_BEFORE y cancelación | Mostrar solo onlineAccess devuelto; preview plataforma sin secretos; disponibilidad no confirma asistencia |
 | A37 | Calendario fecha fija y consulta | Descargar blob real text/calendar; no generar en cliente; consulta no CTA, 409 tratado |
-| A38 | Zona distinta, horario verano y candidata sin hora | Fecha y hora civiles separadas + IANA al escribir. Las vistas conservan la precisión informada y solo convierten zonas con un instante UTC de la API. Ordenar por fecha y luego por hora conocida, con consultas al final. |
+| A38 | Zona distinta, horario verano y candidata sin hora | Fecha y hora civiles separadas + IANA al escribir. La hora de candidata se abre por elección, puede borrarse y se envía como `null` si queda vacía. La medianoche explícita se conserva. Las vistas muestran la precisión informada y solo convierten zonas con un instante UTC de la API. Ordenar por fecha y luego por hora conocida, con consultas al final. |
 | A39 | Comparativa antes del listado individual | Fecha fija con opciones personalizadas y porcentajes sobre respuestas. Consulta con disponibilidad vigente, fechas civiles, máximos y empates, porcentajes sobre el total de invitados y detalle por persona. Mostrar las dos primeras candidatas elegidas y permitir desplegar el resto. Distinguir pendientes y respuestas sin disponibilidad. Mostrar opción, fecha de respuesta y hora de candidata cuando el contrato las proporcione. Mostrar carga, vacío, error y respuesta completa. |
 | A40 | Error red/422/409/500, doble clic | No duplicar mutación ni auto-reintento; preservar datos, mensajes seguros, foco y recarga si conflicto |
 | A41 | XSRF y sesión real, invitación pública | Mutaciones auth/host con cabecera correcta; pública sin XSRF, join con cookie, no JWT |
 | A42 | Texto malicioso en nombre/comentario y URL | Texto escapado; no ejecución ni URL insegura, no token en telemetry/cache |
 | A43 | Comparación visual manual con v6 | Mantener logo, colores, formularios, layout y CTA; diferencias justificadas y aceptadas |
-| A44 | Ubicación del invitado, bloque 7 | Búsqueda temporal por lugar y dirección, adaptador independiente del proveedor, mapa y «Cómo llegar» solo con coincidencia fiable. Si falla, conservar dirección e indicaciones sin marcador. |
+| A44 | Ubicación del invitado, bloque 7 | «Ver mapa» usa coordenadas completas del servidor o búsqueda temporal por dirección postal. La coincidencia fiable muestra marcador e indicaciones de navegación. La aproximada justificada muestra un mapa de zona con aviso. Si hay ambigüedad, contradicción en los componentes principales, falta configuración o falla el proveedor, conservar dirección, indicaciones y operaciones. Verificar el fichero externo al código, el referente limitado al origen y los enlaces externos sin referente. |
 | A45 | Patrón común de invitados | Convocatoria, seguimiento, gestión, creación, detalle y resumen comparten avatar, identidad, contactos informados y tratamiento de filas. Cada lista conserva sus acciones y filtros. Revisar nombres largos, expansión, foco de teclado, contraste en ambos temas y ajuste a móvil. |
+| A46 | Selección múltiple FIXED_DATE y seguimiento | Aceptar una o varias opciones en una única respuesta, recuperar todas al volver, editar según permiso y conservar respuestas históricas. Mostrar las etiquetas elegidas por invitado, el recuento de personas y el de selecciones. El porcentaje de cada opción usa como base a quienes respondieron y la suma puede superar el 100 %. Los flujos DATE_POLL conservan su semántica. |
 
 ## Cierre
 

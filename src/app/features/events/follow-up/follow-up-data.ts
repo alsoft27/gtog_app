@@ -45,12 +45,30 @@ function parseAvailability(value: unknown) {
   };
 }
 
+function parseSelections(value: unknown) {
+  if (!Array.isArray(value) || !value.length) unexpected();
+  const ids = new Set<string>();
+  return value.map((row: unknown) => {
+    const { optionId, label, known } = record(row);
+    if (typeof optionId !== 'string' || ids.has(optionId) ||
+      (typeof label !== 'string' && label !== null) || typeof known !== 'boolean') unexpected();
+    ids.add(optionId);
+    return { optionId, label, known };
+  });
+}
+
 export function followUpData(value: unknown) {
   const management = managementData(value);
   const { guests, byOption, totals: rawTotals, availability } = record(value);
-  const { guests: total, answered, pending } = record(rawTotals);
+  const { guests: total, answered, pending, attending, totalSelections } = record(rawTotals);
   if (!count(total) || !count(answered) || !count(pending) || answered + pending !== total) unexpected();
   const totals = { guests: total, answered, pending };
+  const poll = availability == null ? null : parseAvailability(availability);
+  let fixed: { attending: number; totalSelections: number } | null = null;
+  if (!poll) {
+    if (!count(attending) || !count(totalSelections)) unexpected();
+    fixed = { attending, totalSelections };
+  }
   const rows = (guests as unknown[]).map((raw, index) => {
     const row = record(raw);
     const status = row['invitationStatus'];
@@ -63,20 +81,19 @@ export function followUpData(value: unknown) {
       status: status as InvitationStatus,
       channel: (channel ?? null) as DeliveryChannel | null,
       path: safeInvitationPath(row['invitationPath']),
-      answerLabel: typeof answer['label'] === 'string' ? answer['label'] : null,
+      selectedOptions: !poll && management.guests[index].answered ? parseSelections(answer['selectedOptions']) : [],
       answeredAt: instant(answer['answeredAt']),
-      optionKnown: row['optionKnown'] !== false,
     };
   });
   const options = (byOption as unknown[]).map((row) => {
-    const { optionId, label, count: total, countsAsAttendance } = record(row);
+    const { optionId, label, count: total, countsAsAttendance, percentage } = record(row);
     if (typeof optionId !== 'string' || typeof label !== 'string' || !count(total) ||
-        typeof countsAsAttendance !== 'boolean') unexpected();
-    return { id: optionId, label, count: total, countsAsAttendance };
+        typeof countsAsAttendance !== 'boolean' || typeof percentage !== 'number' ||
+        !Number.isFinite(percentage) || percentage < 0 || percentage > 100) unexpected();
+    return { id: optionId, label, count: total, countsAsAttendance, percentage };
   });
   return {
-    ...management, options, totals, guests: rows,
-    availability: availability == null ? null : parseAvailability(availability),
+    ...management, options, totals, guests: rows, availability: poll, fixed,
   };
 }
 
@@ -110,7 +127,7 @@ export function dateLabel(date: string, time?: string | null): string {
 
 export function comparison(data: FollowUpData) {
   const { availability, totals, options } = data;
-  const base = availability ? totals.guests : totals.answered;
+  const base = totals.guests;
   const candidates = availability?.candidates ?? [];
   const highest = Math.max(0, ...candidates.map(({ count }) => count));
   const tie = highest > 0 && candidates.filter(({ count }) => count === highest).length > 1;
@@ -122,7 +139,7 @@ export function comparison(data: FollowUpData) {
       highlight: highest > 0 && row.count === highest ? (tie ? 'Mayor disponibilidad · empate' : 'Mayor disponibilidad') : '',
     }))
     : options.map((row) => ({
-      id: row.id, label: row.label, count: row.count, percent: percent(row.count),
+      id: row.id, label: row.label, count: row.count, percent: totals.answered > 0 ? row.percentage : null,
       highlight: row.countsAsAttendance ? 'Cuenta como asistencia' : '',
     }));
 }

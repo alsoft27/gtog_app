@@ -420,7 +420,7 @@ previa del enlace público omite el resultado.
 |---|---|---|
 | 1 | El invitado recibe `<base>/r/{token}` por correo, WhatsApp o copiado | La aplicación extrae el token |
 | 2 | `GET /api/invitations/{token}` | 200 con la vista pública del evento. Solo en `PUBLISHED`, la primera visita pasa `NOT_SENT` o `SENT` a `OPENED`; no cambia un `OPENED` ni su fecha |
-| 3 | `PUT /api/invitations/{token}/response` `{responseOptionId, comment?, email?}` | 200 con la vista actualizada, ya con `myResponse` |
+| 3 | `PUT /api/invitations/{token}/response` `{responseOptionIds, comment?, email?}` | 200 con la vista actualizada, ya con `myResponse.responseOptionIds` |
 | 4 | `GET /api/invitations/{token}/calendar` | 200, `text/calendar`, descarga `.ics` |
 | 5 | Cambiar de opinión: el mismo `PUT` | 200 si el anfitrión lo permite y el plazo sigue abierto |
 
@@ -447,16 +447,17 @@ previa del enlace público omite el resultado.
 | Calendario de un evento cancelado | calendar | 409 |
 | Plazo vencido o evento terminado | PUT | 409 |
 | Ya respondió y el anfitrión no permite cambiar | PUT | 409 |
-| Opción que no es del evento | PUT | 422 |
+| Selección ausente, vacía, repetida o con alguna opción ajena o desaparecida | PUT | 422 |
 | Comentario con contenido cuando están deshabilitados, o de más de 500 caracteres | PUT | 422 |
 | Correo opcional mal formado | PUT | 422 |
-| JSON ilegible | PUT | 400 |
+| JSON ilegible o ambos campos de selección presentes | PUT | 400 |
 
 ### Reglas
 
 - **Plazo:** se acepta en el instante exacto y se rechaza después. El evento deja de aceptar respuestas en su
   fin exacto. Un plazo pasado cierra las respuestas.
-- **Una respuesta por invitado.** Cambiarla es una actualización, no un segundo registro.
+- **Una respuesta por invitado.** El PUT sustituye todas las selecciones. Como transición, el campo
+  singular `responseOptionId` aún se acepta en la entrada para una opción.
 - **El correo opcional de la respuesta** se guarda sin uso: no se muestra al anfitrión ni se le escribe.
 - Un comentario en blanco se trata como ausente y se guarda como null; solo su contenido se rechaza si
   `allowComment=false`.
@@ -471,24 +472,68 @@ previa del enlace público omite el resultado.
 ### Ejemplo UC-3
 
 Fuente: `GuestResponseControllerIntegrationTest` e `InvitationResponse`. Con evento PUBLISHED, opción
-yes-id del evento, comentarios y cambios habilitados; sin sesión ni CSRF:
+yes-id y drink-id del evento, comentarios y cambios habilitados; sin sesión ni CSRF:
 
 ```http
 PUT /api/invitations/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/response
 Content-Type: application/json
 
-{"responseOptionId":"yes-id","comment":"Allí estaré","email":"ana.respuesta@example.com"}
+{"responseOptionIds":["yes-id","drink-id"],"comment":"Allí estaré","email":"ana.respuesta@example.com"}
 ```
 
 ```http
 HTTP/1.1 200 OK
+Content-Type: application/json
 Cache-Control: no-store
 
-{"guest":{"name":"Ana"},"title":"Encuentro de verano","status":"PUBLISHED","myResponse":{"responseOptionId":"yes-id","comment":"Allí estaré","answeredAt":"2027-01-01T10:00:00Z","updatedAt":"2027-01-01T10:00:00Z"},"canChangeResponse":true,"canRespond":true}
+{
+  "guest":{"name":"Ana"},
+  "title":"Encuentro de vecinos",
+  "description":"Comida en el centro cultural",
+  "status":"PUBLISHED",
+  "modality":"IN_PERSON",
+  "startDate":"2027-06-05",
+  "timeZone":"Europe/Madrid",
+  "venue":{"placeName":"Centro cultural","address":"Calle Mayor 10","latitude":40.4,"longitude":-3.7,"placeId":"place-demo","directions":"Entrada principal"},
+  "responseOptions":[{"id":"yes-id","label":"Asisto"},{"id":"drink-id","label":"Llevaré bebida"}],
+  "allowComment":true,
+  "allowResponseChange":true,
+  "myResponse":{
+    "responseOptionIds":["yes-id","drink-id"],
+    "comment":"Allí estaré",
+    "answeredAt":"2027-06-01T10:00:00Z",
+    "updatedAt":"2027-06-01T10:00:00Z"
+  },
+  "canChangeResponse":true,
+  "canRespond":true,
+  "eventType":"FIXED_DATE"
+}
 ```
 
-Es un extracto: la respuesta completa incluye fechas, opciones y configuración pública. El correo recibido
-no sale en myResponse ni en el resto del cuerpo. FINISHED sigue permitiendo descargar el calendario con
+Para modificar el ejemplo y conservar solo una opción:
+
+```http
+PUT /api/invitations/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/response
+Content-Type: application/json
+
+{"responseOptionIds":["yes-id"],"comment":"Allí estaré","email":"ana.respuesta@example.com"}
+```
+
+El 200 conserva la misma vista y devuelve este bloque:
+
+```json
+{
+  "responseOptionIds":["yes-id"],
+  "comment":"Allí estaré",
+  "answeredAt":"2027-06-01T10:00:00Z",
+  "updatedAt":"2027-06-01T10:05:00Z"
+}
+```
+
+Un `GET /api/invitations/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA` después del PUT devuelve
+la misma vista de invitación con el último `myResponse`.
+
+El correo recibido queda privado. FINISHED sigue permitiendo descargar el calendario con
 200 text/calendar, sin acceso en línea; CANCELLED da 409. Comprobado en
 `InvitationCalendarControllerIntegrationTest.finishedStillDownloadsWithoutAnOnlineMeetingLink` y
 `cancelledIs409WithProblemDetailConstantInstanceAndExactNoStore`.
@@ -508,11 +553,12 @@ no sale en myResponse ni en el resto del cuerpo. FINISHED sigue permitiendo desc
 
 ### El panel
 
-- **`totals`:** `guests`, `answered`, `pending` y `attending` (respondidos con una opción que cuenta como
-  asistencia).
-- **`byOption`:** por opción, `optionId`, `label`, `countsAsAttendance` y `count`, incluidas las que tienen cero.
+- **`totals`:** `guests`, `answered`, `pending` y `attending`. En fecha fija, incluye `totalSelections`.
+  Cada invitado cuenta una sola vez como asistente si alguna selección vigente cuenta como asistencia.
+- **`byOption`:** por opción, `optionId`, `label`, `countsAsAttendance`, `count` y `percentage`,
+  incluidas las que tienen cero. El denominador es `answered`, con resultado cero sin respuestas.
 - **`guests`:** por invitado, `id`, `name`, contacto, `deliveryChannel`, `invitationStatus`, `answered`, la
-  respuesta con su etiqueta y comentario, `optionKnown` y `source` (HOST/PUBLIC_LINK).
+  respuesta con `selectedOptions: [{optionId, label, known}]`, comentario y fechas, y `source` (HOST/PUBLIC_LINK).
 - **`publicInvitation`:** enabled, joined, limit y open; los invitados por enlace cuentan igual en totals.
 
 ### Cómo leer los estados
@@ -524,8 +570,10 @@ no sale en myResponse ni en el resto del cuerpo. FINISHED sigue permitiendo desc
 | `OPENED` | El invitado abrió su enlace. Puede constar además un canal de envío |
 
 `answered` es independiente: se deriva de que exista la respuesta. Un invitado puede estar `OPENED` sin
-responder. `optionKnown` vale `true` si la respuesta usa una opción vigente, `false` si esa opción ya no
-existe en el evento, y `null` si no ha respondido.
+responder. Si falta la respuesta, `response` es nulo. Si desaparece una opción elegida, se conserva con
+`known=false` y `label=null`, suma en `totalSelections` y queda fuera de las estadísticas por opción vigente.
+En fecha fija se retiran `responseOptionId`, `response.label` y el indicador `optionKnown` de la fila.
+En `DATE_POLL` se conserva `optionKnown: null`.
 
 ### Alternativos y errores
 
@@ -558,13 +606,41 @@ Cookie: JSESSIONID=sesion-ficticia
 
 ```http
 HTTP/1.1 200 OK
+Content-Type: application/json
 Cache-Control: no-store
 
-{"totals":{"guests":3,"answered":2,"pending":1,"attending":1},"byOption":[{"optionId":"yes-id","label":"Asisto","countsAsAttendance":true,"count":1},{"optionId":"no-id","label":"No asisto","countsAsAttendance":false,"count":1}]}
+{
+  "totals":{"guests":1,"answered":1,"pending":0,"attending":1,"totalSelections":2},
+  "byOption":[
+    {"optionId":"yes-id","label":"Asisto","countsAsAttendance":true,"count":1,"percentage":100},
+    {"optionId":"drink-id","label":"Llevaré bebida","countsAsAttendance":false,"count":1,"percentage":100}
+  ],
+  "guests":[{
+    "id":"guest-1",
+    "name":"Ana",
+    "email":"ana.contacto@example.com",
+    "phoneE164":null,
+    "deliveryChannel":null,
+    "invitationStatus":"OPENED",
+    "invitationPath":"/r/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "source":"HOST",
+    "answered":true,
+    "response":{
+      "selectedOptions":[
+        {"optionId":"yes-id","label":"Asisto","known":true},
+        {"optionId":"drink-id","label":"Llevaré bebida","known":true}
+      ],
+      "comment":"Allí estaré",
+      "answeredAt":"2027-06-01T10:00:00Z",
+      "updatedAt":"2027-06-01T10:00:00Z"
+    }
+  }],
+  "publicInvitation":{"enabled":false,"joined":0,"limit":25,"open":false}
+}
 ```
 
-Extracto sin guests: la respuesta completa añade las filas con los campos descritos arriba, sin el correo
-que se dejó en la respuesta. El no-store exacto se aplica al 200 del panel; no se añadió al listado ni a sus errores.
+El correo de la fila pertenece a la ficha del invitado. El correo que dejó al responder queda privado.
+El panel devuelve `Cache-Control: no-store` exacto en el 200.
 
 ---
 

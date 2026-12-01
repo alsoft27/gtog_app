@@ -1,0 +1,49 @@
+<gtog-page-layout [narrow]="true">
+  @let result = preview.value();
+  @if (result?.kind === 'ready') {
+    @let event = result!.value;
+    <gtog-guest-event-header [details]="event" heading="Inscripción al evento" [showCandidates]="true" />
+    <section class="card" aria-labelledby="join-heading">
+      <h2 id="join-heading">Inscripción</h2>
+      @if (joinedPath() || event.alreadyJoined) {
+        <p role="status">{{ joinedPath() ? 'Inscripción realizada.' : 'Ya tienes una inscripción asociada a este navegador.' }}</p>
+        @if (joinedPath() || safePath(event.invitationPath); as path) {
+          <a class="button primary" [routerLink]="path" [replaceUrl]="true">Ver mi invitación</a>
+        } @else { <p>No se pudo recuperar el enlace individual.</p> }
+      } @else if (preview.isLoading()) {
+        <p role="status">Comprobando inscripción…</p>
+      } @else if (uncertain()) {
+        <p role="alert">{{ error() }}</p>
+        <button type="button" (click)="preview.reload()">Comprobar inscripción</button>
+      } @else if (event.canJoin) {
+        <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+          <fieldset [disabled]="busy()">
+            <label for="guest-join-name">Nombre</label>
+            <input id="guest-join-name" formControlName="name" autocomplete="name" required maxlength="100">
+            <label for="guest-join-email">Correo electrónico (opcional)</label>
+            <input id="guest-join-email" type="email" formControlName="email" autocomplete="email">
+            <gtog-international-phone fieldId="guest-join-phone" formControlName="phone" label="Teléfono (opcional)" />
+            @if (error()) { <p class="field-error" role="alert">{{ error() }}</p> }
+            <div class="actions">
+              <button type="submit" class="primary">{{ busy() ? 'Registrando…' : 'Inscribirme' }}</button>
+            </div>
+          </fieldset>
+        </form>
+      } @else {
+        <p>{{ error() || 'En este momento no se admiten nuevas inscripciones.' }}</p>
+      }
+    </section>
+  } @else if (preview.isLoading()) {
+    <p class="notice" role="status">Cargando evento…</p>
+  } @else {
+    <section class="card">
+      <h1>Inscripción no disponible</h1>
+      @if (result?.kind === 'unavailable') {
+        <p>Comprueba el enlace que has recibido.</p>
+      } @else {
+        <p>{{ error() || 'No se pudo consultar la inscripción.' }}</p>
+        <button type="button" (click)="preview.reload()">Volver a consultar</button>
+      }
+    </section>
+  }
+</gtog-page-layout>

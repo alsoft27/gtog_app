@@ -22,13 +22,15 @@ const poll: EventResponse = {
   ...fixed, eventType: 'DATE_POLL', startDate: undefined,
   datePoll: { pollRevision: 2, candidateDates: candidates },
 };
+type TestSelection = { optionId: string; label: string | null; known: boolean };
+type TestResponse = { selectedOptions: TestSelection[]; answeredAt: string; updatedAt: string; comment: string | null };
+
 function guest(id: string, name: string) {
   return {
     id, name, email: (id + '@example.invalid') as string | null,
     phoneE164: '+34612345678' as string | null, source: 'HOST',
     answered: false as boolean, invitationStatus: 'NOT_SENT', deliveryChannel: null as string | null,
-    invitationPath: '/r/prueba-' + id, response: null as { label: string; answeredAt: string } | null,
-    optionKnown: null as boolean | null,
+    invitationPath: '/r/prueba-' + id, response: null as TestResponse | null,
   };
 }
 const ana = guest('ana', 'Ángela Pérez');
@@ -37,15 +39,29 @@ const carla = guest('carla', 'Carla');
 const publicGuest = { ...guest('public', 'Mar'), source: 'PUBLIC_LINK' };
 const instant = '2028-05-10T16:00:00Z';
 
-function panel(guests: ReturnType<typeof guest>[], count = 0) {
+const morning = { optionId: 'morning', label: 'Voy al desayuno', countsAsAttendance: true };
+const later = { optionId: 'later', label: 'Solo por la tarde', countsAsAttendance: false };
+
+function answer(...selectedOptions: TestSelection[]): TestResponse {
+  return { selectedOptions, answeredAt: instant, updatedAt: instant, comment: null };
+}
+
+function panel(guests: ReturnType<typeof guest>[], forPoll = false) {
   const answered = guests.filter((row) => row.answered).length;
+  const rows = forPoll ? guests : guests.map((row) => row.answered && !row.response
+    ? { ...row, response: answer({ optionId: morning.optionId, label: morning.label, known: true }) } : row);
+  const selectionIds = rows.flatMap((row) => row.response?.selectedOptions.map(({ optionId }) => optionId) ?? []);
   return {
-    guests,
-    totals: { guests: guests.length, answered, pending: guests.length - answered },
-    byOption: [
-      { optionId: 'morning', label: 'Voy al desayuno', countsAsAttendance: true, count },
-      { optionId: 'later', label: 'Solo por la tarde', countsAsAttendance: false, count: 0 },
-    ],
+    guests: forPoll ? rows.map((row) => ({ ...row, optionKnown: null })) : rows,
+    totals: {
+      guests: guests.length, answered, pending: guests.length - answered,
+      attending: rows.filter((row) => row.response?.selectedOptions.some(({ optionId }) => optionId === 'morning')).length,
+      ...(!forPoll && { totalSelections: selectionIds.length }),
+    },
+    byOption: forPoll ? [] : [morning, later].map((option) => {
+      const count = selectionIds.filter((id) => id === option.optionId).length;
+      return { ...option, count, percentage: answered ? count * 100 / answered : 0 };
+    }),
     publicInvitation: { enabled: true, joined: 1, limit: 27, open: true },
   };
 }
@@ -130,9 +146,9 @@ describe('host invitations and follow-up', () => {
   }
 
   it('shows fixed custom responses first, uses answered guests for percentages and separates opened from sent', async () => {
-    const opened = { ...ana, invitationStatus: 'OPENED', answered: true, response: { label: 'Voy al desayuno', answeredAt: instant }, optionKnown: true };
-    const archived = { ...bruno, answered: true, invitationStatus: 'SENT', response: { label: 'Opción anterior', answeredAt: instant }, optionKnown: false };
-    await open('tracking', fixed, panel([opened, archived, publicGuest], 1), [
+    const opened = { ...ana, invitationStatus: 'OPENED', answered: true, response: answer({ optionId: 'morning', label: 'Voy al desayuno', known: true }) };
+    const archived = { ...bruno, answered: true, invitationStatus: 'SENT', response: answer({ optionId: 'old', label: null, known: false }) };
+    await open('tracking', fixed, panel([opened, archived, publicGuest]), [
       { id: 'ana', sentAt: null }, { id: 'bruno', sentAt: instant }, { id: 'public', sentAt: null },
     ]);
     const comparison = root().querySelector('gtog-result-comparison')!;
@@ -141,7 +157,7 @@ describe('host invitations and follow-up', () => {
     expect(comparison.textContent).toContain('Voy al desayuno');
     expect(comparison.textContent).toContain('Solo por la tarde');
     expect(comparison.textContent).toContain('1 · 50 %');
-    expect(comparison.textContent).toContain('1 respuesta asociada');
+    expect(comparison.textContent).toContain('selección de una opción que ya no está disponible.');
     expect(root().querySelector('.metrics > :nth-child(2) dd')?.textContent).toBe('1');
     expect(root().querySelector('time[datetime="' + instant + '"]')).not.toBeNull();
     input('#followup-search', 'angela');
@@ -154,11 +170,52 @@ describe('host invitations and follow-up', () => {
     expect(root().querySelector('#registration-heading')?.parentElement?.textContent).toContain('1 de 27');
   });
 
+  it('shows independent server percentages, counts people and selections separately, and filters by any option', async () => {
+    const knownMorning = { optionId: morning.optionId, label: morning.label, known: true };
+    const knownLater = { optionId: later.optionId, label: later.label, known: true };
+    const rows = [
+      { ...ana, answered: true, response: answer(knownMorning, knownLater,
+        { optionId: 'old-1', label: null, known: false }, { optionId: 'old-2', label: null, known: false }) },
+      { ...bruno, answered: true, response: answer(knownLater) },
+      { ...carla, answered: true, response: answer(knownMorning) },
+      publicGuest,
+    ];
+    const data = panel(rows);
+    await open('tracking', fixed, {
+      ...data,
+      byOption: data.byOption.map((option) => ({ ...option, percentage: 66.67 })),
+    });
+    const comparison = root().querySelector('gtog-result-comparison')!;
+    expect(comparison.textContent?.match(/66,67 %/g)).toHaveLength(2);
+    expect(comparison.textContent).toContain('puede superar el 100 %');
+    expect(comparison.textContent).toContain('selecciones de opciones que ya no están disponibles.');
+    const metrics = new Map([...root().querySelectorAll('.metrics .card')].map((card) =>
+      [card.querySelector('dt')?.textContent, card.querySelector('dd')?.textContent]));
+    expect(metrics.get('Invitados')).toBe('4');
+    expect(metrics.get('Han respondido')).toBe('3');
+    expect(metrics.get('Pendientes de responder')).toBe('1');
+    expect(metrics.get('Asistentes')).toBe('2');
+    expect(metrics.get('Total de selecciones')).toBe('6');
+    const first = root().querySelector('.guest-row')!;
+    expect(first.querySelector('[aria-label="Opciones seleccionadas"]')?.textContent).toContain(later.label);
+    const details = first.querySelector('details')!;
+    expect(details.open).toBe(false);
+    details.querySelector('summary')!.click();
+    expect(details.open).toBe(true);
+    expect(details.querySelector('li')?.textContent).toBe('Opción ya no disponible');
+
+    input('#followup-option', 'later', 'change');
+    const filtered = [...root().querySelectorAll('.guest-row')].map((row) => row.textContent);
+    expect(filtered).toHaveLength(2);
+    expect(filtered[0]).toContain(ana.name);
+    expect(filtered[1]).toContain(bruno.name);
+  });
+
   it('shows all maximum ties and individual availability without summing votes as participants', async () => {
     const yes = { ...ana, answered: true };
     const none = { ...bruno, answered: true };
     const data = {
-      ...panel([yes, none, carla]), byOption: [],
+      ...panel([yes, none, carla], true),
       availability: {
         pollRevision: 2,
         byCandidate: candidates.map((candidate) => ({
@@ -177,6 +234,8 @@ describe('host invitations and follow-up', () => {
     expect(comparison.textContent).toContain('lunes, 22 de mayo de 2028 · 00:00:00');
     expect(comparison.textContent?.match(/Mayor disponibilidad · empate/g)).toHaveLength(2);
     expect(comparison.textContent?.match(/33 %/g)).toHaveLength(2);
+    expect(root().querySelector('#followup-option')).toBeNull();
+    expect(root().querySelector('.metrics')?.textContent).not.toContain('Total de selecciones');
     const selectedDates = root().querySelectorAll('.guest-row:first-child .availability-dates li');
     expect(selectedDates).toHaveLength(2);
     expect(selectedDates[0].textContent).not.toContain('00:00');
@@ -191,7 +250,7 @@ describe('host invitations and follow-up', () => {
     const manyDates = [...candidates, { id: 'day-c', date: '2028-05-23', startTime: null }];
     const event = { ...poll, datePoll: { pollRevision: 2, candidateDates: manyDates } };
     await open('tracking', event, {
-      ...panel([{ ...ana, answered: true }]), byOption: [],
+      ...panel([{ ...ana, answered: true }], true),
       availability: {
         pollRevision: 2,
         byCandidate: manyDates.map(({ id, date, startTime }) => ({
@@ -351,7 +410,7 @@ describe('host invitations and follow-up', () => {
     http.expectOne(api + '/dashboard').flush({}, { status: 500, statusText: 'Internal Server Error' });
     await see('No se pudo actualizar el seguimiento');
     await click('Volver a consultar');
-    await flush(fixed, panel([{ ...ana, answered: true }], 1), []);
+    await flush(fixed, panel([{ ...ana, answered: true }]), []);
     await see('Todos los invitados han respondido.');
     expect(root().textContent).toContain('100 %');
   });

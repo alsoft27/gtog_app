@@ -16,12 +16,15 @@
     <p>{{ poll ? 'Porcentaje sobre el total de invitados. Cada persona puede estar disponible en más de una fecha.'
       : 'Porcentaje sobre los invitados que han respondido.' }}</p>
   }
+  @if (!poll && totals.answered > 0) {
+    <p>Cada invitado puede seleccionar varias opciones. La suma de los porcentajes puede superar el 100 %.</p>
+  }
   <ul>
     @for (row of rows(); track row.id) {
       <li>
         <div class="row-heading">
           <strong>{{ row.label }}</strong>
-          <span>{{ row.count }}{{ row.percent === null ? '' : ' · ' + row.percent + ' %' }}</span>
+          <span>{{ row.count }}{{ row.percent === null ? '' : ' · ' + formatPercent(row.percent) + ' %' }}</span>
         </div>
         <div class="bar" [class.highlight]="row.highlight" aria-hidden="true">
           <span [style.width.%]="row.percent ?? 0"></span>
@@ -32,10 +35,9 @@
   </ul>
   @if (poll) {
     <p class="summary"><strong>{{ poll.unavailable.size }}</strong> sin disponibilidad en ninguna fecha.</p>
-  } @else if (totals.answered > knownAnswers()) {
-    @let old = totals.answered - knownAnswers();
+  } @else if (historical(); as old) {
     <p class="summary"><strong>{{ old }}</strong> {{ old === 1
-      ? 'respuesta asociada a una opción que ya no está disponible.'
-      : 'respuestas asociadas a opciones que ya no están disponibles.' }}</p>
+      ? 'selección de una opción que ya no está disponible.'
+      : 'selecciones de opciones que ya no están disponibles.' }}</p>
   }
 </section>

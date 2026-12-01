@@ -1,0 +1,9 @@
+.card { overflow-wrap: anywhere; }
+.result-modes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-block: 10px 14px; }
+.result-modes [aria-pressed="true"] { border-color: var(--primary); background: var(--soft); color: var(--primary); }
+table { inline-size: 100%; table-layout: fixed; border-collapse: collapse; font-size: 13px; }
+th, td { padding: 7px 4px; border-block-end: 1px solid var(--border); text-align: center; overflow-wrap: anywhere; }
+th:first-child { text-align: start; inline-size: 23%; }
+td .available { color: var(--success); font-weight: 800; }
+th small { display: block; color: var(--muted); }
+li p { margin-block: 4px; }

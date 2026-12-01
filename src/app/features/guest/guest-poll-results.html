@@ -1,0 +1,97 @@
+<section class="card" aria-labelledby="guest-results-heading">
+  <h2 id="guest-results-heading">Resultados de disponibilidad</h2>
+  <p>{{ votes().length }} invitados · {{ answered() }} han respondido · {{ votes().length - answered() }} pendientes</p>
+  @if (answered()) { <p>Porcentaje sobre el total de invitados.</p> }
+  @else { <p>Todavía no hay respuestas.</p> }
+  <ul>
+    @for (date of rows(); track date.id) {
+      <li>
+        <div class="row-heading">
+          <strong>{{ civilLabel(date.date, date.startTime) }}</strong>
+          <span>{{ date.available }} disponibles @if (date.percent !== null) { · {{ date.percent }} % }</span>
+        </div>
+        <div class="bar" [class.highlight]="date.available > 0 && date.available === max()" aria-hidden="true">
+          <span [style.width.%]="date.percent ?? 0"></span>
+        </div>
+        @if (date.available > 0 && date.available === max()) {
+          <p class="highlight-label">Mayor disponibilidad{{ tied() ? ' · empate' : '' }}</p>
+        }
+      </li>
+    }
+  </ul>
+</section>
+@if (votes().length && dates().length) {
+  <section class="card" aria-labelledby="guest-results-detail">
+    <h2 id="guest-results-detail">Respuestas de los invitados</h2>
+    <div class="result-modes" role="group" aria-label="Vista de resultados">
+      <button type="button" [attr.aria-pressed]="mode() === 'table'" (click)="mode.set('table')">Comparativa</button>
+      <button type="button" [attr.aria-pressed]="mode() === 'person'" (click)="mode.set('person')">Por persona</button>
+      <button type="button" [attr.aria-pressed]="mode() === 'date'" (click)="mode.set('date')">Por fecha</button>
+    </div>
+    @switch (mode()) {
+      @case ('table') {
+        @if (pages() > 1) {
+          <div class="result-modes">
+            <button type="button" [disabled]="currentPage() === 0" (click)="go(-1)">Anterior</button>
+            <span aria-live="polite">Página {{ currentPage() + 1 }} de {{ pages() }}</span>
+            <button type="button" [disabled]="currentPage() === pages() - 1" (click)="go(1)">Siguiente</button>
+          </div>
+        }
+        <table>
+          <thead><tr>
+            <th scope="col">Invitado</th>
+            @for (date of shown(); track date.id) {
+              <th scope="col">{{ date.date }} @if (date.startTime) { <small>{{ date.startTime }}</small> }</th>
+            }
+          </tr></thead>
+          <tbody>
+            @for (vote of votes(); track $index) {
+              <tr><th scope="row">{{ vote.name }}</th>
+                @for (date of shown(); track date.id) {
+                  @let status = mark(vote, date.id);
+                  <td><span class="visually-hidden">{{ status }}</span>
+                    <span aria-hidden="true" [class.available]="status === 'Disponible'">{{ status === 'Disponible' ? '✓' : status === 'No disponible' ? '×' : '—' }}</span>
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+          <tfoot><tr><th scope="row">Disponibles</th>
+            @for (date of shown(); track date.id) { <td>{{ date.available }}</td> }
+          </tr></tfoot>
+        </table>
+        <p>✓ Disponible · × No disponible · — Sin responder</p>
+      }
+      @case ('person') {
+        <ul>
+          @for (vote of votes(); track $index) {
+            <li><strong>{{ vote.name }}</strong>
+              @if (!vote.answered) { <p>Sin responder</p> }
+              @else if (!vote.candidateDateIds.length) { <p>Ninguna de las fechas</p> }
+              @else {
+                @for (date of dates(); track date.id) {
+                  @if (vote.candidateDateIds.includes(date.id)) { <p>{{ civilLabel(date.date, date.startTime) }}</p> }
+                }
+              }
+            </li>
+          }
+        </ul>
+      }
+      @case ('date') {
+        <label for="guest-results-date">Fecha propuesta</label>
+        <select id="guest-results-date" #dateChoice (change)="selectedDate.set(dateChoice.value)">
+          @for (date of dates(); track date.id) {
+            <option [value]="date.id" [selected]="date.id === selectedDate()">{{ civilLabel(date.date, date.startTime) }}</option>
+          }
+        </select>
+        <ul>
+          @for (group of dateGroups(); track group.label) {
+            <li><strong>{{ group.label }} ({{ group.names.length }})</strong>
+              @if (group.names.length) { <p>{{ group.names.join(' · ') }}</p> }
+            </li>
+          }
+        </ul>
+      }
+    }
+  </section>
+}

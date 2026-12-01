@@ -34,8 +34,9 @@ export class ScheduleFields {
   protected readonly optionRow = optionRow;
   protected readonly candidateRow = candidateRow;
 
-  protected clearTime(rows: FormArray<ReturnType<typeof candidateRow>>, index: number): void {
+  protected clearTime(rows: FormArray<ReturnType<typeof candidateRow>>, index: number, summary: HTMLElement): void {
     rows.at(index).controls.startTime.setValue('');
+    summary.focus();
   }
 
   protected move(rows: FormArray<ReturnType<typeof candidateRow>>, index: number, offset: number): void {

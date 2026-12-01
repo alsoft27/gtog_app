@@ -147,6 +147,8 @@ describe('host event management', () => {
     expect(root().querySelector<HTMLInputElement>('[aria-label="Hora opcional, fecha 1"]')?.value).toMatch(/^18:00/);
     await click('Quitar hora de la fecha candidata 1');
     expect(root().querySelector<HTMLInputElement>('[aria-label="Hora opcional, fecha 1"]')?.value).toBe('');
+    expect(root().querySelector<HTMLDetailsElement>('gtog-schedule-fields details')?.open).toBe(false);
+    expect(root().querySelector<HTMLInputElement>('[aria-label="Fecha candidata 1"]')?.value).toBe('2028-05-22');
     await click('Guardar cambios');
     http.expectNone(url + '/candidate-dates');
     await see('Las respuestas de la ronda actual dejarán de estar vigentes.');

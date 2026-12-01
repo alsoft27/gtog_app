@@ -197,6 +197,12 @@ una excepción para editar la ubicación de un evento publicado, con notificaci�
 | RF-4.7 | Interruptor de cambio de respuesta y plazo | ✓ R8 |
 | RF-4.8 | Edición de opciones en DRAFT y, con límites, en PUBLISHED | ✓ R8 |
 | RF-4.9 | Panel con el conteo por opción y los invitados sin responder | ✓ R9 |
+| RF-4.10 | En fecha definida se puede elegir una o varias opciones distintas en una sola respuesta | ✓ |
+
+Cada cambio sustituye la selección anterior completa, mientras el evento admita respuestas y el anfitrión
+permita modificarlas. El panel cuenta a cada invitado una vez como respondido y una vez como asistente si
+alguna de sus opciones vigentes cuenta como asistencia. También distingue las personas de las selecciones.
+El porcentaje por opción se calcula sobre quienes respondieron, por lo que la suma puede superar el 100 %.
 
 **Plazo (RF-4.7).** Se aplica a primeras respuestas, cambios e inscripción pública. El evento debe seguir
 publicado. El plazo es inclusivo, pero el cierre del evento es exclusivo. Si existe fecha y hora de fin,
@@ -249,10 +255,10 @@ la disponibilidad con su propia operación por invitación y revisión.
    contactos, otros invitados, tokens ni qué opciones cuentan como asistencia.
 3. En un evento en línea recibe siempre plataforma y regla de visibilidad. URL, sala, contraseña e
    instrucciones llegan solo si el evento está publicado y se cumple la regla. Con "al confirmar", solo quien
-   eligió una opción que cuenta como asistencia: responder "No asisto" no abre el acceso.
+   eligió al menos una opción vigente que cuenta como asistencia.
 4. Un evento cancelado o finalizado devuelve 200 con su estado, para que los enlaces ya repartidos sigan
    siendo útiles, sin acceso en línea.
-5. Responde con una opción del evento y, si está permitido, un comentario de hasta 500 caracteres y un correo
+5. Responde con una o varias opciones del evento y, si está permitido, un comentario de hasta 500 caracteres y un correo
    opcional. Puede cambiar su respuesta si el anfitrión lo permite y el plazo está abierto.
 6. La respuesta indica `canRespond` y `canChangeResponse`, calculados en el servidor con la misma política que
    el envío, para que el frontend no reimplemente las reglas.

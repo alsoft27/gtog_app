@@ -11,7 +11,7 @@ Propuesta de secuencia; no fechas ni estimaciones comprometidas. Mantener rama d
 | 4 Creación | Asistente FIXED_DATE/DATE_POLL, ubicación textual, selector de plataformas, teléfono internacional, lote, borrador y publicación | A10–A15, A21, A38 con fechas parciales y ubicación textual verificadas contra el contrato sincronizado |
 | 5 Gestión | Datos, opciones/candidatas, plazos, invitados, cancelación, enlace público | A16–A23, A30 |
 | 6 Convocatoria y seguimiento | Email y WhatsApp asistido, copia, cuotas y comparativas previas al detalle para ambos tipos de evento | A24–A27, A39 |
-| 7 Invitación y alta pública | Join, FIXED_DATE, DATE_POLL, resultados, calendario, sala y mapa del lugar con búsqueda temporal y adaptador independiente del proveedor. Mapbox como proveedor inicial previsto | A28–A38, A04, A44. Disponibilidad basada en los indicadores de la API |
+| 7 Invitación y alta pública | Alta por cookie, respuesta múltiple FIXED_DATE, DATE_POLL, resultados, calendario ICS, sala y mapa bajo demanda. Mapbox Geocoding v6 temporal y Static Images mediante adaptador, con token público opcional | A28–A38, A04, A44 y A46. Disponibilidad basada en los indicadores de la API |
 | 8 Endurecimiento | Errores, privacidad, responsive, integración real, regresión visual | A01–A44, bloqueadores revisados |
 
 ## Validación por rebanada

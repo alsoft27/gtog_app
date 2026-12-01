@@ -1,0 +1,149 @@
+<gtog-page-layout [narrow]="true">
+  @if (event(); as current) {
+    <gtog-guest-event-header [details]="current" heading="Mi invitación" [deadline]="current.responseDeadline"
+                            [showCandidates]="!editForm() && !results()" />
+    <section class="card" aria-labelledby="guest-response-heading">
+      <h2 id="guest-response-heading">Hola, {{ current.guest.name }}</h2>
+      <div role="status" aria-atomic="true">
+        @if (joined()) { <p class="notice">Inscripción realizada.</p> }
+        @if (feedback()) { <p class="notice">{{ feedback() }}</p> }
+      </div>
+      @if (current.status === 'CANCELLED') {
+        <p>El evento ha sido cancelado.</p>
+        @if (current.cancellationReason) { <p>{{ current.cancellationReason }}</p> }
+      } @else if (current.status === 'FINISHED') { <p>El evento ha finalizado.</p> }
+      @else if (!current.canRespond && !hasAnswer()) { <p>El evento ya no admite respuestas.</p> }
+      @if (issue()) { <p class="field-error" role="alert">{{ issue() }}</p> }
+
+      @if (editForm()) {
+        <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+          <fieldset [disabled]="sending() || downloading() || invitation.isLoading()">
+            @if (current.eventType === 'DATE_POLL') {
+              <legend>¿Qué fechas te vienen bien?</legend>
+              <p>Puedes elegir varias fechas o indicar que ninguna te viene bien.</p>
+              <div class="choices date-choices">
+                @for (date of dates(); track date.id) {
+                  <label class="choice">
+                    <input type="checkbox" #checked [checked]="selection().includes(date.id)" (change)="selectDate(date.id, checked.checked)">
+                    <strong class="day">{{ date.day }}</strong>
+                    <span><strong>{{ date.weekday }}</strong>
+                      <small>{{ date.month }} de {{ date.year }} @if (date.startTime) { · {{ date.startTime }} }</small>
+                    </span>
+                  </label>
+                }
+              </div>
+              <label class="choice"><input #unavailable type="checkbox" [checked]="none()" (change)="chooseNone(unavailable.checked)">Ninguna de las fechas</label>
+              <p aria-live="polite">{{ selection().length }} fechas seleccionadas</p>
+            } @else {
+              <legend>Selecciona todas las opciones que correspondan</legend>
+              @if (editing() && priorOptions().hasUnavailable) {
+                <p>Alguna opción de tu respuesta guardada ya no está disponible. Tu respuesta se mantiene hasta que guardes los cambios.</p>
+              }
+              <div class="choices">
+                @for (option of current.responseOptions; track option.id) {
+                  <label class="choice">
+                    <input type="checkbox" #checked [checked]="selectedOptionIds().includes(option.id)"
+                           (change)="selectOption(option.id, checked.checked)">
+                    <span>{{ option.label }}</span>
+                  </label>
+                }
+              </div>
+              <p aria-live="polite">{{ selectedOptionIds().length }} {{ selectedOptionIds().length === 1 ? 'opción seleccionada' : 'opciones seleccionadas' }}</p>
+              @if (current.allowComment) {
+                <label for="guest-response-comment">Comentario (opcional)</label>
+                <textarea id="guest-response-comment" formControlName="comment" maxlength="500"></textarea>
+              }
+              <label for="guest-response-email">Correo electrónico (opcional)</label>
+              <input id="guest-response-email" type="email" formControlName="email" autocomplete="email" aria-describedby="guest-email-privacy">
+              <p id="guest-email-privacy">Se guarda con tu respuesta. El anfitrión no lo ve.</p>
+            }
+            <div class="actions">
+              <button type="submit" class="primary" [disabled]="current.eventType === 'FIXED_DATE' && !selectedOptionIds().length">
+                {{ sending() ? 'Guardando…' : current.eventType === 'DATE_POLL' ? 'Guardar disponibilidad' : 'Enviar respuesta' }}
+              </button>
+              @if (editing() && hasAnswer()) { <button type="button" (click)="cancelEdit()">Cancelar edición</button> }
+            </div>
+          </fieldset>
+        </form>
+      } @else if (hasAnswer()) {
+        <div class="summary">
+          @if (priorDates(); as selected) {
+            <strong>Tu disponibilidad</strong>
+            @if (selected.length) {
+              <ul class="date-list">
+                @for (date of dates(); track date.id) {
+                  @if (selected.includes(date.id)) { <li>{{ civilLabel(date.date, date.startTime) }}</li> }
+                }
+              </ul>
+            } @else { <p>Ninguna de las fechas</p> }
+          } @else {
+            <strong>Tu respuesta</strong>
+            @let previous = priorOptions();
+            @if (previous.known.length) {
+              <ul class="date-list">
+                @for (option of previous.known; track option.id) { <li>{{ option.label }}</li> }
+              </ul>
+            }
+            @if (previous.hasUnavailable) { <p>Alguna opción de tu respuesta guardada ya no está disponible.</p> }
+            @if (current.myResponse?.comment; as comment) { <p>{{ comment }}</p> }
+          }
+        </div>
+        @if (canEdit()) {
+          <div class="actions">
+            <button type="button" class="primary" [disabled]="invitation.isLoading()" (click)="edit()">Cambiar mi respuesta</button>
+          </div>
+        } @else if (current.status === 'PUBLISHED') { <p>La respuesta guardada no puede modificarse en este momento.</p> }
+      } @else { <p>No hay una respuesta registrada.</p> }
+    </section>
+
+    @if (current.modality === 'ONLINE' && current.status === 'PUBLISHED') {
+      <section class="card" aria-labelledby="guest-meeting">
+        <h2 id="guest-meeting">Reunión online</h2>
+        @if (meeting(); as access) {
+          @if (access.roomId) { <p><strong>Sala</strong> {{ access.roomId }}</p> }
+          @if (access.password) { <p><strong>Contraseña</strong> {{ access.password }}</p> }
+          @if (access.instructions) { <p>{{ access.instructions }}</p> }
+          @if (meetingUrl(); as url) {
+            <div class="actions"><a class="button primary" [href]="url" target="_blank" rel="noopener noreferrer"
+              referrerpolicy="no-referrer">Acceder a la reunión</a></div>
+          } @else { <p>El enlace de acceso no está disponible.</p> }
+        } @else {
+          @switch (current.onlineAccessInfo?.linkVisibility) {
+            @case ('ON_CONFIRMATION') { <p>El anfitrión ha configurado el acceso tras confirmar la asistencia.</p> }
+            @case ('HOURS_BEFORE') { <p>El enlace se mostrará cuando esté disponible según el horario configurado.</p> }
+            @default { <p>El acceso a la reunión todavía no está disponible.</p> }
+          }
+        }
+      </section>
+    }
+
+    @if (current.eventType === 'FIXED_DATE' && (current.status === 'PUBLISHED' || current.status === 'FINISHED')) {
+      <section class="card" aria-labelledby="guest-calendar">
+        <h2 id="guest-calendar">Guarda la fecha</h2>
+        <button type="button" [disabled]="downloading() || sending() || invitation.isLoading()" (click)="downloadCalendar()">
+          {{ downloading() ? 'Descargando…' : 'Añadir a mi calendario (.ics)' }}
+        </button>
+        @if (calendarIssue()) { <p class="field-error" role="alert">{{ calendarIssue() }}</p> }
+      </section>
+    }
+    @if (results(); as published) {
+      <gtog-guest-poll-results [dates]="current.datePoll!.candidateDates" [votes]="published.votes" />
+    }
+    @if (current.status === 'PUBLISHED') {
+      <button type="button" class="link" [disabled]="sending() || downloading() || invitation.isLoading()"
+        (click)="feedback.set(''); invitation.reload()">Actualizar invitación</button>
+    }
+  } @else if (invitation.isLoading()) {
+    <p class="notice" role="status">Cargando invitación…</p>
+  } @else {
+    <section class="card">
+      <h1>Invitación no disponible</h1>
+      @if (invitation.value()?.kind === 'unavailable') {
+        <p>Comprueba el enlace que has recibido.</p>
+      } @else {
+        <p>No se pudo consultar la invitación.</p>
+        <button type="button" (click)="invitation.reload()">Volver a consultar</button>
+      }
+    </section>
+  }
+</gtog-page-layout>

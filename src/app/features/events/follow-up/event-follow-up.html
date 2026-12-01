@@ -50,6 +50,10 @@
         <div class="card"><dt>Envíos registrados</dt><dd>{{ sentCount() ?? 'Sin dato' }}</dd></div>
         <div class="card"><dt>Han respondido</dt><dd>{{ data.totals.answered }}</dd></div>
         <div class="card"><dt>Pendientes de responder</dt><dd>{{ data.totals.pending }}</dd></div>
+        @if (data.fixed; as fixed) {
+          <div class="card"><dt>Asistentes</dt><dd>{{ fixed.attending }}</dd></div>
+          <div class="card"><dt>Total de selecciones</dt><dd>{{ fixed.totalSelections }}</dd></div>
+        }
       </dl>
   }
 
@@ -233,7 +237,7 @@
     <section class="card" aria-labelledby="guest-heading">
       <h2 id="guest-heading">Invitados y respuestas</h2>
 
-      <div class="filters">
+      <div class="filters" [class.with-options]="data.fixed && data.options.length">
         <gtog-event-guest-search fieldId="followup-search" [query]="query()"
           (queryChange)="query.set($event); showAll.set(false)" />
         <div><label for="followup-response">Respuesta</label>
@@ -241,6 +245,14 @@
             <option value="all">Todas</option><option value="answered">Han respondido</option><option value="pending">Pendientes</option>
           </select>
         </div>
+        @if (data.fixed && data.options.length) {
+          <div><label for="followup-option">Opción seleccionada</label>
+            <select #option id="followup-option" [value]="optionFilter()" (change)="optionFilter.set(option.value); showAll.set(false)">
+              <option value="">Todas las opciones</option>
+              @for (row of data.options; track row.id) { <option [value]="row.id">{{ row.label }}</option> }
+            </select>
+          </div>
+        }
         <div><label for="followup-status">Invitación</label>
           <select #status id="followup-status" [value]="statusFilter()" (change)="statusFilter.set(status.value); showAll.set(false)">
             <option value="all">Todos los estados</option><option value="NOT_SENT">Sin enviar</option>
@@ -283,10 +295,22 @@
                         </details>
                       }
                     }
-                  } @else if (guest.optionKnown && guest.answerLabel) {
-                    <p class="answer-option">{{ guest.answerLabel }}</p>
                   } @else {
-                    <p>La opción asociada ya no está disponible.</p>
+                    <ul class="availability-dates" aria-label="Opciones seleccionadas">
+                      @for (option of guest.selectedOptions.slice(0, 3); track option.optionId) {
+                        <li>{{ option.label ?? 'Opción ya no disponible' }}</li>
+                      }
+                    </ul>
+                    @if (guest.selectedOptions.length > 3) {
+                      <details>
+                        <summary>Ver todas las opciones ({{ guest.selectedOptions.length }})</summary>
+                        <ul class="availability-dates" aria-label="Resto de opciones seleccionadas">
+                          @for (option of guest.selectedOptions.slice(3); track option.optionId) {
+                            <li>{{ option.label ?? 'Opción ya no disponible' }}</li>
+                          }
+                        </ul>
+                      </details>
+                    }
                   }
                   @if (guest.answeredAt) {
                     <p>Respondió el <time [attr.datetime]="guest.answeredAt">{{ formatInstant(guest.answeredAt) }}</time></p>

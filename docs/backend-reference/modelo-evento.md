@@ -331,7 +331,9 @@ El reemplazo de la lista distingue opción nueva de opción existente por la pre
 
 `Event.replaceResponseOptions(edits, answeredOptionIds)` recibe los ids con respuestas, calculados por
 `ReplaceResponseOptionsService` mediante `GuestResponseRepositoryPort.findAnsweredOptionIds(eventId)`.
-La consulta devuelve ids distintos únicamente del evento solicitado. El dominio no conoce la colección.
+La consulta devuelve ids distintos únicamente del evento solicitado, con la misma precedencia BSON que la
+lectura de la respuesta. Considera todas las opciones de la última selección guardada de cada invitado.
+El dominio no conoce la colección.
 
 En DRAFT no hay restricciones por respuestas; en PUBLISHED se puede renombrar y agregar. No se puede quitar
 una opción con respuestas (`ResponseOptionDeletionNotAllowedException`, 409), ni cambiar su countsAsAttendance
@@ -380,10 +382,9 @@ resultado sea determinista y comprobable en tests.
 Desde R7, `GetInvitationService` aplica este método con el instante obtenido de un `Clock` inyectado;
 desde el commit 1 de R8, `InvitationViewFactory` comparte esa proyección con el PUT de respuesta.
 Solo devuelve acceso si `status == PUBLISHED`; DRAFT, CANCELLED y FINISHED siempre producen vacío.
-Desde el commit 2 de R8, `InvitationViewFactory.guestHasConfirmed(...)` usa la respuesta propia ya cargada:
-solo devuelve true si su opción todavía existe en el evento y tiene `countsAsAttendance = true`.
-Sin respuesta, con opción inexistente o con una opción que no cuenta, devuelve false sin lanzar.
-GET y PUT comparten el cálculo; cambiar de opción muestra u oculta el enlace en ON_CONFIRMATION sin guardar
+La vista de invitación usa `GuestResponse.confirmsAttendance(...)` con la respuesta propia ya cargada:
+devuelve true si al menos una selección sigue vigente y tiene `countsAsAttendance = true`.
+GET, PUT y calendario comparten el cálculo. Cambiar la selección muestra u oculta el enlace en ON_CONFIRMATION sin guardar
 un estado adicional ni hacer otra consulta. D-CONFIRMED-LINK saldada. `InvitationResponse` es un DTO propio,
 con metadatos de acceso sin secretos y el bloque de conexión omitido cuando esté oculto. `EventResponse`
 sigue siendo la vista privada del anfitrión y conserva el acceso completo sin aplicar este filtrado.
@@ -573,13 +574,13 @@ existente. Ver [plan de iteración](plan-iteracion-1.md#aviso-al-anfitrión--pas
 de respuestas del evento por token y recorre guests[] en orden de alta. Los documentos huérfanos no aportan
 contadores ni filas. El resultado inmutable contiene totals, byOption y guests; no modifica Event ni version.
 
-- Totals: guests, answered, pending=guests-answered y attending. Solo cuentan asistencia las respuestas cuya
-  opción actual tiene countsAsAttendance=true.
-- ByOption: optionId, label, countsAsAttendance y count, en el orden de responseOptions, incluidos los ceros.
-- Filas: contacto del Guest y respuesta seleccionada sin email. Una opción desconocida cuenta como answered,
-  sin asistencia ni contador por opción; conserva responseOptionId, comentario y fechas con label=null.
-- OptionKnown es Boolean: true si hay respuesta y opción actual; false si hay respuesta y opción ausente;
-  null si no hay respuesta, en cuyo caso response también es null.
+- Totales: `guests`, `answered`, `pending`, `attending` y `totalSelections`. El invitado cuenta una sola vez
+  como asistente si tiene alguna selección vigente con `countsAsAttendance=true`.
+- `byOption`: `optionId`, `label`, `countsAsAttendance`, `count` y `percentage` en el orden de las opciones.
+  El porcentaje es `count / answered × 100`, redondeado a dos decimales, o cero sin respuestas.
+- Cada invitado sin respuesta tiene `response=null`. Una selección desaparecida se conserva en
+  `selectedOptions` con `known=false` y `label=null`. Suma en `totalSelections`, fuera del desglose por opción
+  vigente y del cálculo de asistencia.
 
 `GuestResponseRepositoryPort.findByEventIds(Set<String>)` permite leer respuestas de varios eventos mediante
 una sola consulta Mongo `eventId in [...]`, usando el índice de eventId existente; un conjunto vacío devuelve
@@ -597,10 +598,11 @@ documentos y version. El listado no añade una política de caché propia. La au
 cálculo en memoria sobre todos los eventos y sus respuestas se documentan como D-LIST-SCALE.
 
 `EventDashboardResponse` se construye campo a campo en web. Sus filas exponen id, name, email y phoneE164 del
-contacto, source, deliveryChannel, invitationStatus e invitationPath como GET /guests, más answered, response y
-optionKnown. No hay claves token o guestToken; el token aparece solo dentro de invitationPath. El email
-guardado en GuestResponse nunca se incorpora al DTO. La respuesta seleccionada lleva responseOptionId,
-label, comment, answeredAt y updatedAt. No se serializa el dominio ni el documento Mongo.
+contacto, source, deliveryChannel, invitationStatus e invitationPath como GET /guests, más answered y response.
+El token aparece solo dentro de invitationPath. El email guardado en GuestResponse nunca se incorpora al DTO.
+En FIXED_DATE, `response` lleva `selectedOptions: [{optionId, label, known}]`, `comment`, `answeredAt` y
+`updatedAt`. Se retiran `responseOptionId`, `label` singular y `optionKnown` de la fila. El contrato de
+DATE_POLL conserva su clave `optionKnown: null`.
 
 ### Consultas de fechas (paso 6)
 

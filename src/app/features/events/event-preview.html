@@ -91,6 +91,7 @@
         </ul>
       } @else {
         <h4 id="review-responses" [attr.aria-level]="headingLevel"><svg aria-hidden="true"><use href="brand/event-preview.svg#list"/></svg>Opciones de respuesta</h4>
+        <p>Los invitados pueden seleccionar varias opciones.</p>
         <ul class="option-list">
           @for (option of saved.responseOptions; track option.id) {
             <li>

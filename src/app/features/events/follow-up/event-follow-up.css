@@ -19,7 +19,6 @@
 .guest-response summary { cursor: pointer; padding-block: 9px; }
 .response-status, .availability-dates li { background: var(--soft); border-radius: 8px; padding: 4px 7px; }
 .response-status.answered { background: var(--success-background); color: var(--success); }
-.answer-option { font-weight: 700; color: var(--text); }
 .availability-dates { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; padding: 0; margin: 0; }
 .check { display: flex; align-items: center; gap: 8px; }
 .outcomes li { display: grid; gap: 5px; }
@@ -28,6 +27,9 @@
 @media (width > 680px) {
   .metrics, .filters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .filters > :first-child { grid-column: auto; }
+}
+@media (width >= 930px) {
+  .filters.with-options { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
 
 .invitation-filters { display: grid; gap: 10px; margin-block-end: 12px; }

@@ -10,8 +10,9 @@
 | 3 · Dashboard y detalle | Cerrado y aprobado | Builds correctos y 42 pruebas unitarias en verde. El titular aprobó la revisión manual. Las tarjetas, los filtros y el detalle con eventos reales se comprobarán durante la validación del bloque 4. |
 | 4 · Creación | Cerrado y aprobado por el titular | Validación funcional y visual completa. Implementación consolidada en `59e1007`. Builds de producción y visual, tipado y 82 pruebas unitarias correctos. |
 | 5 · Gestión | Cerrado y aprobado por el titular | Validación funcional y visual completa. Builds de producción y visual, tipado y 91 pruebas unitarias correctos. |
-| 6 · Invitaciones y seguimiento | Cerrado y aprobado por el titular | Validación funcional y visual completa, incluidos el rediseño de convocatoria y la unificación de listados. Compilaciones, tipado y 109 pruebas unitarias correctos. |
-| 7–8 | Pendientes | El bloque 7 comienza tras consolidar el bloque 6 en Git. |
+| 6 · Invitaciones y seguimiento | Cerrado y aprobado por el titular | Validación funcional y visual completa, incluidos el rediseño de convocatoria y la unificación de listados. Consolidado en `cbbfc5a`. |
+| 7 · Experiencia del invitado | Cerrado y aprobado por el titular | Validación funcional y visual completa, incluida la integración real de Mapbox, el marcador y el zoom. |
+| 8 | Pendiente | Requiere autorización expresa de inicio. |
 
 ## Decisiones vigentes
 
@@ -298,3 +299,72 @@ El 1 de diciembre de 2026, el titular confirmó la revisión funcional y visual 
 - Abrir una invitación individual en `/r/:token` como invitado, registrar y editar una respuesta o disponibilidad y comprobar el resultado en el seguimiento del anfitrión.
 - Completar la inscripción pública en `/j/:joinToken`, volver con la cookie de inscripción y comprobar el cupo, el cierre y el acceso al enlace individual.
 - Validar desde las pantallas del invitado los estados de enlace revocado o inválido, permisos de respuesta y acceso a la sala o al calendario.
+
+## Bloque 7 · Experiencia del invitado
+
+El commit `cbbfc5a`, «feat: implementar invitaciones y seguimiento de eventos», consolidó el bloque 6 antes de empezar. OpenAPI y las siete referencias locales coincidían byte a byte con los originales del repositorio backend.
+
+- `/r/:token` presenta el evento y el nombre del invitado, respuestas personalizadas o fechas candidatas, estado de la respuesta propia, sala según proyección y calendario ICS en fecha definida. Los controles de respuesta utilizan los indicadores del servidor. Tras un conflicto se reconsulta la invitación y solo se conserva la selección aplicable a la ronda vigente.
+- `/j/:joinToken` usa `canJoin`, la cookie de reconocimiento y `invitationPath`. La inscripción usa nombre obligatorio y contacto opcional con `InternationalPhoneField`. La pérdida de la respuesta del POST activa la comprobación por GET y bloquea un envío repetido en la vista actual.
+- Resultados de fechas con comparativa, matriz paginada y vistas por persona y por fecha. Solo se muestran los votos autorizados por el GET personal para su revisión. La consulta preserva la fecha civil y las horas ausentes. Para la fecha definida, los instantes UTC disponibles se presentan en la zona del invitado.
+- La ubicación muestra dirección e indicaciones siempre que las entregue el backend. El mapa se carga con coordenadas del servidor o una coincidencia postal fiable de Geocoding v6 temporal. Static Images dibuja el mapa sin dependencias nuevas. «Cómo llegar» abre Apple Maps por gesto y comparte solo el destino. El meta público vacío deja el mapa desactivado. [Configuración](../README.md#mapbox-opcional).
+- Las proyecciones públicas vigentes carecen del nombre del anfitrión y del motivo de cierre o cupo en GET de inscripción. Se usa el código de capacidad cuando se recibe al intentar el alta. Un token público de Mapbox y la prueba en el origen real siguen pendientes. Se mantienen los pendientes del backend de reutilización de contraseña y transición automática a `FINISHED`, y los logotipos oficiales de plataformas.
+
+### Validación técnica
+
+Compilaciones de producción y visual correctas. Comprobación de tipos correcta en aplicación, visual y pruebas. `npm test` pasó 135 pruebas en 19 archivos, incluidas las 109 anteriores. Los casos nuevos simulan HTTP y Mapbox y cubren alta, sesión, permisos, respuestas, conflictos, resultados, calendario, precisión temporal y liberación de la imagen. Se verificaron los 21 hashes SHA-256, la coincidencia del contrato y de las referencias con el backend y `git diff --check`. Quedan pendientes los recorridos con el backend y proveedor reales y la revisión en navegador.
+
+### Validación manual del bloque 7
+
+1. Abre los enlaces que proporciona la aplicación con y sin sesión del anfitrión. Revisa logo, luna, navegación pública y contraste a 320, 375, 768 y 1280 px en ambos temas. Prueba teclado y enlaces inválidos o revocados.
+2. Prueba el alta solo con nombre y con un teléfono internacional pegado. Vuelve al enlace público en el mismo navegador y comprueba el CTA del acceso existente sin formulario. Prueba una alta concurrente con la última plaza, un enlace desactivado y un error de red durante el POST. Verifica que la recuperación consulta el estado y conserva el control de admisión del servidor.
+3. En fecha definida, responde con opciones personalizadas y comentario cuando esté habilitado. Prueba cambios autorizados, campos inválidos, respuesta bloqueada y el registro en seguimiento. Comprueba fecha sin hora, medianoche explícita y calendario ICS de día completo, con hora, sin fecha de fin y con precisión mixta. Comprueba los escenarios finalizado y cancelado.
+4. En consulta de fechas, prueba selección múltiple, «Ninguna de las fechas», reabrir una respuesta vigente y cambiar las candidatas desde el anfitrión mientras la vista pública está abierta. Comprueba que los resultados solo aparecen cuando el GET los devuelve. Usa diez candidatas, nombres repetidos y disponibilidad empatada para revisar matriz, paginación y vistas alternativas.
+5. Comprueba las tres visibilidades de sala. Valida que el enlace y los datos de conexión aparezcan solo en el momento autorizado y que los enlaces externos omitan el referente. Usa «Actualizar invitación» para volver a consultar el estado.
+6. Revisa un evento presencial con coordenadas y otro solo con dirección. Prueba token ausente, dirección sin coincidencia fiable y proveedor caído. Con el token configurado, abre el mapa y comprueba marcador, atribución, «Cómo llegar» y el referente limitado al origen. Confirma que el formulario y los datos del lugar siguen disponibles si falla el mapa.
+
+### Correcciones tras la revisión funcional
+
+- **FIXED_DATE.** OpenAPI, `GuestResponse`, el documento MongoDB y `EventAttendanceSummary` manejan un único `responseOptionId`. `myResponse`, el dashboard privado, las opciones usadas y el cálculo de asistencia también dependen de ese escalar. La interfaz continúa enviando la opción única que admite la API. La futura selección múltiple y sus estadísticas requieren la entrega descrita en el [prompt del backend](prompt-backend-fixed-date-seleccion-multiple.md). Tras completarla, sincronizar referencias y OpenAPI, verificar los hashes y adaptar invitación y seguimiento al nuevo contrato.
+- **DATE_POLL.** Se comprobó que `startTime` es opcional en OpenAPI y el modelo backend admite `LocalTime` nulo. La lógica anterior ya serializaba la ausencia como `null` y no asignaba una hora al cambiar la fecha. El selector nativo siempre visible y el mensaje genérico sobre candidatas podían hacer parecer que la hora era obligatoria. Ahora se añade de forma explícita, se puede quitar y el diagnóstico separa errores de fecha, fechas duplicadas y horas inválidas. Se conserva la medianoche explícita. Resumen, detalle, alta, invitación, seguimiento y comparativas muestran la fecha sin hora cuando falta ese dato.
+
+Pasaron las compilaciones de producción y visual, los tres chequeos de tipos y las 138 pruebas unitarias en 19 archivos, incluidas las 135 anteriores. Las pruebas nuevas cubren serialización, edición y reapertura de borrador, ausencia de hora y medianoche en el alta pública. También pasaron los 22 hashes SHA-256, la comparación de OpenAPI y referencias con el backend y `git diff --check`. Las pruebas de respuestas múltiples y de sus estadísticas quedan pendientes del contrato y de la integración Angular.
+
+Para validar DATE_POLL, crea candidatas con la hora plegada, sin hora, con hora ordinaria y con `00:00` explícita. Reabre el borrador, quita una hora con teclado y verifica el foco y el JSON del guardado. Repite desde gestión de fechas publicadas y confirma el cambio de ronda cuando corresponda. Abre el resumen, detalle, enlace público, invitación personal y seguimiento para comprobar la misma precisión temporal.
+
+### Integración de respuestas múltiples FIXED_DATE
+
+- Se sincronizaron la definición funcional, casos de uso, modelos de evento e invitado, plan de iteración y las dos copias de OpenAPI. El README del backend y los recorridos `rest-api.http` y `rest-api-join.http` confirmaron la proyección usada durante la integración.
+- El invitado usa casillas y un contador. El PUT con `responseOptionIds` sustituye todas las selecciones y la interfaz aplica la vista de respuesta del servidor, incluido el acceso a la sala. El historial de opciones desaparecidas se indica hasta que el invitado guarda una nueva selección válida.
+- Seguimiento muestra las selecciones por persona y permite filtrar por cualquiera de sus opciones vigentes. La comparativa usa el porcentaje de cada opción y el total de selecciones del servidor, incluidas las históricas. Mantiene la posición inicial y las barras independientes. Creación, gestión, resumen y detalle explican que la respuesta admite varias opciones.
+- La validación funcional con el backend actualizado y la validación real de Mapbox quedan pendientes. Los escenarios visuales aislados existentes no contienen datos del contrato anterior.
+- Pasaron las compilaciones de producción y visual, los chequeos de tipos de aplicación, visual y pruebas, y las 142 pruebas unitarias en 19 archivos. También se verificaron los 22 hashes SHA-256, la coincidencia de las referencias con el backend y `git diff --check`. Las pruebas ejercitan 400 y 422, selección y edición, historial, acceso a sala devuelto por el PUT, filtro por opción y porcentajes independientes. Los recorridos HTTP del backend se usaron como referencia de lectura.
+
+#### Validación manual de FIXED_DATE
+
+1. Con `npm start` y el backend actualizado, crea un evento con una opción de asistencia y varias de aportación. En el enlace individual, comprueba el botón desactivado sin selección y marca primero una sola opción. Guarda, vuelve a abrir la invitación y revisa la respuesta.
+2. Edita, añade varias opciones y desmarca una. Inspecciona la petición y verifica que el PUT contiene solo el campo plural y la selección completa, con comentario y correo si los indicas. Reabre la invitación y comprueba la selección y los permisos.
+3. Prueba un caso histórico proporcionado por el backend. Revisa el aviso, cancela una edición y verifica que se conserva la respuesta. Al guardar una edición válida, comprueba que la petición omite los IDs que ya no están en el catálogo. En seguimiento, la opción histórica debe aparecer con el texto alternativo.
+4. Responde con varios invitados y opciones superpuestas. Contrasta los asistentes, las personas que respondieron, el total de selecciones, los porcentajes de las barras y el filtro por una opción que no sea la primera de un invitado. Revisa las etiquetas largas, la expansión y ambos temas en móvil.
+5. Prueba la sala `ON_CONFIRMATION` antes y después de guardar una opción de asistencia y revisa el ICS. Repite una consulta de fechas con «Ninguna de las fechas», una hora ausente y medianoche para verificar la regresión.
+
+### Refinamiento de Mapbox
+
+La prueba manual obtuvo HTTP 200 con una dirección interpolada, número plausible y confianza baja. El criterio original solo admitía confianza exacta o alta y número confirmado, y descartaba cualquier código postal o región sin coincidencia.
+
+- La consulta ahora usa solo la dirección postal, sin repetirla con el nombre del lugar. Desactiva el autocompletado y conserva la búsqueda temporal de hasta cinco direcciones.
+- Una coincidencia exacta o alta con calle y número confirmados y precisión de edificio, parcela o punto permite un mapa fiable si no hay contradicciones. La confianza media o baja exige calle, número, ciudad y país corroborados. El país puede haber sido inferido por Mapbox y un número plausible requiere precisión interpolada. Los resultados interpolados o con discrepancias de código postal o región se muestran solo como aproximados cuando el resto de las señales lo permite. Varias coordenadas elegibles distintas o un centroide postal se descartan.
+- El mapa aproximado muestra la zona con un aviso, sin marcador ni enlace de navegación. La dirección original y las indicaciones del anfitrión permanecen visibles.
+- `public/config/mapbox.json` reemplaza el meta HTML. Git ignora el fichero y el build de producción lo excluye. El despliegue puede servirlo aparte en `/config/mapbox.json`. [Configuración local y de despliegue](../README.md#mapbox-opcional).
+
+**Verificación técnica.** Pasaron las compilaciones de producción, visual y desarrollo, los tres chequeos de tipos y 156 pruebas unitarias en 19 archivos. Los dobles de prueba cubren niveles de confianza, precisión, ambigüedad, configuración y el mapa aproximado. Se comprobó que la configuración local solo se copia en desarrollo, está excluida de Git y no aparece en los builds de producción y visual. También pasaron los 22 hashes SHA-256, la comparación de las referencias con el backend y `git diff --check`.
+
+**Revisión manual.** Repite el caso interpolado. Si el país está confirmado o inferido y el candidato es único, debe verse «Ubicación aproximada» con mapa de zona. Contrástalo con una dirección fiable y con una respuesta contradictoria o ambigua. En la pestaña Red, comprueba que la petición de configuración es del mismo origen, que el valor `q` contiene solo la dirección y que las llamadas a Mapbox llevan un referente limitado al origen. La revalidación real del nuevo criterio queda pendiente.
+
+### Ajustes visuales del mapa estático
+
+El titular confirmó la validación real de la integración. Los mapas ahora se centran en el marcador nativo grande `pin-l`, en el violeta principal `#6554e8`. Una ubicación fiable usa zoom 16. Una aproximada usa zoom 15, conserva el aviso y mantiene desactivada la navegación. La atribución permanece visible en la imagen. Se conserva el criterio de geocodificación y la misma cantidad de peticiones.
+
+Pasaron las compilaciones de producción, visual y desarrollo, los tres chequeos de tipos, 156 pruebas unitarias, la integridad documental y `git diff --check`.
+
+El titular completó la validación funcional y visual y aprobó definitivamente el bloque 7. La aprobación incluye la integración real de Mapbox, el marcador y el nivel de zoom. El inicio del bloque 8 queda pendiente de autorización expresa.
