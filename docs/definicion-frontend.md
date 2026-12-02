@@ -68,3 +68,9 @@ El muro presenta texto plano, autor, tipo, fecha, páginas por cursor y actualiz
 
 ## Estados transversales
 Carga, vacío, error recuperable, no encontrado genérico, sin permisos, conflicto, guardado pendiente, éxito y confirmación irreversible; no perder datos al alternar tema ni durante un error recuperable. Formularios con errores junto a control, foco en error, resumen de lote y bloqueo de doble submit. Los controles de demo nunca se implementan en producción.
+
+El asistente de creación, la edición de publicados y la gestión mantienen los cambios pendientes en memoria. Antes de salir avisan si se van a descartar. En gestión, el guardado actualiza la sección afectada y conserva los cambios pendientes de las demás. Al recargar por un conflicto se actualiza la referencia del servidor y se mantienen los valores locales editables para que el anfitrión los revise antes de guardar.
+
+Tras un alta pública de resultado incierto, el invitado conserva los datos introducidos en la vista actual. Un enlace individual reconocido permite recuperar la invitación. Si el servidor cierra la admisión, la pantalla lo indica. Cuando no puede confirmar la plaza, orienta al invitado a contactar con quien le envió el enlace o a abrir su enlace individual si ya lo tiene. Las consultas de estado usan GET.
+
+Las consultas de fechas explican que «Horas antes» depende de un inicio definitivo y que responder con disponibilidad no confirma asistencia. El invitado recibe esa explicación cuando la API indica la configuración y todavía no entrega la sala. Un 401 del muro del anfitrión sigue el flujo de sesión caducada. Los errores del muro de la invitación se muestran en la vista pública.

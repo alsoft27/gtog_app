@@ -45,6 +45,7 @@ const guestErrors: Readonly<Record<string, string>> = {
   imports: [ReactiveFormsModule, RouterLink, InternationalPhoneField, PlatformField, EventPreview, ScheduleFields, EventGuestRow, EventGuestListState],
   templateUrl: './event-creation.html',
   styleUrls: ['../event-styles.css', './event-creation.css'],
+  host: { '(window:beforeunload)': 'warnOnUnload($event)' },
 })
 export class EventCreation {
   private readonly api = inject(EventWriteApi);
@@ -59,7 +60,6 @@ export class EventCreation {
   private readonly timeZone = this.session.user()?.timeZone ?? 'UTC';
   private readonly routeId = this.route.snapshot.paramMap.get('id');
   private batchBaseline: ReadonlySet<string> | null = null;
-  private originalSetup: SetupValue | null = null;
 
   protected readonly setup = this.fb.nonNullable.group({
     ...defaultSetup(this.timeZone),
@@ -69,6 +69,7 @@ export class EventCreation {
       optionRow({ label: 'No asisto' })]),
     candidates: this.fb.array([candidateRow(), candidateRow()]),
   });
+  private savedSetup = this.setup.getRawValue();
   protected readonly value = toSignal(this.setup.valueChanges.pipe(map(() => this.setup.getRawValue())), {
     initialValue: this.setup.getRawValue(),
   });
@@ -89,6 +90,7 @@ export class EventCreation {
   protected readonly publicLinkUnavailable = signal(false);
   protected readonly editing = signal<number | null>(null);
   protected readonly error = signal('');
+  protected readonly reviewingChanges = signal(false);
   protected readonly guestError = signal('');
   protected readonly rowErrors = signal<GuestProblem[]>([]);
   protected readonly busy = signal(false);
@@ -117,7 +119,27 @@ export class EventCreation {
   }
 
   canLeave(): boolean {
-    return !this.busy() || this.session.user() === null;
+    if (this.session.user() === null) return true;
+    return !this.busy() && (!this.hasPendingChanges() ||
+      this.element.nativeElement.ownerDocument.defaultView?.confirm('Tienes cambios sin guardar. ¿Quieres salir y descartarlos?') === true);
+  }
+
+  protected warnOnUnload(event: BeforeUnloadEvent): void {
+    if (this.busy() || this.hasPendingChanges()) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
+  }
+
+  private hasPendingChanges(): boolean {
+    return JSON.stringify(this.setup.getRawValue()) !== JSON.stringify(this.savedSetup) ||
+      this.queued().length > 0 || this.guestFormChanged() ||
+      this.publicEnabled() !== (this.draft()?.publicInvitationEnabled ?? false);
+  }
+
+  private guestFormChanged(): boolean {
+    const row = this.queued()[this.editing() ?? -1] ?? emptyGuest;
+    return JSON.stringify(this.invitee.getRawValue()) !== JSON.stringify(row);
   }
 
   protected async saveSetup(): Promise<void> {
@@ -127,8 +149,8 @@ export class EventCreation {
     const value = this.setup.getRawValue();
     const original = this.draft();
     if (this.editPublished) {
-      if (original?.status !== 'PUBLISHED' || !this.originalSetup) return;
-      const change = publishedChange(value, this.originalSetup, original);
+      if (original?.status !== 'PUBLISHED') return;
+      const change = publishedChange(value, this.savedSetup, original);
       if (typeof change === 'string') this.fail(change);
       else await this.savePublished(original.id, change);
       return;
@@ -198,23 +220,37 @@ export class EventCreation {
   protected async reloadDraft(): Promise<void> {
     const id = this.routeId ?? this.draft()?.id;
     if (!id) return;
-    this.resetConfirmation.set(null);
+    if (this.busy()) return;
+    const { options, candidates, ...fields } = this.setup.getRawValue();
+    const saved = this.savedSetup;
+    const editedFields = Object.fromEntries(
+      Object.entries(fields).filter(([key, value]) => value !== saved[key as keyof SetupValue]),
+    );
+    const keepOptions = JSON.stringify(options) !== JSON.stringify(saved.options);
+    const keepCandidates = JSON.stringify(candidates) !== JSON.stringify(saved.candidates);
+    const pendingPublic = this.publicEnabled() !== (this.draft()?.publicInvitationEnabled ?? false) ? this.publicEnabled() : null;
+    const keepSetup = Object.keys(editedFields).length > 0 || keepOptions || keepCandidates;
     await this.run(async () => {
-      if (this.editPublished) {
-        const event = await this.read(this.events.detail(id));
-        this.applyDraft(event);
-        this.originalSetup = this.setup.getRawValue();
-        this.needsReload.set(false);
-        this.advance(1);
-        return;
-      }
-      const loaded = await this.read(forkJoin({ event: this.events.detail(id), guests: this.events.guests(id) }));
-      this.applyDraft(loaded.event);
-      this.guests.set(loaded.guests);
+      const { event, guests } = this.editPublished
+        ? { event: await this.read(this.events.detail(id)), guests: null }
+        : await this.read(forkJoin({ event: this.events.detail(id), guests: this.events.guests(id) }));
+      this.applyDraft(event);
+      if (guests) this.guests.set(guests);
+      this.setup.patchValue(editedFields);
+      if (keepOptions) this.setup.setControl('options', this.fb.array(options.map(optionRow)));
+      if (keepCandidates) this.setup.setControl('candidates', this.fb.array(candidates.map(candidateRow)));
+      if (pendingPublic !== null) this.publicEnabled.set(pendingPublic);
       this.needsReload.set(false);
-      if (loaded.event.status === 'PUBLISHED') await this.showPublished(loaded.event);
-      else if (loaded.event.status === 'DRAFT') {
-        this.advance(this.route.snapshot.queryParamMap.get('paso') === 'configurar' ? 1 : 2);
+      if (this.editPublished) this.advance(1);
+      else if (event.status === 'PUBLISHED') {
+        this.advance(4);
+        await this.readPublicLinkAfterPublish(event);
+      }
+      else if (event.status === 'DRAFT') {
+        this.advance(keepSetup || this.route.snapshot.queryParamMap.get('paso') === 'configurar' ? 1 : 2);
+      }
+      if (keepSetup || pendingPublic !== null) {
+        this.reviewingChanges.set(true);
       }
     }, (failure) => this.fail(this.writeError(failure, this.editPublished ? 'No se pudo cargar el evento.' : 'No se pudo cargar el borrador.')));
     if (this.editPublished && this.draft()?.status === 'DRAFT' && !this.destroy.destroyed) {
@@ -264,7 +300,11 @@ export class EventCreation {
         this.fail(this.writeError(failure, 'No se pudieron guardar los cambios.'));
       }
     });
-    if (saved && !this.destroy.destroyed) void this.router.navigate(['/events', id], { info: 'event-saved' });
+    if (saved && !this.destroy.destroyed) {
+      this.savedSetup = this.setup.getRawValue();
+      this.reviewingChanges.set(false);
+      void this.router.navigate(['/events', id], { info: 'event-saved' });
+    }
   }
 
   protected putGuest(): void {
@@ -286,15 +326,24 @@ export class EventCreation {
   }
 
   protected editGuest(index: number): void {
+    if (index === this.editing() || (this.guestFormChanged() &&
+      !this.element.nativeElement.ownerDocument.defaultView?.confirm('¿Descartar los cambios de la fila de invitado?'))) return;
     this.invitee.reset(this.queued()[index]);
     this.editing.set(index);
     this.guestError.set('');
   }
 
   protected removeGuest(index: number): void {
+    const editing = this.editing();
+    if (editing === index) {
+      if (this.guestFormChanged() &&
+        !this.element.nativeElement.ownerDocument.defaultView?.confirm('¿Eliminar esta fila y descartar sus cambios?')) return;
+      this.clearGuestForm();
+    } else if (editing !== null && index < editing) {
+      this.editing.set(editing - 1);
+    }
     this.queued.update((rows) => rows.filter((_, i) => i !== index));
     this.rowErrors.set([]);
-    this.clearGuestForm();
   }
 
   protected clearGuestForm(): void {
@@ -405,6 +454,7 @@ export class EventCreation {
 
   protected advance(step: 1 | 2 | 3 | 4): void {
     this.error.set('');
+    this.reviewingChanges.set(false);
     this.step.set(step);
     this.focus('#stage-heading');
   }
@@ -443,6 +493,7 @@ export class EventCreation {
       this.setup.controls.modality.disable();
       if (event.eventType === 'DATE_POLL') this.setup.controls.timeZone.disable();
     }
+    this.savedSetup = this.setup.getRawValue();
   }
 
   private async reconcile(id: string): Promise<void> {
@@ -456,6 +507,10 @@ export class EventCreation {
   private async showPublished(event: EventResponse): Promise<void> {
     this.applyDraft(event);
     this.advance(4);
+    await this.readPublicLinkAfterPublish(event);
+  }
+
+  private async readPublicLinkAfterPublish(event: EventResponse): Promise<void> {
     if (event.publicInvitationEnabled) {
       try {
         await this.loadPublicLink(event.id);

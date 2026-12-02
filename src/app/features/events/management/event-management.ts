@@ -22,6 +22,7 @@ import { ScheduleFields, candidateRow, optionRow } from '../schedule-fields';
 import { type ManagedGuest, type managementData } from '../event-dashboard-data';
 
 type Section = 'general' | 'schedule' | 'deadline' | 'guests' | 'registration';
+type ScheduleSection = 'schedule' | 'deadline';
 type Confirmation =
   | { kind: 'cancel' }
   | { kind: 'revoke' }
@@ -42,6 +43,7 @@ const guestFields: Readonly<Record<string, string>> = {
   imports: [RouterLink, ReactiveFormsModule, EventPreview, ScheduleFields, InternationalPhoneField, EventGuestRow, EventGuestListState, EventGuestSearch, CopyButton],
   templateUrl: './event-management.html',
   styleUrls: ['../event-styles.css', './event-management.css'],
+  host: { '(window:beforeunload)': 'warnOnUnload($event)' },
 })
 export class EventManagement {
   private readonly api = inject(EventsApi);
@@ -94,12 +96,14 @@ export class EventManagement {
       matches(guest));
   });
   private loadVersion = 0;
+  private lastLoadedEvent: EventResponse | null = null;
   private unconfirmed: { rows: GuestInput[]; baseline: Set<string>; batch: boolean } | null = null;
 
   constructor() {
     effect(() => {
       const id = this.id();
       untracked(() => {
+        this.lastLoadedEvent = null;
         this.event.set(null);
         this.data.set(null);
         this.busy.set(false);
@@ -119,13 +123,49 @@ export class EventManagement {
   }
 
   canLeave(): boolean {
-    return !this.busy() || this.session.user() === null;
+    if (this.session.user() === null) return true;
+    return !this.busy() && (!this.hasPendingChanges() ||
+      this.element.nativeElement.ownerDocument.defaultView?.confirm('Tienes cambios sin guardar. ¿Quieres salir y descartarlos?') === true);
+  }
+
+  protected warnOnUnload(event: BeforeUnloadEvent): void {
+    if (this.busy() || this.hasPendingChanges()) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
+  }
+
+  private hasPendingChanges(): boolean {
+    const saved = this.lastLoadedEvent;
+    return this.queuedGuests().length > 0 || this.guestFormChanged() ||
+      (this.confirmation()?.kind === 'cancel' && this.cancelReason.value.trim() !== '') ||
+      (!!saved && (this.scheduleChanged(saved) || this.deadline.value !== (saved.responseDeadline ?? '')));
+  }
+
+  private scheduleChanged(event: EventResponse): boolean {
+    if (event.eventType === 'DATE_POLL') {
+      const saved = event.datePoll?.candidateDates ?? [];
+      const current = this.candidates.getRawValue();
+      return current.length !== saved.length || current.some((row, i) =>
+        row.id !== saved[i].id || row.date !== saved[i].date || row.startTime !== (saved[i].startTime ?? ''));
+    }
+    const current = this.options.getRawValue();
+    return current.length !== event.responseOptions.length || current.some((row, i) => {
+      const saved = event.responseOptions[i];
+      return row.id !== saved.id || row.label !== saved.label || row.countsAsAttendance !== (saved.countsAsAttendance ?? false);
+    });
+  }
+
+  private guestFormChanged(): boolean {
+    const guest = this.editingGuest();
+    const { name, email, phone } = this.guestForm.getRawValue();
+    return name !== (guest?.name ?? '') || email !== (guest?.email ?? '') || phone !== (guest?.phoneE164 ?? '');
   }
 
   protected async reload(): Promise<void> {
     if (this.busy() || this.loading()) return;
     this.cancelConfirmation();
-    await this.load(this.id());
+    await this.load(this.id(), undefined, true);
   }
 
   protected selectSection(section: Section): void {
@@ -143,7 +183,7 @@ export class EventManagement {
     if (event.eventType === 'FIXED_DATE') {
       const options = optionPayload(this.options.getRawValue());
       if (typeof options === 'string') return this.error.set(options);
-      void this.write(this.writes.replaceOptions(event.id, options), 'Opciones guardadas.');
+      void this.write(this.writes.replaceOptions(event.id, options), 'Opciones guardadas.', undefined, 'schedule');
       return;
     }
     const candidates = candidatePayload(this.candidates.getRawValue());
@@ -157,7 +197,7 @@ export class EventManagement {
       this.ask({ kind: 'round', candidates, revision });
       return;
     }
-    void this.write(this.writes.replaceCandidates(event.id, revision, candidates), 'Fechas guardadas.');
+    void this.write(this.writes.replaceCandidates(event.id, revision, candidates), 'Fechas guardadas.', undefined, 'schedule');
   }
 
   protected saveDeadline(): void {
@@ -166,11 +206,13 @@ export class EventManagement {
     const deadline = this.deadline.value;
     const issue = validateDeadline(event.eventType, deadline, event.startDate, event.startTime);
     if (issue) return this.error.set(issue);
-    void this.write(this.writes.changeDeadline(event.id, deadline || null), 'Plazo guardado.');
+    void this.write(this.writes.changeDeadline(event.id, deadline || null), 'Plazo guardado.', undefined, 'deadline');
   }
 
   protected editGuest(guest: ManagedGuest): void {
     if (!this.editable() || this.locked()) return;
+    if (this.editingGuest()?.id === guest.id || (this.guestFormChanged() &&
+      !this.element.nativeElement.ownerDocument.defaultView?.confirm('¿Descartar los cambios de la ficha de invitado?'))) return;
     this.editingGuest.set(guest);
     this.guestForm.reset({ name: guest.name, email: guest.email ?? '', phone: guest.phoneE164 ?? '' });
     this.error.set('');
@@ -278,12 +320,15 @@ export class EventManagement {
         });
         break;
       case 'round':
-        void this.write(this.writes.replaceCandidates(event.id, action.revision, action.candidates), 'Fechas guardadas.');
+        void this.write(this.writes.replaceCandidates(event.id, action.revision, action.candidates), 'Fechas guardadas.', undefined, 'schedule');
         break;
     }
   }
 
-  private async load(id: string): Promise<void> {
+  private async load(id: string, savedSection?: ScheduleSection, reviewing = false): Promise<void> {
+    const previous = this.lastLoadedEvent;
+    const keepSchedule = !!previous && savedSection !== 'schedule' && this.scheduleChanged(previous);
+    const keepDeadline = !!previous && savedSection !== 'deadline' && this.deadline.value !== (previous.responseDeadline ?? '');
     const version = ++this.loadVersion;
     this.loading.set(true);
     this.needsReload.set(true);
@@ -294,10 +339,21 @@ export class EventManagement {
     try {
       const { event, data } = await this.read(forkJoin({ event: this.api.detail(id), data: this.api.management(id) }));
       if (version !== this.loadVersion || this.id() !== id) return;
+      this.lastLoadedEvent = event;
       this.event.set(event);
       this.data.set(data);
-      this.applySchedule(event, data.usedOptions);
+      const attendanceUpdated = this.applySchedule(event, data.usedOptions, keepSchedule);
+      if (!keepDeadline) this.deadline.reset(event.responseDeadline ?? '');
       this.reconcileGuests(data.guests);
+      const scheduleUpdated = keepSchedule && (JSON.stringify(previous?.datePoll) !== JSON.stringify(event.datePoll) ||
+        JSON.stringify(previous?.responseOptions) !== JSON.stringify(event.responseOptions));
+      const deadlineUpdated = keepDeadline && previous?.responseDeadline !== event.responseDeadline;
+      if (attendanceUpdated || scheduleUpdated || deadlineUpdated ||
+          (reviewing && (keepSchedule || keepDeadline || this.guestFormChanged() || this.queuedGuests().length))) {
+        this.feedback.set(attendanceUpdated
+          ? 'Se conservan tus cambios editables. La asistencia de las opciones que ya tienen respuestas se ha actualizado desde el servidor.'
+          : 'Se han actualizado los datos del servidor y se conservan tus cambios. Consulta Datos generales y revisa tus cambios antes de volver a guardar.');
+      }
       if (event.status === 'PUBLISHED' && data.registration.enabled) {
         try {
           const link = await this.read(this.api.publicInvitationUrl(id));
@@ -321,18 +377,28 @@ export class EventManagement {
     }
   }
 
-  private applySchedule(event: EventResponse, used: ReadonlySet<string>): void {
-    this.options.clear();
-    for (const option of event.responseOptions) {
-      const row = optionRow(option);
-      if (event.status === 'PUBLISHED' && used.has(option.id)) row.controls.countsAsAttendance.disable();
-      this.options.push(row);
+  private applySchedule(event: EventResponse, used: ReadonlySet<string>, keepSchedule: boolean): boolean {
+    if (!keepSchedule) {
+      this.options.clear();
+      this.options.push(event.responseOptions.map(optionRow));
+      this.candidates.clear();
+      this.candidates.push((event.datePoll?.candidateDates ?? []).map((row) => candidateRow({
+        ...row, startTime: row.startTime ?? '',
+      })));
     }
-    this.candidates.clear();
-    for (const row of event.datePoll?.candidateDates ?? []) {
-      this.candidates.push(candidateRow({ ...row, startTime: row.startTime ?? '' }));
+    let attendanceUpdated = false;
+    for (const row of this.options.controls) {
+      const attendance = row.controls.countsAsAttendance;
+      const saved = event.responseOptions.find(({ id }) => id === row.controls.id.value);
+      if (saved && event.status === 'PUBLISHED' && used.has(saved.id)) {
+        if (attendance.value !== (saved.countsAsAttendance ?? false)) attendanceUpdated = true;
+        attendance.setValue(saved.countsAsAttendance ?? false);
+        attendance.disable();
+      } else {
+        attendance.enable();
+      }
     }
-    this.deadline.reset(event.responseDeadline ?? '');
+    return attendanceUpdated;
   }
 
   private recordNewGuests(rows: GuestInput[], batch: boolean): void {
@@ -348,7 +414,7 @@ export class EventManagement {
     this.unconfirmed = null;
   }
 
-  private async write(request: Observable<unknown>, success: string, applied?: () => void): Promise<void> {
+  private async write(request: Observable<unknown>, success: string, applied?: () => void, savedSection?: ScheduleSection): Promise<void> {
     if (this.locked()) return;
     const id = this.id();
     this.busy.set(true);
@@ -360,7 +426,7 @@ export class EventManagement {
       this.unconfirmed = null;
       applied?.();
       this.feedback.set(success);
-      await this.load(id);
+      await this.load(id, savedSection);
     } catch (error: unknown) {
       if (this.id() !== id || this.destroy.destroyed) return;
       this.handleWriteError(error);

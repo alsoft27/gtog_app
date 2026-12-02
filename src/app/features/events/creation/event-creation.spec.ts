@@ -41,6 +41,7 @@ describe('event creation route', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     // Unrelated route scenarios still mount the independent wall.
     for (const request of http.match((req) => req.method === 'GET' && /^\/api\/events\/[^/]+\/comments$/.test(req.url))) {
       if (!request.cancelled) request.flush({ items: [], canPost: true, nextCursor: null });
@@ -222,6 +223,15 @@ describe('event creation route', () => {
     write.error(new ProgressEvent('error'));
     await sees('Recarga el evento y revisa sus datos');
     submit();
+    http.expectNone({ method: 'PUT', url: publishedUrl });
+
+    click('Recargar evento');
+    const refreshed = { ...published, title: 'Título cambiado en el servidor' };
+    http.expectOne({ method: 'GET', url: publishedUrl }).flush(refreshed);
+    await sees('se conservan tus cambios');
+    expect(root().querySelector<HTMLInputElement>('#event-title')?.value).toBe(refreshed.title);
+    expect(root().querySelector<HTMLInputElement>('#start-date')?.value).toBe('2027-11-30');
+    expect(root().querySelector<HTMLInputElement>('#deadline')?.value).toBe('2027-11-29T20:00');
     http.expectNone({ method: 'PUT', url: publishedUrl });
   });
 
@@ -419,6 +429,46 @@ describe('event creation route', () => {
     submit();
     http.expectNone({ method: 'PUT', url: '/api/events/id-1' });
     http.expectNone('/api/events/id-1/candidate-dates');
+    click('Recargar borrador');
+    http.expectOne('/api/events/id-1').flush({
+      ...poll, title: 'Título actualizado por otro anfitrión',
+      datePoll: { ...poll.datePoll, pollRevision: 1 },
+    });
+    http.expectOne('/api/events/id-1/guests').flush([]);
+    await sees('se conservan tus cambios');
+    expect(root().querySelector<HTMLInputElement>('#event-title')?.value).toBe('Título actualizado por otro anfitrión');
+    expect(root().querySelector<HTMLInputElement>('[aria-label="Hora opcional, fecha 1"]')?.value).toBe('09:30');
+    http.expectNone((request) => request.method !== 'GET');
+  });
+
+  it('warns before abandoning unconfirmed setup changes and keeps them when navigation is cancelled', async () => {
+    await open('/events/new');
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    fill('#event-title', 'Encuentro pendiente');
+    const unload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(unload);
+    expect(unload.defaultPrevented).toBe(true);
+
+    await harness.navigateByUrl('/login');
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(TestBed.inject(Router).url).toBe('/events/new');
+    expect(root().querySelector<HTMLInputElement>('#event-title')?.value).toBe('Encuentro pendiente');
+
+    confirm.mockReturnValue(true);
+    await harness.navigateByUrl('/login');
+    expect(TestBed.inject(Router).url).toBe('/login');
+  });
+
+  it('explains both restricted meeting visibility policies for a date poll without disabling them', async () => {
+    await fillPoll();
+    fill('#visibility', 'ON_CONFIRMATION', 'change');
+    await sees('Indicar disponibilidad en esta consulta no confirma asistencia.');
+    expect(root().querySelector('#visibility')?.getAttribute('aria-describedby')).toBe('visibility-hint');
+    fill('#visibility', 'HOURS_BEFORE', 'change');
+    await sees('no tenga una fecha y hora de inicio definitivas');
+    expect(root().querySelector<HTMLInputElement>('#hours-before')).not.toBeNull();
+    fill('#visibility', 'ALWAYS', 'change');
+    expect(root().querySelector('#visibility-hint')).toBeNull();
   });
 
   it('removes a draft candidate time and saves another at explicit midnight', async () => {

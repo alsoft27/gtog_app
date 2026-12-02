@@ -1,6 +1,6 @@
 # Plan incremental de implementación
 
-Alcance funcional del primer MVP cerrado el 2 de diciembre de 2026. El titular aprobó los bloques 1–7, la edición de eventos publicados, el muro social y los envíos reales de correos transaccionales. Cualquier ampliación o el inicio del bloque 8 requiere autorización expresa. [Evidencia del cierre](seguimiento-implementacion.md#cierre-funcional-del-primer-mvp--2-de-diciembre-de-2026)
+Alcance funcional del primer MVP cerrado el 2 de diciembre de 2026. El titular aprobó los bloques 1–7, la edición de eventos publicados, el muro social y los envíos reales de correos transaccionales. Cada rebanada del bloque 8 y cualquier ampliación requieren autorización expresa. [Evidencia del cierre](seguimiento-implementacion.md#cierre-funcional-del-primer-mvp--2-de-diciembre-de-2026)
 
 | Rebanada | Entregable | Verificación mínima |
 |---|---|---|
@@ -13,7 +13,9 @@ Alcance funcional del primer MVP cerrado el 2 de diciembre de 2026. El titular a
 | 6 Convocatoria y seguimiento | Email y WhatsApp asistido, copia, cuotas y comparativas previas al detalle para ambos tipos de evento | A24–A27, A39 |
 | 7 Invitación y alta pública | Alta por cookie, respuesta múltiple FIXED_DATE, DATE_POLL, resultados, calendario ICS, sala y mapa bajo demanda. Mapbox Geocoding v6 temporal y Static Images mediante adaptador, con token público opcional | A28–A38, A04, A44 y A46. Disponibilidad basada en los indicadores de la API |
 | Ampliaciones previas al bloque 8 | Edición de eventos publicados y muro de texto | A47–A50. Validación funcional y visual aprobada |
-| 8 Endurecimiento | Errores, privacidad, responsive, integración real, regresión visual | Pendiente de autorización. Revisar criterios vigentes y bloqueadores de despliegue |
+| 8.1 Revisión final del frontend | Protección de cambios locales, recuperación del alta pública, sesión del muro, avisos de reunión y contraste de campos | Cerrado y aprobado. Validación técnica, funcional y visual satisfactoria. [Evidencia y recorridos manuales](seguimiento-implementacion.md#bloque-81--revisión-final-del-frontend) |
+| 8.2 | Pendiente de autorización | Inicio sujeto a aprobación expresa |
+| 8.3 Preparación del despliegue | Protección de enlaces con token en el alojamiento | Bloqueante para publicar. Servir `Referrer-Policy: no-referrer`, excluir o enmascarar tokens en los registros de acceso y verificar ambas medidas en el alojamiento real. |
 
 ## Validación por rebanada
 

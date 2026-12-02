@@ -3,6 +3,7 @@ import { Component, DestroyRef, computed, effect, inject, input, signal, untrack
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject, takeUntil } from 'rxjs';
 import { apiProblem, apiStatus } from '../../../core/http/api-errors';
+import { AuthSession } from '../../auth/auth-session';
 import { type EventStatus } from '../event-model';
 import { EventComment } from './event-comment';
 import { EventWallApi } from './event-wall-api';
@@ -23,6 +24,7 @@ export class EventWall {
   readonly status = input.required<EventStatus>();
   private readonly access = computed((): WallAccess => ({ kind: this.accessKind(), id: this.accessId() }));
   private readonly api = inject(EventWallApi);
+  private readonly session = inject(AuthSession);
   private readonly destroy = inject(DestroyRef);
   private readonly contextEnded = new Subject<void>();
   private readonly confirmation = viewChild.required<ElementRef<HTMLDialogElement>>('confirmation');
@@ -145,6 +147,7 @@ export class EventWall {
         const status = apiStatus(error);
         const code = apiProblem(error).code;
         this.busy.set(null);
+        if (this.expireHostSession(access, status)) return;
         if (status === 404 || status === 401 || status === 403 || code === 'WALL_READ_ONLY') {
           if (status === 401 || status === 403) this.hideContents();
           else this.suspendWrites(code === 'WALL_READ_ONLY');
@@ -186,6 +189,7 @@ export class EventWall {
       error: (error: unknown) => {
         const status = apiStatus(error);
         this.busy.set(null);
+        if (this.expireHostSession(access, status)) return;
         if (status === 401 || status === 403 || status === 404) {
           this.hideContents();
           this.issue.set('Ya no tienes acceso al muro del evento.');
@@ -201,6 +205,7 @@ export class EventWall {
     this.busy.set(null);
     const status = apiStatus(error);
     const code = apiProblem(error).code;
+    if (this.expireHostSession(access, status)) return;
     if (status === 429 && error instanceof HttpErrorResponse) {
       this.issue.set(rateMessage);
       this.startCooldown(error.headers.get('Retry-After'));
@@ -216,6 +221,13 @@ export class EventWall {
       this.issue.set(status === 422 ? 'Revisa el texto del comentario. Debe contener entre 1 y 500 caracteres admitidos.'
         : 'No se pudo confirmar la publicación. Puedes reintentar sin volver a escribir el comentario.');
     }
+  }
+
+  private expireHostSession(access: WallAccess, status: number | undefined): boolean {
+    if (access.kind !== 'host' || status !== 401) return false;
+    this.hideContents();
+    this.session.expire();
+    return true;
   }
 
   private hideContents(): void {

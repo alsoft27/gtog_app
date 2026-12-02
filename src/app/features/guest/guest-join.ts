@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed, toSignal, rxResource } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -27,7 +28,7 @@ function validationMessage(errors: unknown): string {
 }
 
 @Component({
-  imports: [PageLayout, GuestEventHeader, RouterLink, ReactiveFormsModule, InternationalPhoneField],
+  imports: [PageLayout, GuestEventHeader, RouterLink, ReactiveFormsModule, InternationalPhoneField, NgTemplateOutlet],
   templateUrl: './guest-join.html',
   styleUrl: './guest.css',
 })
@@ -98,15 +99,13 @@ export class GuestJoin {
         this.busy.set(false);
         const status = apiStatus(error);
         const { code, errors } = apiProblem(error);
-        if (!status || status >= 500) {
+        if (code === 'ALREADY_JOINED' || !status || status === 408 || status >= 500 || (status >= 200 && status < 300)) {
           this.checkUncertain();
           return;
         }
-        if (code === 'ALREADY_JOINED') this.uncertain.set(true);
         if (status === 404 || status === 409) this.preview.reload();
         this.error.set(
           code === 'PUBLIC_LINK_FULL' || code === 'CAPACITY_EXCEEDED' ? 'Ya no quedan plazas disponibles.' :
-          code === 'ALREADY_JOINED' ? 'Ya hay una inscripción asociada a este navegador.' :
           code === 'JOIN_CLOSED' || status === 409 ? 'La inscripción no está disponible en este momento.' :
           status === 422 ? validationMessage(errors) : authErrorMessage(error),
         );
@@ -116,7 +115,6 @@ export class GuestJoin {
 
   private checkUncertain(): void {
     this.uncertain.set(true);
-    this.error.set('No se pudo confirmar la inscripción. Consulta su estado antes de continuar.');
     this.preview.reload();
   }
 }

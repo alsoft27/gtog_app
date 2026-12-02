@@ -32,6 +32,7 @@ import { knownPlatform, platforms, PlatformIdentity } from './platform-identity'
       margin: 0; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; font-size: 12px;
     }
     .choice:has(:checked) { border-color: var(--primary); background: var(--soft); }
+    .choice:has(input:enabled):not(:has(input:checked)) { border-color: var(--field-border); }
     .choice:has(:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
     .choice input { position: absolute; opacity: 0; width: 1px; min-height: 1px; }
   `,

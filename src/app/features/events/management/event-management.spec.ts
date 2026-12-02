@@ -1,6 +1,6 @@
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { routes } from '../../../app.routes';
@@ -48,6 +48,7 @@ describe('host event management', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     http.verify();
     document.cookie = 'XSRF-TOKEN=; Max-Age=0; Path=/';
   });
@@ -168,6 +169,45 @@ describe('host event management', () => {
     await see('Recarga el evento y revisa el cambio');
     expect(root().querySelector<HTMLInputElement>('[aria-label="Hora opcional, fecha 1"]')?.value).toBe('');
     http.expectNone(url + '/candidate-dates');
+    await click('Recargar datos del evento');
+    await refresh({ ...reordered, datePoll: { ...reordered.datePoll!, pollRevision: 5 } });
+    await see('se conservan tus cambios');
+    expect(root().querySelector<HTMLInputElement>('[aria-label="Hora opcional, fecha 1"]')?.value).toBe('');
+    http.expectNone(url + '/candidate-dates');
+    await click('Guardar cambios');
+    await click('Confirmar cambio de fechas');
+    const reviewed = http.expectOne({ method: 'PUT', url: url + '/candidate-dates' });
+    expect(reviewed.request.body.pollRevision).toBe(5);
+    expect(reviewed.request.body.candidateDates[0].startTime).toBeNull();
+    const updated = { ...reordered, datePoll: { pollRevision: 6, candidateDates: reviewed.request.body.candidateDates } };
+    reviewed.flush(updated);
+    await refresh(updated);
+  });
+
+  it.each([
+    { event: poll, section: 'Fechas propuestas', field: '[aria-label="Fecha candidata 1"]', value: '2028-05-25' },
+    { event: fixed, section: 'Opciones de respuesta', field: '[aria-label="Opción 2"]', value: 'Llevaré bebida' },
+  ])('keeps unsaved schedule and deadline changes while adding a guest for $event.eventType', async ({ event, section, field, value }) => {
+    await open(event, panel([]));
+    await click(section);
+    fill(field, value);
+    await click('Plazo de respuesta');
+    fill('#management-deadline', '2028-05-19T13:00');
+    await click('Invitados');
+    fill('#management-guest-name', guest.name);
+    fill('#management-guest-email', guest.email);
+    await click('Incorporar invitado');
+    http.expectOne({ method: 'POST', url: url + '/guests' }).flush(guest, { status: 201, statusText: 'Created' });
+    await refresh(event, panel([guest]));
+    await click(section);
+    expect(root().querySelector<HTMLInputElement>(field)?.value).toBe(value);
+    await click('Plazo de respuesta');
+    expect(root().querySelector<HTMLInputElement>('#management-deadline')?.value).toBe('2028-05-19T13:00');
+
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    await harness.navigateByUrl('/login');
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(TestBed.inject(Router).url).toBe('/events/reunion/manage');
   });
 
   it('uses a null deadline for a fixed event and leaves publication state to the backend', async () => {

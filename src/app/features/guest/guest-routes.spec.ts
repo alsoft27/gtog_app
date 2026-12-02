@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { routes } from '../../app.routes';
 import { provideApiHttp } from '../../core/http/api-xsrf';
 import { AuthSession } from '../auth/auth-session';
+import { GuestJoin } from './guest-join';
 import { GuestMapProvider } from './guest-map-provider';
 import { type PublicInvitation, type PublicJoinPreview } from './guest-model';
 
@@ -206,10 +207,36 @@ describe('public guest routes', () => {
     (await get(joinApi)).flush(join);
     await see('No se pudo confirmar la inscripción.');
     expect(root().querySelector('form')).toBeNull();
-    press('Comprobar inscripción');
+    await see('contacta con quien te envió el enlace');
+    press('Volver a consultar');
     (await get(joinApi)).flush({ ...join, canJoin: false, alreadyJoined: true, ...joined });
     await see('Ver mi invitación');
     http.expectNone({ method: 'POST', url: joinApi });
+  });
+
+  it('distinguishes closed admission from an unconfirmed registration and retains entered details', async () => {
+    await registration();
+    enter('#guest-join-name', 'Sofía');
+    enter('#guest-join-email', 'sofia@example.invalid');
+    submit();
+    http.expectOne({ method: 'POST', url: joinApi }).flush({}, { status: 408, statusText: 'Request Timeout' });
+    (await get(joinApi)).flush({ ...join, canJoin: false });
+    await see('En este momento no se admiten nuevas inscripciones.');
+    await see('No se pudo confirmar la inscripción.');
+    expect(root().querySelector('form')).toBeNull();
+    expect(root().textContent).not.toContain('Volver a consultar');
+    const component: GuestJoin = harness.routeDebugElement!.componentInstance;
+    expect(component['form'].getRawValue()).toEqual({ name: 'Sofía', email: 'sofia@example.invalid', phone: '' });
+    http.expectNone({ method: 'POST', url: joinApi });
+  });
+
+  it.each([
+    ['HOURS_BEFORE', 'mientras no haya una fecha y hora de inicio definitivas'],
+    ['ON_CONFIRMATION', 'Indicar tu disponibilidad en esta consulta no habilita el acceso'],
+  ] as const)('explains unavailable meeting access for date polls with %s', async (linkVisibility, message) => {
+    await invitation({ ...poll, onlineAccessInfo: { platform: 'Zoom', linkVisibility } });
+    await see(message);
+    expect(root().textContent).not.toContain('Acceder a la reunión');
   });
 
   it('rejects a cross-origin invitation path after registration', async () => {

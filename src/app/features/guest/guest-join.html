@@ -9,13 +9,16 @@
         <p role="status">{{ joinedPath() ? 'Inscripción realizada.' : 'Ya tienes una inscripción asociada a este navegador.' }}</p>
         @if (joinedPath() || safePath(event.invitationPath); as path) {
           <a class="button primary" [routerLink]="path" [replaceUrl]="true">Ver mi invitación</a>
-        } @else { <p>No se pudo recuperar el enlace individual.</p> }
+        } @else { <p>No se pudo recuperar el enlace individual. Pídeselo a quien te envió este enlace.</p> }
       } @else if (preview.isLoading()) {
         <p role="status">Comprobando inscripción…</p>
+      } @else if (!event.canJoin) {
+        <p>{{ error() || 'En este momento no se admiten nuevas inscripciones.' }}</p>
+        @if (uncertain()) { <ng-container [ngTemplateOutlet]="unconfirmed" /> }
       } @else if (uncertain()) {
-        <p role="alert">{{ error() }}</p>
-        <button type="button" (click)="preview.reload()">Comprobar inscripción</button>
-      } @else if (event.canJoin) {
+        <ng-container [ngTemplateOutlet]="unconfirmed" />
+        <button type="button" (click)="preview.reload()">Volver a consultar</button>
+      } @else {
         <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
           <fieldset [disabled]="busy()">
             <label for="guest-join-name">Nombre</label>
@@ -29,8 +32,6 @@
             </div>
           </fieldset>
         </form>
-      } @else {
-        <p>{{ error() || 'En este momento no se admiten nuevas inscripciones.' }}</p>
       }
     </section>
   } @else if (preview.isLoading()) {
@@ -40,10 +41,16 @@
       <h1>Inscripción no disponible</h1>
       @if (result?.kind === 'unavailable') {
         <p>Comprueba el enlace que has recibido.</p>
+        @if (uncertain()) { <ng-container [ngTemplateOutlet]="unconfirmed" /> }
       } @else {
         <p>{{ error() || 'No se pudo consultar la inscripción.' }}</p>
+        @if (uncertain()) { <ng-container [ngTemplateOutlet]="unconfirmed" /> }
         <button type="button" (click)="preview.reload()">Volver a consultar</button>
       }
     </section>
   }
 </gtog-page-layout>
+
+<ng-template #unconfirmed>
+  <p role="status">No se pudo confirmar la inscripción. Para comprobar si tienes plaza, contacta con quien te envió el enlace. Si ya tienes un enlace individual, ábrelo para ver tu invitación.</p>
+</ng-template>

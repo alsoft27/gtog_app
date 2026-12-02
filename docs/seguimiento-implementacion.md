@@ -17,7 +17,9 @@ El titular aprobó y cerró el alcance funcional del primer MVP el 2 de diciembr
 | Ampliación · Edición de eventos publicados | Cerrada y aprobada por el titular | Validación funcional y visual completa del editor, la confirmación de borrado y la gestión de la versión del horario en la invitación. Consolidada en `725f77d`. |
 | Ampliación · Muro social | Cerrada y aprobada por el titular | Validación funcional y visual del muro privado y público. |
 | Correos transaccionales | Cerrados y aprobados por el titular | Envíos reales verificados. [Referencia del backend](backend-reference/correos-transaccionales.md). |
-| 8 | Pendiente | Requiere autorización expresa de inicio. |
+| 8.1 · Revisión final del frontend | Cerrado y aprobado por el titular | Verificación técnica correcta y revisión funcional y visual satisfactoria. |
+| 8.2 | Pendiente | Requiere autorización expresa de inicio. |
+| 8.3 · Preparación del despliegue | Pendiente | La protección de enlaces con token en el alojamiento es un requisito bloqueante para publicar. |
 
 ## Decisiones vigentes
 
@@ -439,3 +441,31 @@ El titular completó la validación funcional y visual y aprobó definitivamente
 | Rechazar la contraseña actual al restablecerla | Backend. Validar cuando se solicite este cambio. |
 | Incorporar logotipos oficiales de plataformas online | Frontend. Usar recursos autorizados mediante el mecanismo centralizado existente. |
 | Transición automática de eventos a `FINISHED` | Backend. El frontend sigue mostrando el estado que recibe. |
+| Limitar el tiempo máximo de espera de las peticiones | Frontend. Acotar la espera y tratar el vencimiento de una escritura como resultado incierto. Mejora no bloqueante. |
+
+## Bloque 8.1 · Revisión final del frontend
+
+- Los formularios del asistente, el editor de publicados y la gestión avisan antes de descartar cambios pendientes. Actualizar una sección de gestión conserva los cambios de las otras. Tras un conflicto se recarga la referencia del servidor, se conservan los datos editables y se indica que deben revisarse antes de guardar.
+- La inscripción pública conserva los datos introducidos en memoria. Distingue la invitación recuperada, la admisión cerrada y el resultado incierto. Este último ofrece volver a consultar el estado cuando procede o confirmarlo con quien compartió el enlace. Las consultas son de lectura.
+- Un 401 del muro privado devuelve al acceso con el aviso de sesión caducada. El muro público mantiene sus mensajes locales.
+- La creación, la edición y la invitación explican las condiciones de visibilidad de reuniones en consultas de fechas según las reglas vigentes. Los bordes de los campos activos comparten un token de contraste para ambos temas.
+
+### Verificación técnica
+
+- Pasaron las compilaciones de producción, desarrollo y configuración visual y los tres chequeos de TypeScript. La salida de producción registra 287,00 kB iniciales y 78,21 kB de transferencia estimada.
+- Pasaron 188 pruebas unitarias en 20 archivos, con 11 casos adicionales respecto al cierre funcional. Los casos nuevos y ampliados cubren cambios pendientes, conflictos, navegación, alta pública, tratamiento del 401 y visibilidad de las reuniones con respuestas HTTP simuladas.
+- Las 42 operaciones y las 367 referencias internas de OpenAPI se verificaron. El contrato y las referencias coinciden byte a byte con el backend. También pasaron los 25 hashes del manifiesto documental y `git diff --check`.
+- El contraste calculado del borde con la superficie es 4,01:1 en claro y 3,98:1 en oscuro. Con el fondo de página es 3,60:1 en claro y 4,54:1 en oscuro.
+
+### Validación manual y cierre
+
+El titular confirmó que las pruebas manuales fueron satisfactorias y aprobó definitivamente las correcciones en lo funcional y visual. El bloque 8.1 queda cerrado. Se conservan los recorridos de revisión como referencia.
+
+1. Deja una edición pendiente en el asistente y en gestión e intenta salir. Comprueba que cancelar conserva los valores. En gestión, modifica candidatas u opciones y el plazo, añade un invitado y comprueba que las otras secciones conservan los cambios. Provoca un conflicto desde otra sesión, recarga y revisa los datos antes de guardar.
+2. Con respuestas HTTP simuladas, comprueba los tres estados del alta pública después de perder la respuesta del POST. En Red, comprueba que la acción de volver a consultar emite un GET.
+3. Prueba un 401 del muro del anfitrión y otro del muro público. Comprueba el aviso de sesión caducada en el primero y el mensaje local en el segundo.
+4. Selecciona «Horas antes» y «Al confirmar asistencia» en una consulta y revisa los mensajes del editor y de la invitación. En móvil y escritorio, comprueba los bordes de los campos y el foco en ambos temas.
+
+### Requisito pendiente del bloque 8.3
+
+Antes de publicar, comprobar en el alojamiento real que las páginas de invitación y alta sirven la cabecera HTTP `Referrer-Policy: no-referrer` y que los tokens de las rutas quedan excluidos o enmascarados en los registros de acceso.

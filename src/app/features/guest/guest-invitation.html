@@ -104,8 +104,16 @@
           } @else { <p>El enlace de acceso no está disponible.</p> }
         } @else {
           @switch (current.onlineAccessInfo?.linkVisibility) {
-            @case ('ON_CONFIRMATION') { <p>El anfitrión ha configurado el acceso tras confirmar la asistencia.</p> }
-            @case ('HOURS_BEFORE') { <p>El enlace se mostrará cuando esté disponible según el horario configurado.</p> }
+            @case ('ON_CONFIRMATION') {
+              <p>{{ current.eventType === 'DATE_POLL'
+                ? 'El enlace requiere confirmar asistencia. Indicar tu disponibilidad en esta consulta no habilita el acceso.'
+                : 'El anfitrión ha configurado el acceso tras confirmar la asistencia.' }}</p>
+            }
+            @case ('HOURS_BEFORE') {
+              <p>{{ current.eventType === 'DATE_POLL'
+                ? 'El enlace de reunión seguirá oculto mientras no haya una fecha y hora de inicio definitivas.'
+                : 'El enlace se mostrará cuando esté disponible según el horario configurado.' }}</p>
+            }
             @default { <p>El acceso a la reunión todavía no está disponible.</p> }
           }
         }

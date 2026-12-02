@@ -26,10 +26,20 @@
 @let current = value();
 @let saved = draft();
 @let hoursBeforeUnavailable = current.eventType === 'FIXED_DATE' && !current.startTime;
+@let pollVisibilityHint = current.eventType === 'DATE_POLL' && current.visibility !== 'ALWAYS';
 <div class="wizard-layout" [class.review-layout]="editPublished || step() === 3">
   <section class="card" [attr.aria-busy]="busy()">
     @if (error()) {
       <p id="wizard-error" class="notice error" role="alert" tabindex="-1">{{ error() }}</p>
+    }
+    @if (reviewingChanges() && saved) {
+      <p class="notice" role="status">Se han actualizado los datos del servidor y se conservan tus cambios. Revísalos antes de volver a guardar.</p>
+      @if (!editPublished) {
+        <details>
+          <summary>Consultar datos guardados</summary>
+          <gtog-event-preview [event]="saved" [guestState]="{ kind: 'loaded', value: guests() }" />
+        </details>
+      }
     }
     @if (verificationNeeded()) {
       <a class="link" routerLink="/profile" [queryParams]="{ verificar: '1' }">Verificar correo</a>
@@ -88,7 +98,7 @@
                   <textarea id="instructions" formControlName="instructions"></textarea>
                   <label for="visibility">Visibilidad del enlace</label>
                   <select id="visibility" formControlName="visibility"
-                          [attr.aria-describedby]="hoursBeforeUnavailable ? 'visibility-hint' : null"
+                          [attr.aria-describedby]="hoursBeforeUnavailable || pollVisibilityHint ? 'visibility-hint' : null"
                           [attr.aria-invalid]="hoursBeforeUnavailable && current.visibility === 'HOURS_BEFORE' ? 'true' : null">
                     <option value="ALWAYS">Siempre</option>
                     <option value="ON_CONFIRMATION">Al confirmar asistencia</option>
@@ -96,6 +106,14 @@
                   </select>
                   @if (hoursBeforeUnavailable) {
                     <p class="small" id="visibility-hint">{{ visibilityRequiresStartTime }}</p>
+                  } @else if (pollVisibilityHint) {
+                    <p class="small" id="visibility-hint">
+                      @if (current.visibility === 'HOURS_BEFORE') {
+                        El enlace quedará oculto mientras el evento no tenga una fecha y hora de inicio definitivas.
+                      } @else {
+                        El enlace requiere confirmar asistencia. Indicar disponibilidad en esta consulta no confirma asistencia.
+                      }
+                    </p>
                   }
                   @if (current.visibility === 'HOURS_BEFORE') {
                     <label for="hours-before">Horas antes</label>

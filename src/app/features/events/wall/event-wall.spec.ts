@@ -1,5 +1,6 @@
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideApiHttp } from '../../../core/http/api-xsrf';
 import { type EventStatus } from '../event-model';
@@ -34,12 +35,13 @@ describe('event wall', () => {
 
   beforeEach(() => {
     document.cookie = 'XSRF-TOKEN=prueba; Path=/';
-    TestBed.configureTestingModule({ providers: [provideApiHttp(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({ providers: [provideApiHttp(), provideHttpClientTesting(), provideRouter([])] });
     http = TestBed.inject(HttpTestingController);
   });
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
     document.cookie = 'XSRF-TOKEN=; Max-Age=0; Path=/';
     http.verify();
   });
@@ -77,6 +79,40 @@ describe('event wall', () => {
   function texts() {
     return [...root.querySelectorAll('gtog-event-comment article > p')].map((p) => p.textContent);
   }
+
+  it.each(['GET', 'POST', 'DELETE'])('redirects an expired host session after a wall %s without another wall request', (method) => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    mount('host', 'PUBLISHED');
+    const initial = http.expectOne({ method: 'GET', url: hostPath });
+    if (method !== 'GET') {
+      initial.flush(page([newer]));
+      fixture.detectChanges();
+      if (method === 'POST') {
+        write('Mensaje pendiente');
+        submit();
+      } else {
+        press('Eliminar');
+        press('Eliminar comentario');
+      }
+    }
+    const request = method === 'GET' ? initial : http.expectOne({
+      method, url: method === 'POST' ? hostPath : hostPath + '/' + newer.id,
+    });
+    request.flush({}, { status: 401, statusText: 'Unauthorized' });
+    fixture.detectChanges();
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(['/login'], { queryParams: { sesion: 'caducada' }, replaceUrl: true });
+    expect(texts()).toEqual([]);
+    http.expectNone({ method: 'GET', url: hostPath });
+  });
+
+  it('keeps a guest wall 401 local to the invitation', () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    mount('guest', 'PUBLISHED');
+    http.expectOne(guestPath).flush({}, { status: 401, statusText: 'Unauthorized' });
+    fixture.detectChanges();
+    expect(root.textContent).toContain('Ya no tienes acceso al muro');
+    expect(navigate).not.toHaveBeenCalled();
+  });
 
   it('honors host CSRF, validates and posts once, then moderates only after confirmation and HTTP 204', () => {
     mount('host', 'DRAFT');

@@ -69,3 +69,5 @@ El backend mantiene las plantillas GTog Fresh validadas, con logo oficial, versi
 
 ## Accesibilidad propuesta como requisito de entrega
 WCAG 2.2 AA como objetivo de pruebas (no se certifica el HTML). Contraste, navegación por teclado, foco al abrir/cerrar diálogo, nombres accesibles, aria-live para cambios relevantes, estados con texto no solo color, tabla con encabezados y alternativas, zoom 200%, reduced motion. El titular revisa manualmente 320/375/768/1280 px en Chrome y Edge. Las diferencias visuales respecto de v6 deben justificarse por accesibilidad o contrato y validarse con el usuario.
+
+Los bordes de los campos activos y de las tarjetas de selección de plataforma usan el token `--field-border`. Su contraste con la superficie alcanza al menos 3:1 en claro y oscuro.
