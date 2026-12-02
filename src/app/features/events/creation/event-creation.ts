@@ -27,7 +27,7 @@ function defaultSetup(timeZone: string): SetupValue {
     title: '', description: '', timeZone, modality: 'IN_PERSON', eventType: 'FIXED_DATE',
     placeName: '', address: '', directions: '',
     platform: '', url: '', roomId: '', password: '', instructions: '', visibility: 'ALWAYS', hoursBefore: null,
-    startDate: '', startTime: '', endDate: '', endTime: '', deadline: '', allowComment: false, allowResponseChange: true,
+    startDate: '', startTime: '', endDate: '', endTime: '', deadline: '', allowResponseChange: true,
   };
 }
 
@@ -422,7 +422,7 @@ export class EventCreation {
       title: event.title, description: event.description ?? '', timeZone: event.timeZone,
       modality: event.modality, eventType: event.eventType,
       startDate: event.startDate ?? '', startTime: event.startTime ?? '', endDate: event.endDate ?? '', endTime: event.endTime ?? '',
-      deadline: event.responseDeadline ?? '', allowComment: event.allowComment ?? false,
+      deadline: event.responseDeadline ?? '',
       allowResponseChange: event.allowResponseChange ?? true,
       placeName: event.venue?.placeName ?? '', address: event.venue?.address ?? '',
       directions: event.venue?.directions ?? '',

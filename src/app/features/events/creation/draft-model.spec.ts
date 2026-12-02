@@ -7,7 +7,7 @@ const setup: SetupValue = {
   placeName: 'Sala', address: 'Dirección', directions: '',
   platform: 'Sala virtual', url: 'https://example.invalid/reunion', roomId: '', password: '', instructions: '',
   visibility: 'ALWAYS', hoursBefore: 24, startDate: '2027-10-31', startTime: '02:30', endDate: '2027-10-31', endTime: '03:00',
-  deadline: '2027-10-31T02:30:00', allowComment: false, allowResponseChange: true,
+  deadline: '2027-10-31T02:30:00', allowResponseChange: true,
 };
 
 const choices = [

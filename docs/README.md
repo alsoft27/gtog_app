@@ -1,6 +1,6 @@
 # GTog Fresh | Paquete de implementación frontend
 
-Diseño global v6 e Inter aprobados como referencia definitiva. El paquete vive en `docs/` y documenta el backend MVP R1–R12 y la consulta de fechas. El estado del frontend se registra en el [seguimiento de implementación](seguimiento-implementacion.md).
+Diseño global v6 e Inter aprobados como referencia definitiva. El paquete vive en `docs/` y documenta el backend MVP R1–R12, la consulta de fechas y el muro de texto. El alcance funcional del primer MVP está cerrado. El inventario de correos y su validación se mantienen en la [referencia del backend](backend-reference/correos-transaccionales.md). El estado del frontend se registra en el [seguimiento de implementación](seguimiento-implementacion.md).
 
 ## Cómo utilizarlo
 
@@ -11,7 +11,7 @@ Diseño global v6 e Inter aprobados como referencia definitiva. El paquete vive 
 ## Fuentes de verdad
 
 - Diseño: prototipo v6, recurso de logo extraído de su cabecera y sistema de diseño. No reinterpretar.
-- HTTP: `openapi.json` sincronizado desde el backend (36 operaciones). Leer también las reglas de dominio y casos de uso en `backend-reference/`. Comprobar la integridad con `shasum -a 256 -c SHA256SUMS.txt` desde `docs/`.
+- HTTP: `openapi.json` sincronizado desde el backend (42 operaciones). Leer también las reglas de dominio y casos de uso en `backend-reference/`. Comprobar la integridad con `shasum -a 256 -c SHA256SUMS.txt` desde `docs/`.
 - Comportamiento: `definicion-frontend.md` y `integracion-api.md`, derivados del contrato y de los modelos.
 - Si hay contradicción entre fuentes, contrastar con el backend y sus tests; documentar el hallazgo y consultar antes de cambiar contrato o diseño. No implementar literalmente las simulaciones de JS.
 
@@ -35,4 +35,4 @@ Diseño global v6 e Inter aprobados como referencia definitiva. El paquete vive 
 
 ## Límites
 
-El prototipo carga Inter desde Google Fonts. El frontend aloja su propia copia con la licencia OFL. La creación usa ubicaciones textuales. La visualización del lugar con Mapbox se planifica para la vista del invitado, en el bloque 7. Los bloqueadores de publicación del backend siguen vigentes.
+El prototipo carga Inter desde Google Fonts. El frontend aloja su propia copia con la licencia OFL. La creación usa ubicaciones textuales. La vista del invitado ofrece Mapbox bajo demanda con configuración opcional. Los bloqueadores de publicación del backend siguen vigentes.

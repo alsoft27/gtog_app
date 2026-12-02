@@ -1,0 +1,31 @@
+:host { display: block; min-inline-size: 0; }
+.wall-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; column-gap: 16px; }
+.wall-header h2 { margin: 0; }
+.wall-header h2:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+.refresh, .older { min-block-size: 44px; text-align: start; }
+
+.composer { margin-block: 12px 4px; }
+.composer textarea { display: block; resize: vertical; }
+.composer-footer {
+  display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 8px 14px;
+  margin-block-start: 8px;
+}
+.composer-footer p { margin: 0 auto 0 0; font-size: 13px; }
+.composer-footer span { color: var(--muted); font-size: 13px; }
+.composer-footer .field-error { color: var(--error); }
+
+.comments { list-style: none; margin-block: 10px 0; padding: 0; }
+.comments li { padding-block: 14px; border-block-start: 1px solid var(--border); }
+.wall-empty { margin: 12px 0 0; }
+
+.wall-dialog {
+  inline-size: min(440px, calc(100% - 32px)); padding: clamp(16px, 5vw, 24px);
+  border: 1px solid var(--border); border-radius: 18px; background: var(--surface); color: var(--text);
+}
+.wall-dialog::backdrop { background: rgb(0 0 0 / 55%); }
+.dialog-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+
+@media (width <= 480px) {
+  .composer-footer p { flex: 1 1 100%; }
+  .composer-footer span { margin-inline-end: auto; }
+}

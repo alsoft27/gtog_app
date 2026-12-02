@@ -14,7 +14,7 @@ const joinApi = '/api/invitations/join/test-public';
 const fixed: PublicInvitation = {
   title: 'Reunión de lectura', description: '<b>Descripción del evento</b>', guest: { name: 'Sofía' },
   status: 'PUBLISHED', modality: 'ONLINE', eventType: 'FIXED_DATE', startDate: '2028-05-21',
-  timeZone: 'Europe/Madrid', canRespond: true, canChangeResponse: false, allowComment: true, scheduleVersion: 0,
+  timeZone: 'Europe/Madrid', canRespond: true, canChangeResponse: false, scheduleVersion: 0,
   responseOptions: [{ id: 'principal', label: 'Voy al debate' }, { id: 'tarde', label: 'Solo al coloquio' }],
   onlineAccessInfo: { platform: 'Zoom', linkVisibility: 'HOURS_BEFORE' },
 };
@@ -50,6 +50,10 @@ describe('public guest routes', () => {
   });
 
   afterEach(() => {
+    // Unrelated route scenarios still mount the independent wall.
+    for (const request of http.match((req) => req.method === 'GET' && /^\/api\/invitations\/[^/]+\/comments$/.test(req.url))) {
+      if (!request.cancelled) request.flush({ items: [], canPost: true, nextCursor: null });
+    }
     http.verify();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
@@ -108,6 +112,9 @@ describe('public guest routes', () => {
     expect(TestBed.inject(AuthSession).user()?.name).toBe('PRIVATE HOST');
     await invitation();
     http.expectNone('/api/auth/me');
+    (await get(guestApi + '/comments')).flush({ items: [], canPost: true, nextCursor: null });
+    harness.detectChanges();
+    expect(root().querySelector('gtog-event-wall textarea')).not.toBeNull();
     expect(root().textContent).toContain('Hola, Sofía');
     expect(root().textContent).toContain('<b>Descripción del evento</b>');
     expect(root().querySelector('b')).toBeNull();
@@ -226,27 +233,26 @@ describe('public guest routes', () => {
     const checkboxes = root().querySelectorAll<HTMLInputElement>('input[type=checkbox]');
     checkboxes[1].click();
     await see('1 opción seleccionada');
-    enter('#guest-response-comment', 'Llegaré al final');
     enter('#guest-response-email', 'sofia@example.invalid');
     submit();
     submit();
     const request = http.expectOne({ method: 'PUT', url: guestApi + '/response' });
     expect(request.request.headers.has('X-XSRF-TOKEN')).toBe(false);
-    expect(request.request.body).toEqual({ responseOptionIds: ['tarde'], scheduleVersion: 0, comment: 'Llegaré al final', email: 'sofia@example.invalid' });
+    expect(request.request.body).toEqual({ responseOptionIds: ['tarde'], scheduleVersion: 0, email: 'sofia@example.invalid' });
     expect(root().textContent).not.toContain('Respuesta guardada.');
-    request.flush({ ...fixed, canChangeResponse: true, myResponse: { responseOptionIds: ['tarde'], comment: 'Llegaré al final', answeredAt } });
+    request.flush({ ...fixed, canChangeResponse: true, myResponse: { responseOptionIds: ['tarde'], answeredAt } });
     await see('Respuesta guardada.');
     expect(root().querySelector('.summary')?.textContent).toContain('Solo al coloquio');
     expect(root().textContent).not.toContain('sofia@example.invalid');
     press('Cambiar mi respuesta');
     const choices = root().querySelectorAll<HTMLInputElement>('input[type=checkbox]');
     expect(choices[1].checked).toBe(true);
-    expect(root().querySelector<HTMLTextAreaElement>('textarea')?.value).toBe('Llegaré al final');
+    expect(root().querySelector('#guest-response-heading')?.closest('section')?.querySelector('textarea')).toBeNull();
     choices[0].click();
     choices[1].click();
     submit();
     const edited = http.expectOne({ method: 'PUT', url: guestApi + '/response' });
-    expect(edited.request.body).toEqual({ responseOptionIds: ['principal'], scheduleVersion: 0, comment: 'Llegaré al final' });
+    expect(edited.request.body).toEqual({ responseOptionIds: ['principal'], scheduleVersion: 0 });
     edited.flush({ ...fixed, myResponse: { responseOptionIds: ['principal'], answeredAt }, canRespond: false });
     await see('Voy al debate');
     expect(root().textContent).not.toContain('Cambiar mi respuesta');
@@ -266,7 +272,7 @@ describe('public guest routes', () => {
   it('restores a multiple response from GET, preserves historical selections until save, and uses the returned meeting access', async () => {
     const snapshot: PublicInvitation = {
       ...fixed, canChangeResponse: true, onlineAccessInfo: { platform: 'Zoom', linkVisibility: 'ON_CONFIRMATION' },
-      myResponse: { responseOptionIds: ['principal', 'historical', 'tarde'], comment: 'Nota guardada', answeredAt },
+      myResponse: { responseOptionIds: ['principal', 'historical', 'tarde'], answeredAt },
     };
     await invitation(snapshot);
     await see('Alguna opción de tu respuesta guardada ya no está disponible.');
@@ -294,7 +300,7 @@ describe('public guest routes', () => {
     harness.detectChanges();
     press('Enviar respuesta');
     const request = http.expectOne({ method: 'PUT', url: guestApi + '/response' });
-    expect(request.request.body).toEqual({ responseOptionIds: ['principal', 'tarde'], scheduleVersion: 0, comment: 'Nota guardada' });
+    expect(request.request.body).toEqual({ responseOptionIds: ['principal', 'tarde'], scheduleVersion: 0 });
     request.flush({
       ...snapshot, canChangeResponse: false, myResponse: { responseOptionIds: ['tarde', 'principal'], answeredAt },
       onlineAccess: { url: 'https://meet.example.invalid/authorized' },
@@ -349,8 +355,23 @@ describe('public guest routes', () => {
     await see('Respuesta guardada.');
   });
 
+  it('keeps the finished invitation wall active without response permission and does not expose it on registration', async () => {
+    await registration();
+    expect(root().querySelector('gtog-event-wall')).toBeNull();
+    http.expectNone((req) => req.url.endsWith('/comments'));
+    await invitation({ ...fixed, status: 'FINISHED', canRespond: false, canChangeResponse: false });
+    (await get(guestApi + '/comments')).flush({ items: [], nextCursor: null, canPost: true });
+    harness.detectChanges();
+    expect(root().querySelector('gtog-event-wall textarea')).not.toBeNull();
+    expect(root().textContent).toContain('Añadir a mi calendario');
+    http.expectNone('/api/auth/me');
+  });
+
   it('guards closed or cancelled invitations and permits ICS for a finished fixed event', async () => {
     await invitation({ ...fixed, status: 'CANCELLED', canRespond: false, cancellationReason: 'Cambio de planes' });
+    (await get(guestApi + '/comments')).flush({ items: [], nextCursor: null, canPost: false });
+    harness.detectChanges();
+    expect(root().querySelector('gtog-event-wall')?.textContent).toContain('disponible únicamente para consulta');
     expect(root().textContent).toContain('Cambio de planes');
     expect(root().querySelector('form')).toBeNull();
     expect(root().textContent).not.toContain('Añadir a mi calendario');

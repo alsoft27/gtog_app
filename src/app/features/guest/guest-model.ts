@@ -46,12 +46,11 @@ export interface PublicInvitation extends PublicEvent {
   readonly canRespond: boolean;
   readonly canChangeResponse: boolean;
   readonly responseOptions: readonly { readonly id: string; readonly label: string }[];
-  readonly allowComment: boolean;
   readonly responseDeadline?: string;
   readonly cancellationReason?: string;
   readonly onlineAccessInfo?: { readonly platform: string; readonly linkVisibility: 'ALWAYS' | 'HOURS_BEFORE' | 'ON_CONFIRMATION'; readonly hoursBefore?: number };
   readonly onlineAccess?: { readonly url?: string; readonly roomId?: string; readonly password?: string; readonly instructions?: string };
-  readonly myResponse?: { readonly responseOptionIds: string[]; readonly comment?: string; readonly answeredAt: string };
+  readonly myResponse?: { readonly responseOptionIds: string[]; readonly answeredAt: string };
   readonly scheduleVersion?: number;
   readonly myAvailability?: { readonly pollRevision: number; readonly candidateDateIds: readonly string[]; readonly answeredAt: string };
   readonly pollResults?: { readonly pollRevision: number; readonly votes: readonly PollVote[] };

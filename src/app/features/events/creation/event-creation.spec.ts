@@ -41,6 +41,10 @@ describe('event creation route', () => {
   });
 
   afterEach(() => {
+    // Unrelated route scenarios still mount the independent wall.
+    for (const request of http.match((req) => req.method === 'GET' && /^\/api\/events\/[^/]+\/comments$/.test(req.url))) {
+      if (!request.cancelled) request.flush({ items: [], canPost: true, nextCursor: null });
+    }
     http.verify();
     document.cookie = 'XSRF-TOKEN=; Max-Age=0; Path=/';
   });

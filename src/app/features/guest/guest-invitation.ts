@@ -6,13 +6,14 @@ import { type Observable } from 'rxjs';
 import { apiProblem, apiStatus, authErrorMessage } from '../../core/http/api-errors';
 import { PageLayout } from '../../layouts/page-layout';
 import { calendarParts } from '../events/event-list';
+import { EventWall } from '../events/wall/event-wall';
 import { GuestApi, readGuest } from './guest-api';
 import { GuestEventHeader } from './guest-event-header';
 import { civilLabel, safeMeetingUrl, type PublicInvitation } from './guest-model';
 import { GuestPollResults } from './guest-poll-results';
 
 @Component({
-  imports: [PageLayout, GuestEventHeader, GuestPollResults, ReactiveFormsModule],
+  imports: [PageLayout, GuestEventHeader, GuestPollResults, EventWall, ReactiveFormsModule],
   templateUrl: './guest-invitation.html',
   styleUrl: './guest.css',
 })
@@ -20,7 +21,7 @@ export class GuestInvitation {
   private readonly api = inject(GuestApi);
   private readonly destroy = inject(DestroyRef);
   private readonly params = toSignal(inject(ActivatedRoute).paramMap, { requireSync: true });
-  private readonly token = computed(() => this.params().get('token') || '');
+  protected readonly token = computed(() => this.params().get('token') || '');
   protected readonly invitation = rxResource({
     params: this.token,
     stream: ({ params }) => readGuest(params, () => this.api.invitation(params)),
@@ -41,7 +42,6 @@ export class GuestInvitation {
     return datePoll && pollResults?.pollRevision === datePoll.pollRevision ? pollResults : null;
   });
   protected readonly form = inject(NonNullableFormBuilder).group({
-    comment: ['', Validators.maxLength(500)],
     email: ['', Validators.email],
   });
   protected readonly selection = signal<readonly string[]>([]);
@@ -137,7 +137,7 @@ export class GuestInvitation {
     if (!event || !this.canEdit()) return;
     this.issue.set('');
     this.feedback.set('');
-    this.form.reset({ comment: event.myResponse?.comment || '' });
+    this.form.reset();
     this.optionSelection.set(new Set(this.priorOptions().known.map(({ id }) => id)));
     this.optionVersion.set(event.scheduleVersion);
     const dates = this.priorDates();
@@ -201,14 +201,14 @@ export class GuestInvitation {
         return;
       }
       this.form.markAllAsTouched();
-      const { comment, email } = this.form.getRawValue();
+      const { email } = this.form.getRawValue();
       const responseOptionIds = this.selectedOptionIds();
       if (this.form.invalid || !responseOptionIds.length) {
-        this.issue.set('Selecciona al menos una opción y revisa el comentario y el correo si los has indicado.');
+        this.issue.set('Selecciona al menos una opción y revisa el correo si lo has indicado.');
         return;
       }
       request = this.api.respond(token, {
-        responseOptionIds, scheduleVersion, ...(event.allowComment && comment.trim() ? { comment: comment.trim() } : {}),
+        responseOptionIds, scheduleVersion,
         ...(email.trim() ? { email: email.trim() } : {}),
       });
     }

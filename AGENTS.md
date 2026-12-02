@@ -1,6 +1,6 @@
 # AGENTS.md — GTog frontend
 
-Estas instrucciones se aplican a todo el repositorio frontend de GTog. El backend se mantiene en un repositorio independiente.
+Estas instrucciones se aplican a todo el repositorio frontend de GTog. El backend se mantiene en el repositorio independiente `../gtog` y es la fuente de verdad funcional y técnica. El primer MVP está cerrado. Cualquier ampliación y el inicio del bloque 8 requieren autorización expresa.
 
 ## Mandato
 Implementar el frontend Angular de **GTog** (G y T mayúsculas) conforme a GTog Fresh y al prototipo v6 aprobado con tipografía Inter. Trabajar por rebanadas pequeñas, sin refactorizaciones ajenas. Antes de iniciar, leer la documentación indicada a continuación. No modificar el backend ni su contrato sin autorización expresa del usuario.
@@ -34,7 +34,7 @@ El backend es la fuente de verdad del contrato API y de las reglas de negocio.
 - Prototipo v6 es referencia visual; reproducir la interfaz, no su lógica de demo. No incluir controles de demostración, datos ficticios ni links inventados en producción.
 - Usar el logo PNG oficial extraído de v5; no redibujar, alterar proporciones ni duplicar wordmark. Claro por defecto, luna única accesible (activa=oscuro), persistir solo preferencia visual. Sin automático. Mobile-first. Usar Inter en toda la interfaz, con pesos 400/500/600/700/800 y fallback system-ui, sans-serif; mantener intacta la tipografía del logotipo.
 - API relativa `/api`, sesión JSESSIONID HttpOnly, CSRF XSRF-TOKEN/X-XSRF-TOKEN para mutaciones fuera de `/api/invitations/**`. No JWT, no lectura de cookie HttpOnly. Obtener CSRF antes de escrituras incluso anónimas; proxy dev mismo origen. Join con credenciales. No almacenar tokens, contactos o datos privados en persistencia del navegador, ni telemetría, ni console. Referrer-Policy no-referrer en rutas públicas; preferir también cabecera HTTP.
-- Contrato original: 36 operaciones. Respetar DTO, IDs, enum, cuerpos sin contenido, códigos, fechas locales+IANA y proyecciones. No inventar endpoints. No seleccionar fecha definitiva, finalizar, borrar borradores, editar perfil ni importar CSV/agenda. No automatizar WhatsApp.
+- El contrato consolidado del primer MVP incluye 42 operaciones. Respetar DTO, IDs, enum, cuerpos sin contenido, códigos, fechas locales+IANA y proyecciones. No inventar endpoints. No seleccionar fecha definitiva, finalizar, borrar borradores, editar perfil ni importar CSV/agenda. No automatizar WhatsApp.
 - Usar `canRespond`, `canChangeResponse`, `canJoin` del servidor. Mostrar `pollResults` únicamente cuando llegue en GET personal. Nunca derivar privilegios de UI o reloj cliente. El backend es autoridad.
 - `DATE_POLL` usa IDs de candidata, `pollRevision`, lista vacía explícita; cambios de ronda invalidan votos; no reinterpretar disponibilidad como asistencia. `FIXED_DATE` usa IDs de opción y selección múltiple en una única respuesta por invitado. Tipo inmutable tras crear.
 - Renderizar texto no confiable como texto. No innerHTML para nombres/comentarios, no bypass de sanitización, no URL insegura. No exponer email opcional de respuesta ni secretos de reunión fuera de la proyección recibida.

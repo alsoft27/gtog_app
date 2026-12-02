@@ -49,7 +49,6 @@ export interface EventResponse extends EventHeader {
   readonly timeZone: string;
   readonly responseDeadline?: string | null;
   readonly datePoll?: { readonly candidateDates: readonly CandidateDate[]; readonly pollRevision?: number } | null;
-  readonly allowComment?: boolean;
   readonly allowResponseChange?: boolean;
   readonly publicInvitationEnabled?: boolean;
   readonly responseOptions: readonly { readonly id: string; readonly label: string; readonly countsAsAttendance?: boolean }[];

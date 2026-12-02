@@ -23,7 +23,7 @@ const poll: EventResponse = {
   datePoll: { pollRevision: 2, candidateDates: candidates },
 };
 type TestSelection = { optionId: string; label: string | null; known: boolean };
-type TestResponse = { selectedOptions: TestSelection[]; answeredAt: string; updatedAt: string; comment: string | null };
+type TestResponse = { selectedOptions: TestSelection[]; answeredAt: string; updatedAt: string };
 
 function guest(id: string, name: string) {
   return {
@@ -43,7 +43,7 @@ const morning = { optionId: 'morning', label: 'Voy al desayuno', countsAsAttenda
 const later = { optionId: 'later', label: 'Solo por la tarde', countsAsAttendance: false };
 
 function answer(...selectedOptions: TestSelection[]): TestResponse {
-  return { selectedOptions, answeredAt: instant, updatedAt: instant, comment: null };
+  return { selectedOptions, answeredAt: instant, updatedAt: instant };
 }
 
 function panel(guests: ReturnType<typeof guest>[], forPoll = false) {

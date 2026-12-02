@@ -41,5 +41,6 @@
         <a class="button detail-action" [routerLink]="['/events', event.id, 'tracking']">Ver seguimiento</a>
       </gtog-event-preview>
     </section>
+    <gtog-event-wall accessKind="host" [accessId]="event.id" [status]="event.status" />
   }
 }

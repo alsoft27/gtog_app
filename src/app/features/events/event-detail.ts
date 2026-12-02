@@ -4,12 +4,13 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subject, combineLatest, distinctUntilChanged, map, of, shareReplay, startWith, switchMap, type Observable } from 'rxjs';
 import { type EventResponse } from './event-model';
 import { EventPreview } from './event-preview';
+import { EventWall } from './wall/event-wall';
 import { eventReadState, type EventReadState } from './event-read-state';
 import { EventsApi } from './events-api';
 import { type FollowUpData } from './follow-up/follow-up-data';
 
 @Component({
-  imports: [RouterLink, EventPreview],
+  imports: [RouterLink, EventPreview, EventWall],
   templateUrl: './event-detail.html',
   styleUrls: ['./event-styles.css', './event-detail.css'],
 })

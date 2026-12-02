@@ -49,10 +49,6 @@
                 }
               </div>
               <p aria-live="polite">{{ selectedOptionIds().length }} {{ selectedOptionIds().length === 1 ? 'opción seleccionada' : 'opciones seleccionadas' }}</p>
-              @if (current.allowComment) {
-                <label for="guest-response-comment">Comentario (opcional)</label>
-                <textarea id="guest-response-comment" formControlName="comment" maxlength="500"></textarea>
-              }
               <label for="guest-response-email">Correo electrónico (opcional)</label>
               <input id="guest-response-email" type="email" formControlName="email" autocomplete="email" aria-describedby="guest-email-privacy">
               <p id="guest-email-privacy">Se guarda con tu respuesta. El anfitrión no lo ve.</p>
@@ -85,7 +81,6 @@
               </ul>
             }
             @if (previous.hasUnavailable) { <p>Alguna opción de tu respuesta guardada ya no está disponible.</p> }
-            @if (current.myResponse?.comment; as comment) { <p>{{ comment }}</p> }
           }
         </div>
         @if (canEdit()) {
@@ -133,6 +128,7 @@
       <button type="button" class="link" [disabled]="sending() || downloading() || invitation.isLoading()"
         (click)="feedback.set(''); invitation.reload()">Actualizar invitación</button>
     }
+    <gtog-event-wall accessKind="guest" [accessId]="token()" [status]="current.status" />
   } @else if (invitation.isLoading()) {
     <p class="notice" role="status">Cargando invitación…</p>
   } @else {

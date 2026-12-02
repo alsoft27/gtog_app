@@ -133,7 +133,7 @@ export function isEventDetail(value: unknown): value is EventResponse {
   if (!['description', 'responseDeadline', 'cancellationReason'].every((key) => optionalText(value[key]))) {
     return false;
   }
-  if (!['allowComment', 'allowResponseChange', 'publicInvitationEnabled'].every((key) => optionalBoolean(value[key]))) {
+  if (!['allowResponseChange', 'publicInvitationEnabled'].every((key) => optionalBoolean(value[key]))) {
     return false;
   }
   const options = value['responseOptions'];

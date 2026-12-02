@@ -1,0 +1,63 @@
+<section class="card wall" aria-labelledby="event-wall-heading">
+  <header class="wall-header">
+    <h2 #heading id="event-wall-heading" tabindex="-1">Muro del evento</h2>
+    <button class="link refresh" type="button" [disabled]="!!busy()" (click)="refresh()">Actualizar comentarios</button>
+  </header>
+
+  <div role="status" aria-atomic="true">
+    @switch (busy()) {
+      @case ('refresh') { <p>Cargando comentarios…</p> }
+      @case ('older') { <p>Cargando comentarios anteriores…</p> }
+      @case ('post') { <p>Publicando comentario…</p> }
+      @case ('delete') { <p>Eliminando comentario…</p> }
+      @default { @if (notice()) { <p class="notice success">{{ notice() }}</p> } }
+    }
+  </div>
+  @if (issue()) { <p class="notice error" role="alert">{{ issue() }}</p> }
+
+  @if (hasPage() && canPost()) {
+    <form class="composer" (submit)="$event.preventDefault(); post()">
+      <label class="visually-hidden" for="event-wall-text">Escribe un comentario</label>
+      <textarea #message id="event-wall-text" rows="3" placeholder="Comparte algo con los participantes..."
+                [value]="rawText()" (input)="edit(message.value)" [readOnly]="busy() === 'post'"
+                aria-describedby="event-wall-audience event-wall-count"
+                [attr.aria-invalid]="draft().length > limit || draft().hasInvalidCharacters ? 'true' : null"></textarea>
+      @if (draft().hasInvalidCharacters) { <p class="field-error" role="status">El comentario contiene caracteres no admitidos.</p> }
+      @if (draft().length > limit) { <p class="field-error" role="status">Reduce el comentario a 500 caracteres.</p> }
+      <div class="composer-footer">
+        <p id="event-wall-audience">Visible para los participantes del evento</p>
+        <span id="event-wall-count" [class.field-error]="draft().length > limit">{{ draft().length }} de {{ limit }} caracteres</span>
+        <button type="submit" class="primary" [disabled]="!canSubmit()">{{ busy() === 'post' ? 'Publicando…' : 'Publicar' }}</button>
+      </div>
+    </form>
+  } @else if (hasPage()) {
+    <p class="notice">
+      @if (status() === 'CANCELLED' || wallReadOnly()) {
+        El evento ha sido cancelado. El muro está disponible únicamente para consulta.
+      } @else { El muro está disponible únicamente para consulta. }
+    </p>
+  }
+
+  @if (items().length) {
+    <ul class="comments">
+      @for (comment of items(); track comment.id) {
+        <li><gtog-event-comment [comment]="comment" [disabled]="!!busy()" (removeRequested)="askDelete(comment, $event)" /></li>
+      }
+    </ul>
+  } @else if (hasPage() && !busy()) {
+    <p class="wall-empty">Todavía no hay comentarios. @if (canPost()) { ¡Inicia la conversación! }</p>
+  }
+  @if (cursor() !== null) {
+    <button type="button" class="link older" [disabled]="!!busy()" (click)="older()">Ver comentarios anteriores</button>
+  }
+</section>
+
+<dialog #confirmation class="wall-dialog" aria-labelledby="event-wall-confirm-title" aria-describedby="event-wall-confirm-body"
+        (cancel)="$event.preventDefault(); dismissDelete()">
+  <h2 id="event-wall-confirm-title">¿Eliminar este comentario?</h2>
+  <p id="event-wall-confirm-body">Dejará de estar visible para los participantes del evento.</p>
+  <div class="dialog-actions">
+    <button type="button" autofocus (click)="dismissDelete()">Cancelar</button>
+    <button type="button" class="danger" (click)="confirmDelete()">Eliminar comentario</button>
+  </div>
+</dialog>

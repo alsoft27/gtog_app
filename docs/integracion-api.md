@@ -1,6 +1,6 @@
 # Integración API — contrato y orquestación
 
-Fuente: OpenAPI v1 sincronizado y modelos de backend incluidos. Las 36 operaciones se enumeran abajo automáticamente desde el JSON; los DTO exactos, descripciones y restricciones completas permanecen en OpenAPI. No asumir que todas las propiedades no requeridas por el esquema son opcionales según dominio.
+Fuente: OpenAPI v1 sincronizado y modelos de backend incluidos. Las 42 operaciones se enumeran abajo automáticamente desde el JSON; los DTO exactos, descripciones y restricciones completas permanecen en OpenAPI. No asumir que todas las propiedades no requeridas por el esquema son opcionales según dominio.
 
 ## Convenciones y flujos
 
@@ -14,12 +14,16 @@ Fuente: OpenAPI v1 sincronizado y modelos de backend incluidos. Las 36 operacion
 - En la vista previa de publicación, si el borrador tiene la inscripción habilitada, leer solo `publicInvitation.limit` de `GET /api/events/{id}/dashboard`. La consulta del cupo es de solo lectura y su fallo no impide publicar. El listado del resumen procede de los invitados ya guardados en el asistente.
 - El detalle carga los contactos desde `GET /api/events/{id}/guests`. Consulta el mismo cupo para borradores y eventos publicados con inscripción habilitada. Solo en publicado con inscripción habilitada consulta `GET /api/events/{id}/public-invitation` y muestra la URL del mismo origen si recibe una ruta válida. Los fallos en esas lecturas complementarias se muestran en su sección.
 - La gestión lee `GET …/dashboard` para los contactos con origen y estado de respuesta, las opciones usadas y `publicInvitation.{enabled,joined,limit,open}`. Usa `answered` al pedir la confirmación de eliminación, incluida la disponibilidad de la ronda actual. Ante un 409 recarga los datos antes de ofrecer otra confirmación. El contrato carece de indicador para editar el plazo de una fecha fija publicada. El servidor valida si el evento ha iniciado al recibir `PUT …/response-deadline`.
-- Invitación: GET personal, respetar `canRespond` y `canChangeResponse`. PUT de respuesta con `responseOptionIds`, comentario y correo opcionales. PUT de disponibilidad con `pollRevision` y `candidateDateIds`. Una lista vacía se envía por elección explícita. Usar la respuesta del PUT para confirmar lo guardado. Reconsultar ante conflicto o resultado incierto sin repetir la escritura. Mostrar `pollResults` solo desde el GET personal y para la ronda que contiene esa proyección. GET de calendario devuelve el Blob `text/calendar`, descargado como `event.ics`.
+- Invitación: GET personal, respetar `canRespond` y `canChangeResponse`. PUT de respuesta con `responseOptionIds`, versión del horario y correo opcional. PUT de disponibilidad con `pollRevision` y `candidateDateIds`. Una lista vacía se envía por elección explícita. Usar la respuesta del PUT para confirmar lo guardado. Reconsultar ante conflicto o resultado incierto sin repetir la escritura. Mostrar `pollResults` solo desde el GET personal y para la ronda que contiene esa proyección. GET de calendario devuelve el Blob `text/calendar`, descargado como `event.ics`.
 - En el alta pública, GET y POST incluyen credenciales. Un POST 201 devuelve una ruta propia `/r/:token`; validar la ruta antes de navegar. Tras un conflicto o un resultado incierto, reconsultar el GET y ofrecer el acceso existente si la cookie lo autoriza. El GET no distingue por qué `canJoin` es falso. `PUBLIC_LINK_FULL` y `CAPACITY_EXCEEDED` se presentan cuando llegan como código de la operación.
-- Los seis endpoints públicos están bajo `/api/invitations/**`. Se consultan sin sesión privada ni CSRF. El mapa lee `/config/mapbox.json` del mismo origen y usa `geocode/v6/forward` con `q` igual a la dirección original recortada, `types=address`, `autocomplete=false`, `limit=5` y `permanent=false`. Static Images recibe solo las coordenadas aceptadas. Las peticiones al proveedor omiten cookies, caché y la ruta de invitación. [Configuración de Mapbox](../README.md#mapbox-opcional) · [Geocoding v6](https://docs.mapbox.com/api/search/geocoding/).
+- Las operaciones públicas están bajo `/api/invitations/**`. Se consultan sin sesión privada ni CSRF. El mapa lee `/config/mapbox.json` del mismo origen y usa `geocode/v6/forward` con `q` igual a la dirección original recortada, `types=address`, `autocomplete=false`, `limit=5` y `permanent=false`. Static Images recibe solo las coordenadas aceptadas. Las peticiones al proveedor omiten cookies, caché y la ruta de invitación. [Configuración de Mapbox](../README.md#mapbox-opcional) · [Geocoding v6](https://docs.mapbox.com/api/search/geocoding/).
 - Tiempo: enviar fechas y horas locales por separado con zona IANA. El plazo sigue siendo LocalDateTime sin Z ni offset. Crear y reemplazar candidatas sin hora envía `startTime: null`. El valor `00:00` enviado explícitamente conserva su significado y las candidatas carecen de campos de fin. Convertir de zona únicamente cuando la proyección del invitado aporte el instante UTC correspondiente.
 
 El PUT de fecha definida sustituye la selección completa con una lista no vacía de IDs distintos. Angular usa únicamente el campo plural. El GET y el PUT devuelven `myResponse.responseOptionIds` y el dashboard devuelve `totals.totalSelections`, `byOption[].percentage` en la escala 0–100 y `guests[].response.selectedOptions` con `optionId`, `label` anulable y `known`. El total incluye selecciones históricas. Las selecciones de opciones vigentes componen el desglose. La vista del invitado excluye las opciones históricas del próximo PUT. Los contratos de disponibilidad, detalle y listados se mantienen.
+
+## Correos transaccionales
+
+El backend compone y envía los correos HTML y de texto plano. Verificación y restablecimiento usan fragmentos de token, las invitaciones abren `/r/{token}` y los avisos de consulta abren `/events/{id}/tracking`. Con sesión, el aviso abre directamente el seguimiento. Sin sesión, tras iniciar sesión en `/login` se llega a `/events` y se puede volver a abrir el enlace. El cierre de correos mantiene el contrato HTTP de 42 operaciones. [Inventario y validación del backend](backend-reference/correos-transaccionales.md).
 
 ## Edición publicada
 
@@ -28,6 +32,12 @@ En cambios aislados de ubicación o conexión, usar `PUT …/venue` o `PUT …/o
 El primer PUT omite `confirmResponseReset`. Solo tras `409 RESPONSE_RESET_CONFIRMATION_REQUIRED`, con `affectedResponses`, y confirmación explícita, reenviar el mismo cuerpo añadiendo `confirmResponseReset: true`. El servidor aplica el cambio y el borrado en la misma transacción. Los demás conflictos se tratan como tales y las escrituras de resultado incierto requieren recargar.
 
 La invitación FIXED_DATE envía el `scheduleVersion` de la vista consultada junto con `responseOptionIds`, incluido cero. Ante `409 STALE_SCHEDULE` se actualiza la invitación y el invitado revisa el horario antes de un nuevo envío explícito. DATE_POLL conserva `pollRevision`.
+
+## Muro social
+
+Anfitrión `/api/events/{id}/comments` con sesión y CSRF en las mutaciones. Invitado `/api/invitations/{token}/comments` con su token individual. Las dos ramas ofrecen GET, POST y DELETE por ID. GET devuelve `items`, `nextCursor` y `canPost`, con página predeterminada de 20 y cursor opaco. POST usa solo `{text}` y `Idempotency-Key` UUID y admite 200 y 201. DELETE devuelve 204 sin cuerpo.
+
+Se normalizan saltos de línea y espacios exteriores antes de contar 500 puntos de código. Un reintento manual del mismo texto reutiliza la clave y una edición genera otra. Ante 429 se mantiene el texto y se lee `Retry-After` en segundos. Los conflictos de solo lectura, los borrados que encuentran un comentario ausente y las pérdidas de acceso requieren reconsultar. `COMMENT_DELETED` y `COMMENT_IDEMPOTENCY_CONFLICT` conservan el borrador y bloquean la repetición de ese texto con la misma clave. Los campos antiguos de comentario de respuesta y el interruptor de activación quedan fuera del contrato de Angular.
 
 ## Errores
 ProblemDetail `status/title/detail/instance`, `code` cuando exista, `errors` por índice de lote o field en alta pública. 400 formato/token inválido, 401 sesión/credenciales, 403 CSRF o EMAIL_NOT_VERIFIED, 404 recurso ajeno/no existe sin distinguir, 409 conflicto estado/revisión/duplicado, 422 regla negocio, 405/406/415 contrato HTTP, 500 genérico. Red/CORS puede no devolver ProblemDetail. No interpolar valores secretos en mensajes. No tratar 202/204 o 200 vacío como JSON obligatorio. Bloquear doble escritura, no auto-reintentar; GET seguro puede reintentarse de forma limitada. No hacer logout global por 401 de login/bootstrap. Mostrar detalle saneado y fallback genérico. Matriz enumera estados explícitos del contrato; infraestructura puede producir otros.
@@ -522,7 +532,7 @@ En DRAFT se puede modificar. En PUBLISHED, fecha fija exige estar antes del inic
 
 ### 29. `PUT /api/events/{id}/response-options`
 Reemplaza las opciones de respuesta de un evento
-Sustituye la lista completa en DRAFT o PUBLISHED. En PUBLISHED no se puede eliminar una opcion con respuestas ni cambiar su countsAsAttendance. Para conservar el id, envialo de vuelta; una opcion sin id se crea como nueva. allowComment, allowResponseChange y responseDeadline se gestionan a traves de PUT /api/events/{id}.
+Sustituye la lista completa en DRAFT o PUBLISHED. En PUBLISHED no se puede eliminar una opcion con respuestas ni cambiar su countsAsAttendance. Para conservar el id, envialo de vuelta; una opcion sin id se crea como nueva. allowResponseChange y responseDeadline se gestionan a traves de PUT /api/events/{id}.
 **operationId:** `replaceResponseOptions`
 **Petición:** application/json → ReplaceResponseOptionsRequest
 **Parámetros:** `id` (path, obligatorio): 
@@ -654,5 +664,106 @@ Publico, sin sesion ni CSRF. Solo PUBLISHED, hasta el plazo inclusive y antes de
 | 406 | application/problem+json → ProblemDetail | El formato solicitado en Accept no se puede devolver. |
 | 409 | application/problem+json → ProblemDetail | Estado, tipo de evento, plazo, fin o cambio no permitido |
 | 415 | application/problem+json → ProblemDetail | Content-Type no admitido. |
-| 422 | application/problem+json → ProblemDetail | Opcion, comentario o correo invalidos |
+| 422 | application/problem+json → ProblemDetail | Opción o correo inválidos. El formato anterior con comentario de respuesta no vacío se rechaza. |
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
+
+### 37. `GET /api/events/{id}/comments`
+Consulta el muro del evento
+
+**operationId:** `listHost`
+**Petición:** sin cuerpo documentado
+**Parámetros:** `id` (path, obligatorio), `limit` (query, opcional), `cursor` (query, opcional)
+
+| HTTP | Respuesta / esquema | Descripción |
+|---|---|---|
+| 200 | application/json → EventCommentPageResponse | Primero los comentarios más recientes. |
+| 400 | application/problem+json → ProblemDetail | Formato o parámetros inválidos. |
+| 404 | application/problem+json → ProblemDetail | Evento, invitación o comentario no localizado para el solicitante. |
+| 500 | application/problem+json → ProblemDetail | Fallo interno saneado. |
+| 401 | application/problem+json → ProblemDetail | Sesión requerida. |
+
+### 38. `POST /api/events/{id}/comments`
+Publica texto en el muro
+
+**operationId:** `postHost`
+**Petición:** application/json → EventCommentRequest
+**Parámetros:** `id` (path, obligatorio), `Idempotency-Key` (header, obligatorio)
+
+| HTTP | Respuesta / esquema | Descripción |
+|---|---|---|
+| 200 | application/json → EventCommentResponse | Reintento idéntico. |
+| 201 | application/json → EventCommentResponse | Comentario creado. |
+| 409 | application/problem+json → ProblemDetail | WALL_READ_ONLY, COMMENT_IDEMPOTENCY_CONFLICT o COMMENT_DELETED. |
+| 415 | application/problem+json → ProblemDetail | Tipo de contenido no admitido. |
+| 422 | application/problem+json → ProblemDetail | INVALID_TEXT. |
+| 400 | application/problem+json → ProblemDetail | Formato o parámetros inválidos. |
+| 404 | application/problem+json → ProblemDetail | Evento, invitación o comentario no localizado para el solicitante. |
+| 500 | application/problem+json → ProblemDetail | Fallo interno saneado. |
+| 401 | application/problem+json → ProblemDetail | Sesión requerida. |
+| 403 | application/problem+json → ProblemDetail | CSRF ausente o inválido. |
+| 429 | application/problem+json → ProblemDetail | COMMENT_RATE_LIMIT. |
+
+### 39. `DELETE /api/events/{id}/comments/{commentId}`
+Elimina cualquier comentario del evento propio
+
+**operationId:** `deleteHost`
+**Petición:** sin cuerpo documentado
+**Parámetros:** `id` (path, obligatorio), `commentId` (path, obligatorio)
+
+| HTTP | Respuesta / esquema | Descripción |
+|---|---|---|
+| 204 | sin cuerpo documentado | Comentario eliminado. |
+| 409 | application/problem+json → ProblemDetail | WALL_READ_ONLY. |
+| 400 | application/problem+json → ProblemDetail | Formato o parámetros inválidos. |
+| 404 | application/problem+json → ProblemDetail | Evento, invitación o comentario no localizado para el solicitante. |
+| 500 | application/problem+json → ProblemDetail | Fallo interno saneado. |
+| 401 | application/problem+json → ProblemDetail | Sesión requerida. |
+| 403 | application/problem+json → ProblemDetail | CSRF ausente o inválido. |
+
+### 40. `GET /api/invitations/{token}/comments`
+Consulta el muro del evento
+
+**operationId:** `listGuest`
+**Petición:** sin cuerpo documentado
+**Parámetros:** `token` (path, obligatorio), `limit` (query, opcional), `cursor` (query, opcional)
+
+| HTTP | Respuesta / esquema | Descripción |
+|---|---|---|
+| 200 | application/json → EventCommentPageResponse | Primero los comentarios más recientes. |
+| 400 | application/problem+json → ProblemDetail | Formato o parámetros inválidos. |
+| 404 | application/problem+json → ProblemDetail | Evento, invitación o comentario no localizado para el solicitante. |
+| 500 | application/problem+json → ProblemDetail | Fallo interno saneado. |
+
+### 41. `POST /api/invitations/{token}/comments`
+Publica texto en el muro
+
+**operationId:** `postGuest`
+**Petición:** application/json → EventCommentRequest
+**Parámetros:** `token` (path, obligatorio), `Idempotency-Key` (header, obligatorio)
+
+| HTTP | Respuesta / esquema | Descripción |
+|---|---|---|
+| 200 | application/json → EventCommentResponse | Reintento idéntico. |
+| 201 | application/json → EventCommentResponse | Comentario creado. |
+| 409 | application/problem+json → ProblemDetail | WALL_READ_ONLY, COMMENT_IDEMPOTENCY_CONFLICT o COMMENT_DELETED. |
+| 415 | application/problem+json → ProblemDetail | Tipo de contenido no admitido. |
+| 422 | application/problem+json → ProblemDetail | INVALID_TEXT. |
+| 400 | application/problem+json → ProblemDetail | Formato o parámetros inválidos. |
+| 404 | application/problem+json → ProblemDetail | Evento, invitación o comentario no localizado para el solicitante. |
+| 500 | application/problem+json → ProblemDetail | Fallo interno saneado. |
+| 429 | application/problem+json → ProblemDetail | COMMENT_RATE_LIMIT. |
+
+### 42. `DELETE /api/invitations/{token}/comments/{commentId}`
+Elimina un comentario propio
+
+**operationId:** `deleteGuest`
+**Petición:** sin cuerpo documentado
+**Parámetros:** `token` (path, obligatorio), `commentId` (path, obligatorio)
+
+| HTTP | Respuesta / esquema | Descripción |
+|---|---|---|
+| 204 | sin cuerpo documentado | Comentario eliminado. |
+| 409 | application/problem+json → ProblemDetail | WALL_READ_ONLY. |
+| 400 | application/problem+json → ProblemDetail | Formato o parámetros inválidos. |
+| 404 | application/problem+json → ProblemDetail | Evento, invitación o comentario no localizado para el solicitante. |
+| 500 | application/problem+json → ProblemDetail | Fallo interno saneado. |

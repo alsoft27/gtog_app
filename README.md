@@ -1,6 +1,6 @@
 # GTog
 
-Frontend Angular de GTog. El [paquete de diseño](docs/README.md) reúne el prototipo v6 aprobado, el contrato OpenAPI y los criterios de aceptación. El [seguimiento de implementación](docs/seguimiento-implementacion.md) recoge el estado de cada bloque.
+Frontend Angular de GTog. El [paquete de diseño](docs/README.md) reúne el prototipo v6 aprobado, el contrato OpenAPI y los criterios de aceptación. El [seguimiento de implementación](docs/seguimiento-implementacion.md) recoge el estado de cada bloque. El alcance funcional del primer MVP está cerrado y aprobado desde el 2 de diciembre de 2026. Incluye la edición de eventos publicados, el muro social y la integración con los [correos transaccionales del backend](docs/backend-reference/correos-transaccionales.md). El endurecimiento del bloque 8 queda pendiente de autorización.
 
 ## Preparar el entorno
 
@@ -22,8 +22,14 @@ Angular CLI 22.3.0, TypeScript 6.0.3, Vitest y Playwright son dependencias local
 
 ```sh
 npm run build
+npm run build -- --configuration=development --output-path=dist/gtog-development
 npm run build -- --configuration=visual --output-path=dist/gtog-visual
 npm test
+./node_modules/.bin/tsc --noEmit -p tsconfig.app.json
+./node_modules/.bin/tsc --noEmit -p tsconfig.visual.json
+./node_modules/.bin/tsc --noEmit -p tsconfig.spec.json
+(cd docs && shasum -a 256 -c SHA256SUMS.txt)
+git diff --check
 ```
 
 El análisis estático revisa el código, la configuración y los recursos. Vitest ejecuta las pruebas unitarias en Node con un DOM simulado. El build de producción se escribe en `dist/gtog/browser/`. La compilación visual comprueba por separado los escenarios de revisión y se escribe en `dist/gtog-visual/`.
@@ -48,7 +54,7 @@ La configuración y las pruebas de Playwright se conservan en `playwright.config
 
 ## Revisión manual del bloque 2 · Cuenta
 
-Inicia el backend según las instrucciones de su repositorio. Configura allí `PUBLIC_BASE_URL=http://localhost:4200` para que los enlaces de verificación y recuperación apunten al frontend y conserva las credenciales de MongoDB Atlas y correo en el entorno del backend. Para probar los correos reales, prepara Mailjet y deja desactivado el bypass de verificación local.
+Inicia el backend según las instrucciones de su repositorio. Configura allí `PUBLIC_BASE_URL=http://localhost:4200` para que los enlaces de verificación, recuperación, invitación y seguimiento apunten al frontend y conserva las credenciales de MongoDB Atlas y correo en el entorno del backend. Para probar los correos reales, prepara Mailjet y deja desactivado el bypass de verificación local.
 
 Arranca el frontend desde esta raíz.
 
@@ -115,7 +121,11 @@ Usa una versión del backend con el contrato plural de fecha definida. Cada guar
 | `/r/:token` | Consultar la invitación, marcar una o varias opciones de fecha definida o indicar disponibilidad, y editar según permiso del backend. |
 | `/j/:joinToken` | Consultar el evento, inscribirse con nombre y contactos opcionales, o recuperar la invitación asociada a la cookie. |
 
-### Mapbox opcional
+### Muro del evento
+
+El muro de texto aparece al final del detalle del anfitrión (`/events/:id`) y en la invitación individual (`/r/:token`). El enlace público de alta (`/j/:joinToken`) lleva al invitado a su invitación tras el registro. Usa el backend con las operaciones de muro sincronizadas en OpenAPI. [Recorridos de validación manual](docs/seguimiento-implementacion.md#ampliación-previa-al-bloque-8--muro-social).
+
+## Mapbox opcional
 
 El mapa usa Geocoding v6 y Static Images directamente. Se carga al pulsar «Ver mapa» y funciona sin instalar paquetes. La página puede mostrar la dirección y las indicaciones y completar sus operaciones aunque el mapa esté desactivado.
 

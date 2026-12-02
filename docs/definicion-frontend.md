@@ -3,10 +3,14 @@
 ## Actores y navegación
 Anfitrión con cuenta y sesión; invitado sin cuenta con enlace personal; persona con enlace público que se registra como invitado sin crear cuenta. Desktop cabecera con navegación del anfitrión, móvil cabecera compacta y navegación inferior. Páginas públicas y autenticación sin navegación privada. Propuesta de rutas Angular en arquitectura-frontend.md; `/r/:token`, `/j/:joinToken`, `/verify-email` y `/reset-password` respetan los enlaces del backend.
 
+El alcance funcional del primer MVP quedó aprobado el 2 de diciembre de 2026. La validación incluye la edición publicada, el muro de texto y los correos transaccionales del backend.
+
 ## F01 Cuenta, acceso y perfil
 - Login correo/contraseña, mostrar error genérico ante 401 de login; conservar correo, no contraseña. Registro nombre, correo, contraseña (mínimo 8 según modelo), zona IANA; confirmar instrucciones de verificación, no asumir sesión. El bypass local backend puede devolver cuenta verificada: respetar respuesta.
 - Usuario sin verificar puede acceder y listar/consultar; bloquear creación y ofrecer reenviar verificación (204 uniforme, sin prometer entrega). Verificar leyendo token del fragmento, quitarlo de URL, POST con CSRF; si ya hay sesión, refrescar `/me`. Reset desde fragmento, nueva contraseña, 200 vacío, login posterior. Recuperación muestra mensaje uniforme para correo existente/no existente. Logout y perfil de solo lectura (nombre, correo, zona y verificación). No hay edición de perfil.
 - Mostrar estados de carga, error y sesión expirada, preservar formulario no secreto cuando sea viable.
+
+Si se abre una ruta protegida sin sesión, la guarda envía a acceso y el inicio de sesión lleva a `/events`. Se puede volver a abrir el enlace original una vez autenticado. La recuperación automática de ese destino es una mejora futura del frontend.
 
 ## F02 Dashboard
 GET listado sin paginación del servidor. Tarjetas de eventos y filtros locales por estado/tipo; indicadores basados en `totalGuests`, `answered`, `pending`, `attending`. No calcular asistentes de DATE_POLL con votos; presentar disponibilidad separada. Estados DRAFT (retomar), PUBLISHED (seguimiento), CANCELLED (lectura), FINISHED (lectura si llega). La transición automática a FINISHED sigue pendiente en el backend. El dashboard conserva el estado informado y muestra las fechas con la precisión disponible. Al ordenar por inicio, las fechas sin hora quedan después de las horas conocidas del mismo día y las consultas quedan al final. No hay borrado de borrador. Fecha por definir no tiene inicio definitivo. Vacío con CTA crear si verificado.
@@ -20,7 +24,7 @@ En invitados se incorporan filas con nombre y correo o teléfono, se pueden corr
 |---|---|---|
 | Fechas | fecha de inicio obligatoria, hora de inicio opcional y fecha/hora de fin opcionales. Sin valores automáticos | 2–10 candidatas distintas por defecto, cada una con fecha obligatoria y hora de inicio opcional. Sin fin |
 | Respuesta | 2–5 opciones libres; por defecto Asisto/No asisto | disponibilidad múltiple o ninguna |
-| Configuración | countsAsAttendance, allowComment=false, allowResponseChange=true por defecto | sin opciones de asistencia ni comentarios de respuesta |
+| Configuración | countsAsAttendance, allowResponseChange=true por defecto | sin opciones de asistencia |
 | Plazo | opcional, no posterior al inicio | obligatorio, sin comparación con inicio inexistente |
 | Tipo | inmutable tras creación | inmutable tras creación |
 
@@ -43,7 +47,7 @@ GET dashboard de evento: totales, opciones, invitados con nombre, estado, canal,
 GET preview antes de mostrar formulario. Nombre obligatorio, email/teléfono opcionales; contacto duplicado se descarta silenciosamente, no desvelar identidad. `alreadyJoined` con `invitationPath` propio permite volver al enlace; `canJoin=false` muestra cierre/cupo según datos disponibles, no inventar motivo. POST 201 redirige a invitationPath validado, cookie HttpOnly gestionada por navegador. 404 genérico para desconocido/revocado/borrador; cancelado/finalizado pueden dar 200 de lectura. No mostrar credenciales online ni votos de otros. Cookie no es garantía de unicidad personal. Anfitrión configura intención DRAFT, enlace nace al publicar; desactivar/recrear genera otro enlace sin eliminar invitados. No editar cupo (sin API).
 
 ## F08 Invitación individual `/r/:token`
-GET personal: saludo y datos permitidos, sin cuenta, diseño primero móvil. FIXED_DATE usa una o varias opciones por ID en una única respuesta; comentario si permitido, máximo 500, email opcional con texto «Opcional. Se guarda con tu respuesta; el organizador no lo ve.»; no afirmar que se enviará correo. Mostrar respuesta propia y edición solo cuando permisos lo permitan. Calendario del endpoint, nunca ICS fabricado; no en cancelado ni DATE_POLL; manejar 409. Mostrar fechas en zona del invitado únicamente para los instantes UTC devueltos. Si falta la hora, mostrar la fecha local con la precisión disponible. El cierre y los permisos corresponden al backend. DATE_POLL muestra candidatas locales con zona del evento y hora opcional; disponibilidad múltiple, o opción explícita «Ninguna de las fechas» excluyente; no preseleccionarla para un invitado pendiente. Enviar IDs y revisión, reconsultar en conflicto. Mostrar mi disponibilidad vigente; no reconstruir votos viejos.
+GET personal: saludo y datos permitidos, sin cuenta, diseño primero móvil. FIXED_DATE usa una o varias opciones por ID en una única respuesta; correo opcional con texto «Opcional. Se guarda con tu respuesta; el organizador no lo ve.»; no afirmar que se enviará correo. Mostrar respuesta propia y edición solo cuando permisos lo permitan. Calendario del endpoint, nunca ICS fabricado; no en cancelado ni DATE_POLL; manejar 409. Mostrar fechas en zona del invitado únicamente para los instantes UTC devueltos. Si falta la hora, mostrar la fecha local con la precisión disponible. El cierre y los permisos corresponden al backend. DATE_POLL muestra candidatas locales con zona del evento y hora opcional; disponibilidad múltiple, o opción explícita «Ninguna de las fechas» excluyente; no preseleccionarla para un invitado pendiente. Enviar IDs y revisión, reconsultar en conflicto. Mostrar mi disponibilidad vigente; no reconstruir votos viejos.
 
 Todos los `FIXED_DATE` admiten una o varias opciones personalizadas sin configuración de modo. Una edición reemplaza la selección completa según los permisos del servidor. La consulta muestra las opciones vigentes y avisa cuando alguna opción guardada ya no existe. El seguimiento muestra todas las selecciones, incluidas las históricas, y distingue personas que respondieron de selecciones. Cada porcentaje usa como base a quienes respondieron y la suma puede superar el 100 %.
 
@@ -55,6 +59,12 @@ La proyección pública incluye el nombre del invitado. El nombre del anfitrión
 
 ## F09 Resultados de consulta
 Solo cuando GET personal incluya `pollResults`. Vista inicial comparativa aprobada, matriz de nombres y candidatas con totales por fecha, alternativa por fecha. Paginación de columnas adaptable (2/3/5/10 como referencia v6) sin desbordar; mantener identidad de fechas por ID. `answered=false` pendiente; `answered=true` + [] ninguna; marcar disponibilidad sin confundir ambos. Usar revisión de servidor y nombres (pueden repetirse), nunca inventar IDs de votantes. No exponer votos en alta pública ni en FIXED_DATE. No anticipar cierre por reloj local o por haber respondido todos: el plazo es inclusivo y el aviso anticipado no cierra. No acción de elección definitiva.
+
+## F10 Muro del evento
+
+El anfitrión accede desde el detalle y el invitado desde su enlace individual. El muro funciona durante el borrador para su anfitrión, en publicado y finalizado para los participantes y en modo de consulta tras cancelar. Los permisos proceden de `canPost` y `canDelete`. Las publicaciones son independientes de las respuestas y la inscripción. El visitante del enlace de alta accede al muro desde su invitación individual una vez inscrito.
+
+El muro presenta texto plano, autor, tipo, fecha, páginas por cursor y actualización manual. Publicar acepta hasta 500 puntos de código Unicode. El anfitrión puede moderar y el invitado puede eliminar lo propio cuando el servidor lo permite. El correo opcional permanece en la respuesta de fecha definida.
 
 ## Estados transversales
 Carga, vacío, error recuperable, no encontrado genérico, sin permisos, conflicto, guardado pendiente, éxito y confirmación irreversible; no perder datos al alternar tema ni durante un error recuperable. Formularios con errores junto a control, foco en error, resumen de lote y bloqueo de doble submit. Los controles de demo nunca se implementan en producción.

@@ -1,6 +1,6 @@
 # Plan incremental de implementación
 
-Propuesta de secuencia; no fechas ni estimaciones comprometidas. Mantener rama de trabajo frontend independiente y coordinación con sesión backend si se detecta un cambio necesario. No modificar backend en esta sesión.
+Alcance funcional del primer MVP cerrado el 2 de diciembre de 2026. La tabla conserva la secuencia aprobada. Cualquier ampliación o el inicio del bloque 8 requiere autorización expresa.
 
 | Rebanada | Entregable | Verificación mínima |
 |---|---|---|
@@ -12,7 +12,8 @@ Propuesta de secuencia; no fechas ni estimaciones comprometidas. Mantener rama d
 | 5 Gestión | Datos, opciones/candidatas, plazos, invitados, cancelación, enlace público | A16–A23, A30 |
 | 6 Convocatoria y seguimiento | Email y WhatsApp asistido, copia, cuotas y comparativas previas al detalle para ambos tipos de evento | A24–A27, A39 |
 | 7 Invitación y alta pública | Alta por cookie, respuesta múltiple FIXED_DATE, DATE_POLL, resultados, calendario ICS, sala y mapa bajo demanda. Mapbox Geocoding v6 temporal y Static Images mediante adaptador, con token público opcional | A28–A38, A04, A44 y A46. Disponibilidad basada en los indicadores de la API |
-| 8 Endurecimiento | Errores, privacidad, responsive, integración real, regresión visual | A01–A44, bloqueadores revisados |
+| Ampliaciones previas al bloque 8 | Edición de eventos publicados y muro de texto | A47–A50. Validación funcional y visual aprobada |
+| 8 Endurecimiento | Errores, privacidad, responsive, integración real, regresión visual | Pendiente de autorización. Revisar criterios vigentes y bloqueadores de despliegue |
 
 ## Validación por rebanada
 
@@ -21,6 +22,6 @@ Propuesta de secuencia; no fechas ni estimaciones comprometidas. Mantener rama d
 - El titular comprueba manualmente la fidelidad a v6, accesibilidad, responsive, navegación y recorridos funcionales. En los bloques que consumen API, valida la integración real cuando el backend esté operativo.
 - La configuración y las pruebas de Playwright quedan disponibles para uso futuro opcional. La aceptación de cada bloque requiere la revisión manual y la aprobación expresa del titular antes de avanzar.
 
-Mantener el alcance del MVP. La landing, el muro social, la elección de fecha definitiva, la edición del perfil y los importadores quedan fuera del plan.
+La landing, la elección de fecha definitiva, la edición del perfil y los importadores quedan fuera del alcance cerrado. Las [mejoras futuras](seguimiento-implementacion.md#mejoras-futuras) quedan registradas para priorización posterior.
 
-Antes de despliegue, confirmar infraestructura mismo origen, configuración cookies/CORS, no-referrer, TLS, Mailjet y todos los bloqueadores del plan backend. La configuración cartográfica se revisará en el bloque 7. El proceso de creación prescinde de proveedores de mapas.
+Antes de despliegue, confirmar infraestructura mismo origen, configuración cookies/CORS, no-referrer, TLS, Mailjet y todos los bloqueadores del plan backend. La configuración cartográfica opcional se validó en el bloque 7. El proceso de creación prescinde de proveedores de mapas.

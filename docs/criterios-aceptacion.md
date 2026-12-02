@@ -1,6 +1,6 @@
 # Criterios de aceptación verificables
 
-Registrar por separado la evidencia técnica automatizada y la revisión manual. Los criterios conservan el resultado esperado de cada recorrido. Marcar como pendiente cualquier comprobación sin ejecutar. Usar fixtures ficticios y omitir tokens reales de los reportes.
+Registrar por separado la evidencia técnica automatizada y la revisión manual. Los criterios conservan el resultado esperado de cada recorrido. Marcar como pendiente cualquier comprobación sin ejecutar. Usar fixtures ficticios y omitir tokens reales de los reportes. El titular aprobó el alcance funcional del primer MVP, incluidas las ampliaciones de edición publicada y muro social. La validación real de los correos transaccionales está registrada en la [referencia del backend](backend-reference/correos-transaccionales.md).
 
 | ID | Caso | Resultado esperado |
 |---|---|---|
@@ -34,7 +34,7 @@ Registrar por separado la evidencia técnica automatizada y la revisión manual.
 | A28 | Alta pública, nombre sin contacto y contacto duplicado | 201 redirige a invitación propia, cookie enviada; no revelar otros titulares |
 | A29 | alreadyJoined, cerrado, revocado, cupo agotado | CTA propia cuando proceda; no alta si canJoin=false; 404 genérico, 409 recuperable |
 | A30 | Desactivar y reactivar enlace público | Confirmar revocación. Copiar el enlace publicado devuelto por el servidor, mostrando total inscrito y cupo de lectura. Reactivar genera un enlace nuevo y conserva los invitados previos. |
-| A31 | FIXED_DATE invitado nuevo, respuesta y edición | Una o varias opciones por ID, contador, guardado bloqueado con selección vacía, comentario permitido ≤500, correo opcional privado y permisos de API respetados. |
+| A31 | FIXED_DATE invitado nuevo, respuesta y edición | Una o varias opciones por ID, contador, guardado bloqueado con selección vacía, correo opcional privado y permisos de API respetados. |
 | A32 | FIXED_DATE cerrado/cancelado/404 | Lectura o error seguro; sin respuestas ajenas, sin acción de escritura |
 | A33 | DATE_POLL pendiente, múltiple y ninguna explícita | No preselección; enviar IDs/revisión; [] válido solo tras elección explícita; distinguir pendiente |
 | A34 | GET personal antes/al plazo y después | Comparativa solo si pollResults presente; no anticipar por reloj; PUT no muestra votos |
@@ -52,6 +52,8 @@ Registrar por separado la evidencia técnica automatizada y la revisión manual.
 | A46 | Selección múltiple FIXED_DATE y seguimiento | Aceptar una o varias opciones en una única respuesta, recuperar todas al volver, editar según permiso y conservar respuestas históricas. Mostrar las etiquetas elegidas por invitado, el recuento de personas y el de selecciones. El porcentaje de cada opción usa como base a quienes respondieron y la suma puede superar el 100 %. Los flujos DATE_POLL conservan su semántica. |
 | A47 | Editar evento publicado | Acción desde detalle y gestión, formulario único, tipo y modalidad de solo lectura y retorno al detalle. Cambiar datos generales, lugar o conexión conserva temporalidad y respuestas. Cambiar horario FIXED_DATE respeta valores parciales, zona y semántica del plazo. |
 | A48 | Confirmar borrado y revisar horario cambiante | Mostrar contador solo ante 409 de confirmación, conservar borrador local al cancelar y reenviar el mismo cuerpo con confirmación expresa. Invitación FIXED_DATE envía la versión vista y ante STALE_SCHEDULE recarga sin reenvío. DATE_POLL conserva su ronda en la edición general. |
+| A49 | Lectura, publicación y moderación del muro | GET y POST según contexto, DELETE confirmado y solo con permiso, autor y fecha visibles, comentarios en texto plano, 500 puntos de código Unicode, paginación opaca y actualización manual. |
+| A50 | Idempotencia y permisos del muro | 200/201 sin duplicar, clave estable para el mismo reintento, 429 con Retry-After y borrador conservado. DRAFT solo para anfitrión, PUBLISHED y FINISHED activos, CANCELLED de consulta. Alta pública sin muro hasta llegar a la invitación individual. |
 
 ## Cierre
 

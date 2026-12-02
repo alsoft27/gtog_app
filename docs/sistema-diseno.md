@@ -61,5 +61,11 @@ Fecha definida usa el texto «Selecciona todas las opciones que correspondan» y
 
 La edición de un publicado reutiliza los campos de creación en una sola pantalla. El diálogo «Cambiar planificación del evento» muestra el total de respuestas afectadas y explica el borrado y los datos que se conservan. Cancelar devuelve al formulario con los cambios introducidos. El detalle muestra la confirmación de guardado y consulta los datos vigentes.
 
+El muro ocupa una sección compacta bajo los datos y acciones principales. Usa avatar con iniciales, etiqueta «Anfitrión», marca temporal y texto plano con saltos de línea. La publicación y el borrado muestran avisos accesibles. El borrado se confirma en diálogo y actualizar vuelve a la primera página. Los controles se adaptan a móvil y a ambos temas.
+
+### Correos transaccionales
+
+El backend mantiene las plantillas GTog Fresh validadas, con logo oficial, versión HTML y alternativa de texto plano. La aplicación Angular conserva su tema y tipografía locales. [Referencia de diseño y validación de los correos](backend-reference/correos-transaccionales.md).
+
 ## Accesibilidad propuesta como requisito de entrega
 WCAG 2.2 AA como objetivo de pruebas (no se certifica el HTML). Contraste, navegación por teclado, foco al abrir/cerrar diálogo, nombres accesibles, aria-live para cambios relevantes, estados con texto no solo color, tabla con encabezados y alternativas, zoom 200%, reduced motion. El titular revisa manualmente 320/375/768/1280 px en Chrome y Edge. Las diferencias visuales respecto de v6 deben justificarse por accesibilidad o contrato y validarse con el usuario.

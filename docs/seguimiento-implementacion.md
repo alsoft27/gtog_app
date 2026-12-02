@@ -1,5 +1,7 @@
 # Seguimiento de implementación de GTog
 
+El titular aprobó y cerró el alcance funcional del primer MVP el 2 de diciembre de 2026. La aprobación incluye los bloques 1–7, la edición de eventos publicados, el muro social y los correos transaccionales del backend. El bloque 8 y el despliegue quedan fuera de este cierre.
+
 ## Bloques
 
 | Bloque | Estado | Evidencia y siguiente validación |
@@ -7,12 +9,14 @@
 | 0 · Descubrimiento | Completado | Contrato de 36 operaciones identificado y contrastado con el repositorio backend. Arquitectura y plan de pruebas aprobados. |
 | 1 · Inicialización y fundaciones visuales | Cerrado y aprobado | Builds de producción y visual correctos, ocho pruebas unitarias en verde y validación visual manual aprobada expresamente por el titular. |
 | 2 · Cuenta | Cerrado y aprobado | Builds correctos y 30 pruebas unitarias en verde. El titular completó la validación funcional y visual y aprobó el resultado. |
-| 3 · Dashboard y detalle | Cerrado y aprobado | Builds correctos y 42 pruebas unitarias en verde. El titular aprobó la revisión manual. Las tarjetas, los filtros y el detalle con eventos reales se comprobarán durante la validación del bloque 4. |
+| 3 · Dashboard y detalle | Cerrado y aprobado | Builds correctos y 42 pruebas unitarias en verde. El titular aprobó la revisión manual. La revisión con eventos reales quedó incluida en la validación de creación. |
 | 4 · Creación | Cerrado y aprobado por el titular | Validación funcional y visual completa. Implementación consolidada en `59e1007`. Builds de producción y visual, tipado y 82 pruebas unitarias correctos. |
 | 5 · Gestión | Cerrado y aprobado por el titular | Validación funcional y visual completa. Builds de producción y visual, tipado y 91 pruebas unitarias correctos. |
 | 6 · Invitaciones y seguimiento | Cerrado y aprobado por el titular | Validación funcional y visual completa, incluidos el rediseño de convocatoria y la unificación de listados. Consolidado en `cbbfc5a`. |
 | 7 · Experiencia del invitado | Cerrado y aprobado por el titular | Validación funcional y visual completa, incluida la integración real de Mapbox, el marcador y el zoom. |
-| Ampliación · Edición de eventos publicados | Cerrada y aprobada por el titular | Validación funcional y visual completa del editor, la confirmación de borrado y la gestión de la versión del horario en la invitación. |
+| Ampliación · Edición de eventos publicados | Cerrada y aprobada por el titular | Validación funcional y visual completa del editor, la confirmación de borrado y la gestión de la versión del horario en la invitación. Consolidada en `725f77d`. |
+| Ampliación · Muro social | Cerrada y aprobada por el titular | Validación funcional y visual del muro privado y público. |
+| Correos transaccionales | Cerrados y aprobados por el titular | Envíos reales verificados. [Referencia del backend](backend-reference/correos-transaccionales.md). |
 | 8 | Pendiente | Requiere autorización expresa de inicio. |
 
 ## Decisiones vigentes
@@ -381,7 +385,7 @@ Se sincronizaron OpenAPI, la definición funcional, los casos de uso, los modelo
 
 La verificación técnica incluye las compilaciones de producción, desarrollo y visual, los tres chequeos de tipos y 164 pruebas unitarias en 19 archivos. También se verificaron ambas copias de OpenAPI, las referencias del backend, 22 sumas SHA-256 y `git diff --check`. Los recorridos HTTP automatizados usan dobles.
 
-El titular completó la validación funcional y visual y aprobó definitivamente la ampliación. El muro social y el bloque 8 quedan pendientes de autorización expresa.
+El titular completó la validación funcional y visual y aprobó definitivamente la ampliación. El bloque 8 queda pendiente de autorización expresa.
 
 ### Validación manual
 
@@ -390,3 +394,42 @@ El titular completó la validación funcional y visual y aprobó definitivamente
 3. Reprograma un FIXED_DATE con fecha anterior al momento actual. Prueba fecha sin hora, medianoche y eliminación del fin. Guarda primero con plazo intacto y después con un plazo nuevo o quitándolo expresamente. Si el plazo queda después del nuevo inicio, corrígelo desde el mismo formulario.
 4. Con respuestas registradas, cancela el aviso y comprueba que los campos siguen intactos. Vuelve a guardar y confirma. Revisa el detalle, las estadísticas y el seguimiento de invitados, enlaces e historial de envíos. Añade después una opción de respuesta y comprueba que se conservan las respuestas vigentes.
 5. Deja una invitación personal abierta antes de reprogramar. Intenta responder desde esa vista y comprueba el aviso, el nuevo horario, el botón desactivado sin nueva selección y el envío con la versión actual. Revisa el diálogo y el aviso con teclado, en ambos temas y en móvil.
+
+## Ampliación previa al bloque 8 · Muro social
+
+**Estado.** Cerrado y aprobado. El titular completó la validación funcional y visual con el backend.
+
+- Se sincronizaron íntegramente las dos copias de OpenAPI, la definición funcional, los casos de uso, los modelos de evento e invitado, el nuevo modelo de comentario y el plan de iteración 1. Se contrastaron las operaciones con `rest-api-wall.http` y la política y normalización del backend.
+- `EventWall` comparte consulta, publicación y eliminación entre `/events/:id` y `/r/:token`. `EventWallApi` usa sesión y CSRF para el anfitrión y token individual para el invitado. `EventComment` reutiliza el avatar con iniciales y presenta autor, fecha y hora, etiqueta de anfitrión y texto plano. El alta pública sigue llevando al enlace individual.
+- El backend otorga los permisos con `canPost` y `canDelete`. El anfitrión puede usar el muro en borrador. En publicado y finalizado está disponible para los participantes autorizados y, en cancelado, para consulta. Los fallos del muro mantienen utilizables los recorridos del evento.
+- Cada publicación lógica usa un UUID. Un reintento manual con el mismo texto conserva la clave y la respuesta 200 de repetición se reconcilia con los comentarios cargados. El 429 conserva el borrador y aplica el `Retry-After` del servidor. La consulta pagina con el cursor opaco y la actualización manual vuelve a la primera página. El diálogo de borrado conserva el comentario hasta la confirmación de la API.
+- Se retiraron el interruptor `allowComment` y el campo `comment` de la respuesta en modelos, formularios y fixtures afectados. Se mantienen el correo opcional, las selecciones múltiples FIXED_DATE y la disponibilidad DATE_POLL.
+
+**Verificación técnica.** Pasaron las compilaciones de producción, desarrollo y configuración visual, los tres chequeos de tipos y las 177 pruebas unitarias en 20 archivos, incluidas las 164 de referencia con sus expectativas actualizadas. Las dos copias de OpenAPI y las referencias coinciden byte a byte con el backend. Se verificaron las 42 operaciones y las referencias del contrato, los 23 hashes SHA-256 y `git diff --check`. Los recorridos HTTP automatizados usan dobles y la compilación visual comprueba la configuración de revisión.
+
+### Validación manual del muro
+
+1. Arranca el frontend con `npm start` y el backend actualizado. Abre un borrador como anfitrión, publica un comentario y verifica que se etiqueta «Anfitrión» y que las acciones habituales del detalle siguen disponibles.
+2. En un evento publicado, abre una invitación individual sin sesión y publica con saltos de línea, emojis y texto parecido a HTML. Comprueba iniciales, nombre, hora y texto literal. Prueba 500 y 501 puntos de código. Repite con una respuesta ya registrada y con el plazo vencido.
+3. En el enlace público de alta, comprueba que el muro aparece al llegar a la invitación individual tras el registro o la recuperación. Abre un enlace individual revocado para verificar el tratamiento de acceso.
+4. Si el primer POST queda en resultado incierto, reintenta el mismo texto y comprueba la misma cabecera `Idempotency-Key` y un único comentario. Modifica el texto para comprobar que se genera otra clave. Si la API devuelve 429, comprueba que conserva el borrador y permite volver a intentar cuando transcurre `Retry-After`.
+5. Con más de 20 comentarios, pulsa «Ver comentarios anteriores» y comprueba la continuidad, el orden y la ausencia de duplicados. Pulsa «Actualizar comentarios» para volver a la primera página. Cancela un borrado y después confírmalo. Comprueba el borrado propio desde la invitación y la moderación desde el detalle.
+6. Comprueba un evento finalizado disponible en el entorno y cancela otro publicado. El muro finalizado acepta publicaciones cuando la API lo autoriza. El cancelado conserva los comentarios y muestra el aviso de consulta. Si la cancelación sucede con otro muro abierto, comprueba que la siguiente mutación rechazada refresca los permisos.
+7. Revisa los recorridos de creación, edición, respuesta y seguimiento de ambos tipos. Comprueba que se han retirado los comentarios asociados a respuestas y que el correo opcional y las candidatas con hora opcional siguen funcionando. Valida en claro y oscuro, en móvil y escritorio y con teclado, incluido el foco del diálogo y sus mensajes.
+
+## Cierre funcional del primer MVP · 2 de diciembre de 2026
+
+- El titular aprobó definitivamente el alcance funcional. La edición de eventos publicados, el muro social y los correos transaccionales quedan aprobados junto con los bloques 1–7.
+- En la revisión local, el backend estaba limpio en `8830216` («feat: implementar correos transaccionales con identidad GTog Fresh») y alineado con su referencia local `origin/main`. El commit `1c88c7d` consolidó allí el muro. Su plan registra 1.319 pruebas satisfactorias tras los cambios de correo. El frontend mantuvo las 42 operaciones sin cambios contractuales en este cierre.
+- Se actualizaron la definición funcional, los casos de uso, los modelos de invitado y usuario y el plan de iteración. Se incorporó el inventario de correos transaccionales. Los modelos de evento y comentario y ambas copias de OpenAPI coincidían ya con los originales. Las referencias quedaron verificadas byte a byte.
+- Pasaron las compilaciones de producción, desarrollo y configuración visual, los tres chequeos de tipos y las 177 pruebas unitarias en 20 archivos. Pasaron las 42 operaciones y las 367 referencias internas de OpenAPI, los 24 hashes SHA-256 y `git diff --check`. La aprobación visual y funcional y los envíos reales corresponden a la validación del titular.
+- El bloque 8 queda pendiente de autorización. Los [bloqueadores de despliegue público](backend-reference/plan-iteracion-1.md#7-bloqueadores-de-despliegue-público) siguen separados del cierre funcional.
+
+### Mejoras futuras
+
+| Mejora | Alcance |
+|---|---|
+| Recuperar el destino original al iniciar sesión | Frontend. Continuar hacia la ruta protegida solicitada, por ejemplo el seguimiento abierto desde «Ver resultados» de un correo. Hoy el inicio de sesión lleva a `/events`; una vez autenticado, se puede reabrir el enlace original. Mejora aplazada y no bloqueante para el MVP. |
+| Rechazar la contraseña actual al restablecerla | Backend. Validar cuando se solicite este cambio. |
+| Incorporar logotipos oficiales de plataformas online | Frontend. Usar recursos autorizados mediante el mecanismo centralizado existente. |
+| Transición automática de eventos a `FINISHED` | Backend. El frontend sigue mostrando el estado que recibe. |

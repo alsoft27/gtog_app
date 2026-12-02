@@ -43,7 +43,13 @@ describe('host event routes', () => {
     harness = await RouterTestingHarness.create();
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    // Unrelated route scenarios still mount the independent wall.
+    for (const request of http.match((req) => req.method === 'GET' && /^\/api\/events\/[^/]+\/comments$/.test(req.url))) {
+      if (!request.cancelled) request.flush({ items: [], canPost: true, nextCursor: null });
+    }
+    http.verify();
+  });
 
   async function go(path: string, account = verified) {
     const navigation = harness.navigateByUrl(path);
@@ -238,6 +244,18 @@ describe('host event routes', () => {
     expect(current().textContent).toContain('Inscripción pública cerrada');
     expect(current().querySelector('a[href="/events/consulta/manage"]')).toBeNull();
     http.expectNone('/api/events/consulta/public-invitation');
+  });
+
+  it('keeps the host actions available if the draft wall cannot load', async () => {
+    await go('/events/consulta');
+    http.expectOne('/api/events/consulta').flush({ ...pollDetail, status: 'DRAFT' });
+    http.expectOne('/api/events/consulta/guests').flush([]);
+    harness.detectChanges();
+    http.expectOne({ method: 'GET', url: '/api/events/consulta/comments' })
+      .flush({}, { status: 500, statusText: 'Error' });
+    harness.detectChanges();
+    expect(current().querySelector('gtog-event-wall')?.textContent).toContain('No se pudo cargar el muro');
+    expect(current().textContent).toContain('Continuar borrador');
   });
 
   it('treats own missing or inaccessible detail as a generic 404', async () => {

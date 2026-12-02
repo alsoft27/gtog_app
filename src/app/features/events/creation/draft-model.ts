@@ -28,7 +28,6 @@ export interface SetupValue {
   endDate: string;
   endTime: string;
   deadline: string;
-  allowComment: boolean;
   allowResponseChange: boolean;
 }
 export interface AnswerOption { id: string; label: string; countsAsAttendance: boolean }
@@ -47,7 +46,6 @@ interface DraftFields {
   endDate?: string;
   endTime?: string;
   responseDeadline: string | null;
-  allowComment?: boolean;
   allowResponseChange: boolean;
   venue?: { placeName: string; address: string; latitude?: number; longitude?: number; placeId?: string; directions?: string };
   onlineAccess?: {
@@ -132,7 +130,6 @@ function setupFields(value: SetupValue, savedVenue?: EventResponse['venue']): Dr
   }
   return {
     ...fields, startDate, ...(startTime && { startTime }), ...(endDate && { endDate }), ...(endTime && { endTime }),
-    allowComment: value.allowComment,
   };
 }
 
@@ -163,12 +160,12 @@ export function publishedChange(value: SetupValue, original: SetupValue, event: 
     endTime: keepTimeNotation(value.endTime, original.endTime),
   }, event.venue);
   if (typeof fields === 'string') return fields;
-  const { venue, onlineAccess, responseDeadline, allowComment, allowResponseChange, ...general } = fields;
+  const { venue, onlineAccess, responseDeadline, allowResponseChange, ...general } = fields;
   const baseline = setupFields(original, event.venue);
   const venueChanged = !!venue && (typeof baseline === 'string' || JSON.stringify(venue) !== JSON.stringify(baseline.venue));
   const onlineChanged = !!onlineAccess && (typeof baseline === 'string' || JSON.stringify(onlineAccess) !== JSON.stringify(baseline.onlineAccess));
   const deadlineChanged = !poll && localDateTime(value.deadline) !== localDateTime(original.deadline);
-  const policyChanged = !poll && (allowComment !== original.allowComment || allowResponseChange !== original.allowResponseChange);
+  const policyChanged = !poll && allowResponseChange !== original.allowResponseChange;
   const generalChanged = general.title !== original.title.trim() || general.description !== original.description.trim() ||
     general.timeZone !== original.timeZone || (general.startDate ?? '') !== original.startDate ||
     (general.startTime ?? '') !== original.startTime || (general.endDate ?? '') !== original.endDate || (general.endTime ?? '') !== original.endTime;
@@ -183,7 +180,6 @@ export function publishedChange(value: SetupValue, original: SetupValue, event: 
     description: value.description === original.description ? event.description ?? undefined : general.description,
     ...(venueChanged && { venue }), ...(onlineChanged && { onlineAccess }),
     ...(deadlineChanged && { responseDeadline }),
-    ...(!poll && allowComment !== original.allowComment && { allowComment }),
     ...(!poll && allowResponseChange !== original.allowResponseChange && { allowResponseChange }),
   } };
 }
