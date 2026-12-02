@@ -19,7 +19,7 @@ Registrar por separado la evidencia técnica automatizada y la revisión manual.
 | A13 | Borrador + lote fallido y reintento | ID conservado, lote atómico, errors[index,code] ligado a fila; reintento no duplica |
 | A14 | Volver atrás, editar, retomar borrador | IDs conservados, no POST de evento repetido; tipo no convertible |
 | A15 | Revisar y publicar | Vista previa de ambos tipos con modalidad, precisión temporal, ubicación o conexión, opciones o candidatas y plazo. Invitados persistidos con contador, iniciales, contactos, estado vacío y expansión desde cinco. Si la inscripción está habilitada, mostrar el cupo del servidor y presentar el enlace tras publicar. Navegar a edición conservando los datos. POST publish separado y estado de error. |
-| A16 | Editar general PUBLISHED o CANCELLED | Bloqueado; 409 si carrera, recargar |
+| A16 | Editar datos generales según el estado del evento | DRAFT permite retomar la edición. PUBLISHED permite la edición descrita en A47 y A48. CANCELLED queda en lectura. Ante un 409 por un cambio de estado concurrente, recargar. |
 | A17 | Opciones usadas en evento publicado | No eliminar ni cambiar countsAsAttendance de usadas; preservar ids y manejar conflicto |
 | A18 | Candidatas cambio real vs reordenar | Confirmación si invalida; pollRevision correcto; cambio deja votos anteriores fuera, reorder conserva |
 | A19 | Revisión obsoleta o candidata eliminada | 409, recarga y selección revisada por usuario, sin reenvío automático |

@@ -15,6 +15,7 @@ Todas las rutas siguientes son relativas a la raíz del repositorio.
 - [Arquitectura frontend](docs/arquitectura-frontend.md) y [auditoría del prototipo](docs/auditoria-prototipo.md).
 - [Criterios de aceptación](docs/criterios-aceptacion.md), [plan incremental](docs/plan-implementacion.md) y [seguimiento de implementación](docs/seguimiento-implementacion.md).
 - [Plan del backend](docs/backend-reference/plan-iteracion-1.md) para restricciones y bloqueadores de despliegue.
+- [Correos transaccionales del backend](docs/backend-reference/correos-transaccionales.md) para el inventario de mensajes, sus rutas de destino y la validación con envíos reales.
 
 OpenAPI gobierna el contrato HTTP; los modelos y casos de uso gobiernan las reglas de negocio; el prototipo v6 y el sistema de diseño gobiernan la presentación. Si existen discrepancias, documentarlas y consultar al usuario antes de resolverlas mediante cambios de contrato, alcance o diseño. No deducir reglas de negocio de la lógica simulada.
 
@@ -56,6 +57,7 @@ El backend es la fuente de verdad del contrato API y de las reglas de negocio.
 ## Gestión de commits
 
 - Al terminar un bloque, completar la validación técnica y dejarlo pendiente de validación funcional y visual del titular. No hacer commits de forma automática.
+- El titular puede autorizar la consolidación de cambios aprobados como parte de un cierre. El inicio de un nuevo bloque requiere su propia autorización.
 - Cuando el titular apruebe un bloque y autorice el siguiente, hacer el commit del bloque aprobado antes de empezar cambios del nuevo bloque.
 - Antes de cada commit, revisar `git status` y `git diff`, incluido el contenido preparado. Excluir credenciales, secretos, dependencias instaladas, artefactos de compilación, cachés, archivos temporales y cambios ajenos al desarrollo aprobado.
 - Mantener cada bloque en un commit separado. Usar Conventional Commits con mensajes descriptivos en español.

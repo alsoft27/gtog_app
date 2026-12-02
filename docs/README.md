@@ -15,6 +15,12 @@ Diseño global v6 e Inter aprobados como referencia definitiva. El paquete vive 
 - Comportamiento: `definicion-frontend.md` y `integracion-api.md`, derivados del contrato y de los modelos.
 - Si hay contradicción entre fuentes, contrastar con el backend y sus tests; documentar el hallazgo y consultar antes de cambiar contrato o diseño. No implementar literalmente las simulaciones de JS.
 
+## Referencias del backend
+
+La revisión de cierre usa el commit `88302166e0c75dd7b8eeb518fc83c2f96df489e2` del repositorio `../gtog`. Los nueve archivos versionados en su directorio `docs/` tienen una copia exacta en `backend-reference/`. El contrato también se conserva en `openapi.json`. El inventario de correos transaccionales forma parte de esas referencias y recoge los destinos de los enlaces hacia Angular.
+
+El manifiesto SHA-256 cubre los archivos versionados del paquete `docs/`, incluido el seguimiento, y excluye el propio manifiesto. La revisión de sincronización compara también las copias con sus originales en el backend.
+
 ## Contenido
 
 | Archivo | Propósito |

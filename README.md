@@ -34,6 +34,8 @@ git diff --check
 
 El análisis estático revisa el código, la configuración y los recursos. Vitest ejecuta las pruebas unitarias en Node con un DOM simulado. El build de producción se escribe en `dist/gtog/browser/`. La compilación visual comprueba por separado los escenarios de revisión y se escribe en `dist/gtog-visual/`.
 
+El paquete de implementación identifica la revisión del backend usada para comparar ambas copias de OpenAPI y las referencias documentales. El seguimiento recoge la evidencia del cierre y el inventario de mejoras futuras, incluida la recuperación de la ruta protegida tras iniciar sesión. [Origen de las referencias](docs/README.md#referencias-del-backend) · [Mejoras futuras](docs/seguimiento-implementacion.md#mejoras-futuras)
+
 ## Revisión manual del bloque 1
 
 Para volver a consultar los escenarios visuales aislados del bloque 1, ejecuta este comando desde la raíz.

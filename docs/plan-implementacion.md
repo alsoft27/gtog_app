@@ -1,6 +1,6 @@
 # Plan incremental de implementación
 
-Alcance funcional del primer MVP cerrado el 2 de diciembre de 2026. La tabla conserva la secuencia aprobada. Cualquier ampliación o el inicio del bloque 8 requiere autorización expresa.
+Alcance funcional del primer MVP cerrado el 2 de diciembre de 2026. El titular aprobó los bloques 1–7, la edición de eventos publicados, el muro social y los envíos reales de correos transaccionales. Cualquier ampliación o el inicio del bloque 8 requiere autorización expresa. [Evidencia del cierre](seguimiento-implementacion.md#cierre-funcional-del-primer-mvp--2-de-diciembre-de-2026)
 
 | Rebanada | Entregable | Verificación mínima |
 |---|---|---|

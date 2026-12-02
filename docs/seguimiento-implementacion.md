@@ -425,6 +425,12 @@ El titular completó la validación funcional y visual y aprobó definitivamente
 - Pasaron las compilaciones de producción, desarrollo y configuración visual, los tres chequeos de tipos y las 177 pruebas unitarias en 20 archivos. Pasaron las 42 operaciones y las 367 referencias internas de OpenAPI, los 24 hashes SHA-256 y `git diff --check`. La aprobación visual y funcional y los envíos reales corresponden a la validación del titular.
 - El bloque 8 queda pendiente de autorización. Los [bloqueadores de despliegue público](backend-reference/plan-iteracion-1.md#7-bloqueadores-de-despliegue-público) siguen separados del cierre funcional.
 
+### Verificación de consolidación
+
+- La edición de publicados y el muro ya estaban consolidados en `725f77d` y `01b34e1`. Al comenzar la revisión, el frontend y el backend tenían el árbol limpio y coincidían con sus referencias locales `origin/main`.
+- Los nueve archivos versionados en `../gtog/docs/` coincidieron byte a byte con la revisión de backend `8830216` y con `backend-reference/`. La segunda copia de OpenAPI también coincidió. No había nuevas referencias que incorporar. Se corrigió el criterio A16 para reflejar la edición de publicados aprobada.
+- Con Node.js 26.13.1 y npm 11.20.0 pasaron las tres compilaciones, los chequeos de tipos de aplicación, configuración visual y pruebas, y las 177 pruebas unitarias en 20 archivos. La comprobación de OpenAPI 3.1.0 contrastó las 42 operaciones con la guía y resolvió las 367 referencias internas. El manifiesto regenerado cubre 25 archivos, incluido este seguimiento.
+
 ### Mejoras futuras
 
 | Mejora | Alcance |
