@@ -35,6 +35,18 @@
     </div>
   </ng-template>
 
+  <ng-template #passwordFields>
+    <gtog-password-field fieldId="new-password" label="Nueva contraseña"
+                         [control]="newPassword" [invalid]="passwordError(newPassword)" />
+    <gtog-password-field fieldId="repeat-password" label="Repite la contraseña"
+                         [control]="repeatPassword" [invalid]="repeatError()" />
+    <p class="small">{{ passwordLimits }}</p>
+  </ng-template>
+
+  <ng-template #resendLink>
+    <a class="text-link" routerLink="/resend-verification">Solicitar otro enlace de activación</a>
+  </ng-template>
+
   @switch (view()) {
     @case ('login') {
       <form novalidate [attr.aria-busy]="pending()" (submit)="$event.preventDefault(); submit()">
@@ -47,6 +59,7 @@
         <button class="primary" type="submit" [disabled]="pending()">Iniciar sesión</button>
       </form>
       <div class="bottom">¿Todavía no tienes cuenta? <a class="text-link" routerLink="/register">Crear cuenta</a></div>
+      <div class="bottom"><ng-container [ngTemplateOutlet]="resendLink" /></div>
     }
     @case ('register') {
       <form novalidate [attr.aria-busy]="pending()" (submit)="$event.preventDefault(); submit()">
@@ -61,27 +74,24 @@
           }
         </div>
         <ng-container [ngTemplateOutlet]="emailField" />
-        <gtog-password-field fieldId="new-password" label="Contraseña"
-                             [control]="newPassword" [invalid]="passwordError(newPassword)" />
-        <p class="small">Al menos 8 caracteres.</p>
-        <div class="field">
-          <label for="zone">Zona horaria</label>
-          <select id="zone" [formControl]="zone" required>
-            @for (timeZone of timeZones; track timeZone) {
-              <option [value]="timeZone">{{ timeZone }}</option>
-            }
-          </select>
-        </div>
         <button class="primary" type="submit" [disabled]="pending()">Crear cuenta</button>
       </form>
       <div class="bottom">¿Ya tienes cuenta? <a class="text-link" routerLink="/login">Iniciar sesión</a></div>
+      <div class="bottom"><ng-container [ngTemplateOutlet]="resendLink" /></div>
     }
     @case ('registered') {
-      <p class="notice" role="status">Hemos solicitado el correo de verificación. Abre el enlace que recibas para verificar tu cuenta.</p>
       <a class="primary action-link" routerLink="/login">Ir a iniciar sesión</a>
+      <div class="bottom"><ng-container [ngTemplateOutlet]="resendLink" /></div>
     }
-    @case ('registeredVerified') {
-      <a class="primary action-link" routerLink="/login">Ir a iniciar sesión</a>
+    @case ('resend') {
+      <form novalidate [attr.aria-busy]="pending()" (submit)="$event.preventDefault(); submit()">
+        <ng-container [ngTemplateOutlet]="emailField" />
+        <button class="primary" type="submit" [disabled]="pending()">Solicitar enlace</button>
+      </form>
+      <div class="bottom"><a class="text-link" routerLink="/login">Volver al inicio de sesión</a></div>
+    }
+    @case ('resendDone') {
+      <a class="primary action-link" routerLink="/login">Volver al inicio de sesión</a>
     }
     @case ('forgot') {
       <form novalidate [attr.aria-busy]="pending()" (submit)="$event.preventDefault(); submit()">
@@ -94,32 +104,21 @@
       <a class="primary action-link" routerLink="/login">Volver al inicio de sesión</a>
     }
     @case ('verify') {
-      <button class="primary" type="button" [disabled]="pending()" (click)="submit()">Verificar mi correo</button>
+      <form novalidate [attr.aria-busy]="pending()" (submit)="$event.preventDefault(); submit()">
+        <ng-container [ngTemplateOutlet]="passwordFields" />
+        <button class="primary" type="submit" [disabled]="pending()">Activar cuenta</button>
+      </form>
     }
     @case ('verified') {
-      @if (checkingSession()) {
-        <p class="small" role="status">Comprobando sesión…</p>
-      } @else if (user()) {
-        <a class="primary action-link" routerLink="/events">Continuar a mi espacio</a>
-      } @else {
-        <a class="primary action-link" routerLink="/login">Iniciar sesión</a>
-      }
+      <a class="primary action-link" routerLink="/login">Iniciar sesión</a>
     }
     @case ('verifyInvalid') {
-      @if (checkingSession()) {
-        <p class="small" role="status">Comprobando sesión…</p>
-      } @else if (user()) {
-        <a class="primary action-link" routerLink="/profile" [queryParams]="{ verificar: '1' }">Solicitar otro correo</a>
-      } @else {
-        <a class="primary action-link" routerLink="/login">Iniciar sesión</a>
-      }
+      <a class="primary action-link" routerLink="/resend-verification">Solicitar otro enlace de activación</a>
+      <div class="bottom"><a class="text-link" routerLink="/login">Iniciar sesión</a></div>
     }
     @case ('reset') {
       <form novalidate [attr.aria-busy]="pending()" (submit)="$event.preventDefault(); submit()">
-        <gtog-password-field fieldId="new-password" label="Nueva contraseña"
-                             [control]="newPassword" [invalid]="passwordError(newPassword)" />
-        <gtog-password-field fieldId="repeat-password" label="Repite la contraseña"
-                             [control]="repeatPassword" [invalid]="repeatError()" />
+        <ng-container [ngTemplateOutlet]="passwordFields" />
         <button class="primary" type="submit" [disabled]="pending()">Guardar contraseña</button>
       </form>
       <div class="bottom"><a class="text-link" routerLink="/forgot-password">Solicitar otro enlace</a></div>

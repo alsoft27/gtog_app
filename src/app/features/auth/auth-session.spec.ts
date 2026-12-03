@@ -8,7 +8,7 @@ import { AuthSession } from './auth-session';
 import { requireSession } from './session-guard';
 
 const account = {
-  id: 'host-1', name: 'Ana', email: 'ana@example.invalid', timeZone: 'UTC', emailVerified: false,
+  id: 'host-1', name: 'Ana', email: 'ana@example.invalid', timeZone: 'UTC', emailVerified: true,
 };
 
 describe('AuthSession and route protection', () => {
@@ -36,7 +36,7 @@ describe('AuthSession and route protection', () => {
     return firstValueFrom(check);
   }
 
-  it('allows an unverified host to use the read-only profile', async () => {
+  it('allows an authenticated host to use the read-only profile', async () => {
     const guard = checkGuard();
     http.expectOne('/api/auth/me').flush(account);
     await expect(guard).resolves.toBe(true);

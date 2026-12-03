@@ -2,7 +2,6 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { Subject, startWith, switchMap } from 'rxjs';
-import { AuthSession } from '../auth/auth-session';
 import { dashboardTotals, formatEventDate, visibleEvents, type EventFilters } from './event-list';
 import { eventStatuses, eventTypes, modalities } from './event-model';
 import { eventReadState } from './event-read-state';
@@ -16,7 +15,6 @@ import { EventsApi } from './events-api';
 export class EventsDashboard {
   private readonly api = inject(EventsApi);
   private readonly reload = new Subject<void>();
-  protected readonly user = inject(AuthSession).user;
   protected readonly state = toSignal(this.reload.pipe(
     startWith(undefined),
     switchMap(() => eventReadState(this.api.list())),

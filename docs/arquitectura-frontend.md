@@ -24,21 +24,21 @@ Estructura orientativa; mantener cada feature autocontenida y evitar duplicació
 ## Rutas
 | Ruta propuesta | Shell | Acceso |
 |---|---|---|
-| /login, /register, /forgot-password | auth | público |
+| /login, /register, /resend-verification, /forgot-password | auth | público |
 | /verify-email, /reset-password | auth | público, token fragmento |
 | /events | host | sesión |
 | /events/:id | host | sesión, consulta de solo lectura |
-| /events/new, /events/:id/edit-draft | host | creación nueva verificada; edición conforme estado |
+| /events/new, /events/:id/edit-draft | host | sesión y autorización del backend |
 | /events/:id/edit | host | editor de publicados con formulario único |
 | /events/:id/manage, /events/:id/tracking, /events/:id/invitations | host | sesión, permisos backend |
 | /profile | host | sesión, lectura |
 | /j/:joinToken | public | token enlace público |
 | /r/:token | public | token personal |
 
-Guard host consulta sesión, no intercepta rutas públicas; verificación solo bloquea creación nueva. La entrada a una ruta protegida sin sesión dirige a `/login` y el acceso correcto abre `/events`. La recuperación automática del destino se reserva para una futura autorización. No hacer redirección genérica al login por errores públicos ni credenciales inválidas de login. Resolver URL inicial de invitación directamente, sin precargar datos de host. Servidor SPA debe devolver index para rutas cliente sin interceptar `/api` y assets. Limpiar fragmentos de verificación/reset tras capturarlos en memoria. No propagar tokens a enlaces de retorno, analytics o logs. Validar `invitationPath` local esperado antes de navegar; para copiar enlaces construir URL con base pública de frontend confirmada. `wa.me` y sala HTTP(S) solo con valores validados y gesto del usuario, no enviar referrer.
+La guarda del anfitrión consulta la sesión. El registro, el reenvío, la activación y la recuperación son públicos. El backend exige activar la cuenta antes del login y conserva su comprobación de correo verificado al crear eventos. La entrada a una ruta protegida sin sesión dirige a `/login` y el acceso correcto abre `/events`. La recuperación automática del destino se reserva para una futura autorización. No hacer redirección genérica al login por errores públicos ni credenciales inválidas de login. Resolver URL inicial de invitación directamente, sin precargar datos de host. Servidor SPA debe devolver index para rutas cliente sin interceptar `/api` y assets. Limpiar fragmentos de verificación/reset tras capturarlos en memoria. No propagar tokens a enlaces de retorno, analytics o logs. Validar `invitationPath` local esperado antes de navegar; para copiar enlaces construir URL con base pública de frontend confirmada. `wa.me` y sala HTTP(S) solo con valores validados y gesto del usuario, no enviar referrer.
 
 ## HTTP y seguridad
-Mismo origen recomendado, proxy dev `/api` hacia backend configurable. Configurar XSRF cookie/header Angular; comprobar realmente que se adjunta a URLs relativas y se excluye de `/api/invitations/**` (interceptor selectivo si necesario, test). GET /me para bootstrap (401 normal anónimo y cookie), refrescar sesión/verificación cuando proceda; no reintentar escrituras de forma automática. Join withCredentials y cookie HttpOnly. En despliegue cross-origin validar CORS, credenciales, SameSite, Secure y estrategia CSRF con backend antes de habilitar. `Referrer-Policy: no-referrer` en servidor y documento público; preferir política global si viable. Sin caché persistente/service worker para respuestas privadas; no incluir tokens en mensajes de error o métricas. Mantener HTTPS producción. Revisar cualquier comunicación de terceros en vistas públicas antes de incorporarla.
+Mismo origen recomendado, proxy dev `/api` hacia backend configurable. Configurar XSRF cookie/header Angular; comprobar realmente que se adjunta a URLs relativas y se excluye de `/api/invitations/**` (interceptor selectivo si necesario, test). GET /me para bootstrap (401 normal anónimo y cookie), refrescar sesión cuando proceda; no reintentar escrituras de forma automática. Join withCredentials y cookie HttpOnly. En despliegue cross-origin validar CORS, credenciales, SameSite, Secure y estrategia CSRF con backend antes de habilitar. `Referrer-Policy: no-referrer` en servidor y documento público; preferir política global si viable. Sin caché persistente/service worker para respuestas privadas; no incluir tokens en mensajes de error o métricas. Mantener HTTPS producción. Revisar cualquier comunicación de terceros en vistas públicas antes de incorporarla.
 
 ## Controles compartidos y ubicación
 

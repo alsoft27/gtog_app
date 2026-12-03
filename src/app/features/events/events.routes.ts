@@ -1,15 +1,9 @@
-import { inject } from '@angular/core';
-import { Router, type CanActivateFn, type CanDeactivateFn, type Routes } from '@angular/router';
-import { AuthSession } from '../auth/auth-session';
+import { type CanDeactivateFn, type Routes } from '@angular/router';
 import { requireSession } from '../auth/session-guard';
 import { EventsLayout } from './events-layout';
 import { type EventCreation } from './creation/event-creation';
 import { type EventFollowUp } from './follow-up/event-follow-up';
 import { type EventManagement } from './management/event-management';
-
-const requireVerifiedEmail: CanActivateFn = () =>
-  inject(AuthSession).user()?.emailVerified === true ||
-  inject(Router).createUrlTree(['/profile'], { queryParams: { verificar: '1' } });
 
 const wizard = () => import('./creation/event-creation').then(({ EventCreation }) => EventCreation);
 const canLeaveWizard: CanDeactivateFn<EventCreation> = (page) => page.canLeave();
@@ -27,7 +21,6 @@ export const eventRoutes: Routes = [{
     { path: '', pathMatch: 'full', loadComponent: () => import('./events-dashboard').then(({ EventsDashboard }) => EventsDashboard) },
     {
       path: 'new',
-      canActivate: [requireVerifiedEmail],
       canDeactivate: [canLeaveWizard],
       loadComponent: wizard,
     },

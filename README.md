@@ -1,6 +1,6 @@
 # GTog
 
-Frontend Angular de GTog. El [paquete de diseño](docs/README.md) reúne el prototipo v6 aprobado, el contrato OpenAPI y los criterios de aceptación. El [seguimiento de implementación](docs/seguimiento-implementacion.md) recoge el estado de cada bloque. El alcance funcional del primer MVP está cerrado y aprobado desde el 2 de diciembre de 2026. Incluye la edición de eventos publicados, el muro social y la integración con los [correos transaccionales del backend](docs/backend-reference/correos-transaccionales.md). El endurecimiento del bloque 8 queda pendiente de autorización.
+Frontend Angular de GTog. El [paquete de diseño](docs/README.md) reúne el prototipo v6 aprobado, el contrato OpenAPI y los criterios de aceptación. El [seguimiento de implementación](docs/seguimiento-implementacion.md) recoge el estado de cada bloque. El alcance funcional del primer MVP está cerrado y aprobado desde el 2 de diciembre de 2026. Incluye la edición de eventos publicados, el muro social y la integración con los [correos transaccionales del backend](docs/backend-reference/correos-transaccionales.md). La revisión final del frontend (8.1) y la adaptación al flujo seguro de autenticación (8.2) están aprobadas. La preparación del despliegue (8.3) queda pendiente de autorización.
 
 ## Preparar el entorno
 
@@ -54,9 +54,9 @@ Los escenarios de prueba quedan fuera de producción y se pueden revisar sin bac
 
 La configuración y las pruebas de Playwright se conservan en `playwright.config.ts` y `e2e/`. Su ejecución es opcional y queda fuera de los criterios de aceptación. Las comprobaciones de cada bloque se registran en el [seguimiento](docs/seguimiento-implementacion.md).
 
-## Revisión manual del bloque 2 · Cuenta
+## Revisión manual de cuenta · Bloque 8.2
 
-Inicia el backend según las instrucciones de su repositorio. Configura allí `PUBLIC_BASE_URL=http://localhost:4200` para que los enlaces de verificación, recuperación, invitación y seguimiento apunten al frontend y conserva las credenciales de MongoDB Atlas y correo en el entorno del backend. Para probar los correos reales, prepara Mailjet y deja desactivado el bypass de verificación local.
+Inicia el backend según las instrucciones de su repositorio. Configura allí `PUBLIC_BASE_URL=http://localhost:4200` para que los enlaces de verificación, recuperación, invitación y seguimiento apunten al frontend y conserva las credenciales de MongoDB Atlas y correo en el entorno del backend. Para validar sin enviar correo real, utiliza un entorno de pruebas con transporte que capture los mensajes y abre los enlaces generados allí.
 
 Arranca el frontend desde esta raíz.
 
@@ -70,11 +70,12 @@ El proxy usa `http://localhost:8080` como destino por defecto. Si tu backend de 
 |---|---|
 | `/` | Comprueba la sesión y abre Mis eventos o acceso. |
 | `/login` | Iniciar sesión. |
-| `/register` | Crear cuenta. |
+| `/register` | Solicitar una cuenta con nombre y correo. |
+| `/resend-verification` | Solicitar públicamente otro enlace de activación. |
 | `/forgot-password` | Solicitar un enlace de recuperación. |
-| `/verify-email#token=…` | Abrir el enlace real de verificación. |
+| `/verify-email#token=…` | Abrir el enlace y establecer la contraseña para activar la cuenta. |
 | `/reset-password#token=…` | Abrir el enlace real de recuperación. |
-| `/profile` | Perfil protegido de solo lectura, reenvío de verificación si procede y cierre de sesión. |
+| `/profile` | Perfil protegido de solo lectura y cierre de sesión. |
 
 Los escenarios de `npm run visual` pertenecen al bloque 1. Para probar la autenticación real usa `npm start` y las rutas anteriores. El [seguimiento](docs/seguimiento-implementacion.md) incluye los casos manuales de cuenta.
 

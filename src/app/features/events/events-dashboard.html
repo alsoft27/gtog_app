@@ -4,17 +4,8 @@
     <h1>Momentos que reúnen.</h1>
     <p>Organiza tus eventos y mantén cada respuesta bajo control.</p>
   </div>
-  @if (user()?.emailVerified) {
-    <a class="button primary" routerLink="/events/new">＋ Crear evento</a>
-  }
+  <a class="button primary" routerLink="/events/new">＋ Crear evento</a>
 </div>
-
-@if (user()?.emailVerified === false) {
-  <p class="notice">
-    Verifica tu correo para crear eventos.
-    <a class="link" routerLink="/profile" [queryParams]="{ verificar: '1' }">Verificar correo</a>
-  </p>
-}
 
 @let load = state();
 @switch (load.kind) {

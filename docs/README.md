@@ -17,7 +17,7 @@ Diseño global v6 e Inter aprobados como referencia definitiva. El paquete vive 
 
 ## Referencias del backend
 
-La revisión de cierre usa el commit `88302166e0c75dd7b8eeb518fc83c2f96df489e2` del repositorio `../gtog`. Los nueve archivos versionados en su directorio `docs/` tienen una copia exacta en `backend-reference/`. El contrato también se conserva en `openapi.json`. El inventario de correos transaccionales forma parte de esas referencias y recoge los destinos de los enlaces hacia Angular.
+El cierre del bloque 8.2 usa el commit `ab5eb56f3f7c99252e1eace4ccf37311dd9ecf17` de `../gtog`. Los nueve archivos versionados en su directorio `docs/` tienen una copia exacta en `backend-reference/`. El contrato también se conserva en `openapi.json`. El inventario de correos transaccionales forma parte de esas referencias y recoge los destinos de los enlaces hacia Angular.
 
 El manifiesto SHA-256 cubre los archivos versionados del paquete `docs/`, incluido el seguimiento, y excluye el propio manifiesto. La revisión de sincronización compara también las copias con sus originales en el backend.
 

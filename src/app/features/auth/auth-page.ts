@@ -1,9 +1,9 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule, Validators, type AbstractControl } from '@angular/forms';
+import { FormBuilder, ReactiveFormsModule, Validators, type AbstractControl, type ValidatorFn } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { catchError, finalize, map, of, type Observable } from 'rxjs';
+import { finalize, map, type Observable } from 'rxjs';
 import { apiStatus, authErrorMessage } from '../../core/http/api-errors';
 import { AuthLayout } from '../../layouts/auth-layout';
 import { AuthApi } from './auth-api';
@@ -12,27 +12,31 @@ import { AuthSession } from './auth-session';
 import { PasswordField } from './password-field';
 
 const passwordMinimum = 8;
-const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-const timeZones = [...new Set([localZone, 'UTC', ...Intl.supportedValuesOf('timeZone')])];
+const encoder = new TextEncoder();
+const passwordByteLimit: ValidatorFn = (control) =>
+  encoder.encode(control.value).length > 72 ? { passwordBytes: true } : null;
+const passwordLimits = 'Utiliza al menos 8 caracteres y un máximo de 72 bytes UTF-8. Algunos caracteres, como los emojis, ocupan varios bytes.';
+const activationNotice = 'Si corresponde, recibirás un enlace para activar tu cuenta. Revisa tu bandeja de entrada y el correo no deseado.';
 
 const copy = {
   login: ['¡Qué bien verte!', 'Inicia sesión para gestionar tus eventos.'],
   register: ['Crea tu cuenta', 'Reúne a tu gente con GTog.'],
-  registered: ['Revisa tu correo', 'Tu cuenta se ha creado correctamente.'],
-  registeredVerified: ['Cuenta creada', 'Tu correo ya está verificado.'],
+  registered: ['Revisa tu correo', activationNotice],
+  resend: ['Solicita un enlace de activación', 'Introduce tu correo electrónico.'],
+  resendDone: ['Solicitud recibida', activationNotice],
   forgot: ['Recupera tu contraseña', 'Introduce el correo asociado a tu cuenta.'],
   forgotDone: ['Solicitud recibida', 'Si existe una cuenta asociada a ese correo y procede el envío, recibirás instrucciones para recuperar la contraseña.'],
-  verify: ['Verificar correo', 'Confirma tu dirección para poder crear eventos.'],
-  verified: ['Correo verificado', 'Ya puedes crear eventos en GTog.'],
+  verify: ['Activa tu cuenta', 'Establece tu contraseña para activar tu cuenta en GTog.'],
+  verified: ['Cuenta activada', 'Ya puedes iniciar sesión con tu nueva contraseña.'],
   verifyInvalid: ['Enlace no válido', 'El enlace no es válido, ha caducado o ya se ha utilizado.'],
-  reset: ['Elige una nueva contraseña', 'Utiliza al menos 8 caracteres.'],
+  reset: ['Elige una nueva contraseña', 'Confirma la nueva contraseña para recuperar el acceso a tu cuenta.'],
   resetDone: ['Contraseña actualizada', 'Tu contraseña se ha cambiado. Inicia sesión de nuevo para continuar.'],
   resetInvalid: ['Enlace no válido', 'El enlace no es válido, ha caducado o ya se ha utilizado.'],
   resetFailed: ['No se pudo actualizar la contraseña', 'Solicita otro enlace para volver a intentarlo.'],
 } as const;
 
 type View = keyof typeof copy;
-type EntryView = 'login' | 'register' | 'forgot' | 'verify' | 'reset';
+type EntryView = 'login' | 'register' | 'resend' | 'forgot' | 'verify' | 'reset';
 
 @Component({
   imports: [NgTemplateOutlet, AuthLayout, PasswordField, ReactiveFormsModule, RouterLink],
@@ -57,18 +61,15 @@ export class AuthPage {
   protected readonly view = signal<View>(this.initialView());
   protected readonly text = computed(() => copy[this.view()]);
   protected readonly isSuccess = computed(() => ['verified', 'resetDone'].includes(this.view()));
-  protected readonly user = this.session.user;
   protected readonly pending = signal(false);
-  protected readonly checkingSession = signal(false);
   protected readonly error = signal('');
   protected readonly sessionNotice = toSignal(this.route.queryParamMap.pipe(map((query) => query.get('sesion'))));
   protected readonly email = this.forms.control('', [Validators.required, Validators.email]);
   protected readonly credential = this.forms.control('', [Validators.required]);
-  protected readonly newPassword = this.forms.control('', [Validators.required, Validators.minLength(passwordMinimum)]);
+  protected readonly newPassword = this.forms.control('', [Validators.required, Validators.minLength(passwordMinimum), passwordByteLimit]);
   protected readonly repeatPassword = this.forms.control('', [Validators.required]);
   protected readonly name = this.forms.control('', [Validators.required, Validators.pattern(/\S/)]);
-  protected readonly zone = this.forms.control(localZone || 'UTC', [Validators.required]);
-  protected readonly timeZones = timeZones;
+  protected readonly passwordLimits = passwordLimits;
 
   constructor() {
     if (this.linkPath) {
@@ -90,7 +91,6 @@ export class AuthPage {
         this.show(this.initialView());
       });
     }
-    if (this.view() === 'verifyInvalid') this.refreshAfterVerification();
   }
 
   private initialView(): View {
@@ -106,6 +106,7 @@ export class AuthPage {
 
   protected passwordError(control: AbstractControl<string>) {
     if (!control.touched || control.valid) return undefined;
+    if (control.hasError('passwordBytes')) return 'La contraseña supera los 72 bytes UTF-8. Acórtala y vuelve a intentarlo.';
     return control.hasError('required') ? 'Introduce la contraseña.' : 'Utiliza al menos 8 caracteres.';
   }
 
@@ -121,9 +122,10 @@ export class AuthPage {
     switch (this.view()) {
       case 'login': this.login(); break;
       case 'register': this.register(); break;
+      case 'resend': this.resend(); break;
       case 'forgot': this.forgot(); break;
-      case 'verify': this.verify(); break;
-      case 'reset': this.reset(); break;
+      case 'verify': this.savePassword(true); break;
+      case 'reset': this.savePassword(false); break;
     }
   }
 
@@ -142,23 +144,16 @@ export class AuthPage {
   }
 
   private register(): void {
-    if (!this.validate(this.name, this.email, this.newPassword, this.zone)) return;
-    this.run(this.api.register({
-      name: this.name.value.trim(),
-      email: this.email.value.trim(),
-      rawPassword: this.newPassword.value,
-      timeZone: this.zone.value,
-    }), (account) => {
-      this.newPassword.reset();
-      this.show(account.emailVerified ? 'registeredVerified' : 'registered');
-    }, (error) => {
-      this.newPassword.reset();
-      switch (apiStatus(error)) {
-        case 409: this.error.set('Ya existe una cuenta con ese correo.'); break;
-        case 422: this.error.set('Revisa el nombre, el correo, la contraseña y la zona horaria.'); break;
-        default: this.error.set(authErrorMessage(error));
-      }
-    });
+    if (!this.validate(this.name, this.email)) return;
+    this.run(this.api.register({ name: this.name.value.trim(), email: this.email.value.trim() }),
+      () => this.show('registered'),
+      (error) => this.error.set(apiStatus(error) === 422 ? 'Revisa el nombre y el correo electrónico.' : authErrorMessage(error)));
+  }
+
+  private resend(): void {
+    if (!this.validate(this.email)) return;
+    this.run(this.api.resend({ email: this.email.value.trim() }), () => this.show('resendDone'),
+      (error) => this.error.set(apiStatus(error) === 422 ? 'Introduce un correo válido.' : authErrorMessage(error)));
   }
 
   private forgot(): void {
@@ -167,50 +162,33 @@ export class AuthPage {
       (error) => this.error.set(apiStatus(error) === 422 ? 'Introduce un correo válido.' : authErrorMessage(error)));
   }
 
-  private verify(): void {
-    if (!this.token) return;
-    this.run(this.api.verify({ token: this.token }), () => {
-      this.token = null;
-      this.show('verified');
-      this.refreshAfterVerification();
-    }, (error) => {
-      if (apiStatus(error) === 400) {
-        this.token = null;
-        this.show('verifyInvalid');
-        this.refreshAfterVerification();
-      } else {
-        this.error.set(authErrorMessage(error));
-      }
-    });
-  }
-
-  private reset(): void {
+  private savePassword(activate: boolean): void {
     if (!this.token || !this.validate(this.newPassword, this.repeatPassword)) return;
     if (this.repeatError()) {
       this.focus('#repeat-password');
       return;
     }
-    this.run(this.api.reset({ token: this.token, newPassword: this.newPassword.value }), () => {
+    const body = { token: this.token, newPassword: this.newPassword.value };
+    const request = activate
+      ? this.api.verify({ ...body, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' })
+      : this.api.reset(body);
+    this.run(request, () => {
       this.token = null;
       this.clearPasswords();
-      this.session.clear();
-      this.show('resetDone');
+      if (!activate) this.session.clear();
+      this.show(activate ? 'verified' : 'resetDone');
     }, (error) => {
-      this.clearPasswords();
-      switch (apiStatus(error)) {
-        case 400:
-          this.token = null;
-          this.show('resetInvalid');
-          break;
-        case 500:
-          this.token = null;
-          this.show('resetFailed');
-          break;
-        case 422:
-          this.error.set('Utiliza al menos 8 caracteres.');
-          break;
-        default:
-          this.error.set(authErrorMessage(error));
+      const status = apiStatus(error);
+      if (status === 400 || (!activate && status === 500)) {
+        this.token = null;
+        this.clearPasswords();
+        this.show(activate ? 'verifyInvalid' : status === 400 ? 'resetInvalid' : 'resetFailed');
+      } else if (status === 422) {
+        this.error.set(activate
+          ? 'Revisa la contraseña y comprueba la zona horaria de tu dispositivo. Puedes volver a intentarlo con este enlace.'
+          : 'Revisa la contraseña. ' + passwordLimits);
+      } else {
+        this.error.set(authErrorMessage(error));
       }
     });
   }
@@ -218,18 +196,6 @@ export class AuthPage {
   private clearPasswords(): void {
     this.newPassword.reset();
     this.repeatPassword.reset();
-  }
-
-  private refreshAfterVerification(): void {
-    this.checkingSession.set(true);
-    this.session.refresh().pipe(
-      catchError(() => {
-        this.error.set('No se pudo comprobar tu sesión. Puedes volver a iniciar sesión.');
-        return of(null);
-      }),
-      takeUntilDestroyed(this.destroyRef),
-      finalize(() => this.checkingSession.set(false)),
-    ).subscribe();
   }
 
   private validate(...controls: AbstractControl<string>[]): boolean {

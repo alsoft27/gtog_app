@@ -14,8 +14,8 @@ Alcance funcional del primer MVP cerrado el 2 de diciembre de 2026. El titular a
 | 7 Invitación y alta pública | Alta por cookie, respuesta múltiple FIXED_DATE, DATE_POLL, resultados, calendario ICS, sala y mapa bajo demanda. Mapbox Geocoding v6 temporal y Static Images mediante adaptador, con token público opcional | A28–A38, A04, A44 y A46. Disponibilidad basada en los indicadores de la API |
 | Ampliaciones previas al bloque 8 | Edición de eventos publicados y muro de texto | A47–A50. Validación funcional y visual aprobada |
 | 8.1 Revisión final del frontend | Protección de cambios locales, recuperación del alta pública, sesión del muro, avisos de reunión y contraste de campos | Cerrado y aprobado. Validación técnica, funcional y visual satisfactoria. [Evidencia y recorridos manuales](seguimiento-implementacion.md#bloque-81--revisión-final-del-frontend) |
-| 8.2 | Pendiente de autorización | Inicio sujeto a aprobación expresa |
-| 8.3 Preparación del despliegue | Protección de enlaces con token en el alojamiento | Bloqueante para publicar. Servir `Referrer-Policy: no-referrer`, excluir o enmascarar tokens en los registros de acceso y verificar ambas medidas en el alojamiento real. |
+| 8.2 Seguridad de cuenta | Adaptar registro, activación, reenvío público y recuperación al contrato actualizado | Cerrado y aprobado. A05–A08 y A41 con verificación técnica y validación funcional y visual satisfactorias. [Evidencia](seguimiento-implementacion.md#bloque-82--seguridad-de-cuenta) |
+| 8.3 Preparación del despliegue | Protección de enlaces con token en el alojamiento y [demás requisitos de publicación](backend-reference/plan-iteracion-1.md#bloque-83--requisitos-previos-a-publicar) | Pendiente de autorización. Antes de publicar, servir `Referrer-Policy: no-referrer`, excluir o enmascarar tokens en los registros de acceso y verificar ambas medidas en el alojamiento real. |
 
 ## Validación por rebanada
 

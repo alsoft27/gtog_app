@@ -18,7 +18,7 @@ El titular aprobó y cerró el alcance funcional del primer MVP el 2 de diciembr
 | Ampliación · Muro social | Cerrada y aprobada por el titular | Validación funcional y visual del muro privado y público. |
 | Correos transaccionales | Cerrados y aprobados por el titular | Envíos reales verificados. [Referencia del backend](backend-reference/correos-transaccionales.md). |
 | 8.1 · Revisión final del frontend | Cerrado y aprobado por el titular | Verificación técnica correcta y revisión funcional y visual satisfactoria. |
-| 8.2 | Pendiente | Requiere autorización expresa de inicio. |
+| 8.2 · Seguridad de cuenta | Cerrado y aprobado por el titular | Verificación técnica correcta y revisión funcional y visual satisfactoria con el backend actualizado. |
 | 8.3 · Preparación del despliegue | Pendiente | La protección de enlaces con token en el alojamiento es un requisito bloqueante para publicar. |
 
 ## Decisiones vigentes
@@ -84,7 +84,7 @@ El alcance del [plan](plan-implementacion.md) incluye bootstrap CSRF, autenticac
 
 ### Validación manual y cierre del bloque 2
 
-El titular completó la validación funcional y visual y aprobó el resultado. Los recorridos siguientes quedan como referencia de revisión.
+El titular completó la validación funcional y visual y aprobó el resultado. Los recorridos siguientes documentan el contrato de entonces. Para el contrato vigente, consultar el [bloque 8.2](#bloque-82--seguridad-de-cuenta).
 
 Para conectar, sigue el [README del repositorio](../README.md). Usa el backend real detrás del proxy, `PUBLIC_BASE_URL=http://localhost:4200` en el backend y el correo de pruebas configurado. La comprobación HTTP contra Spring y la revisión visual requieren ejecutar el entorno manualmente.
 
@@ -469,3 +469,24 @@ El titular confirmó que las pruebas manuales fueron satisfactorias y aprobó de
 ### Requisito pendiente del bloque 8.3
 
 Antes de publicar, comprobar en el alojamiento real que las páginas de invitación y alta sirven la cabecera HTTP `Referrer-Policy: no-referrer` y que los tokens de las rutas quedan excluidos o enmascarados en los registros de acceso.
+
+## Bloque 8.2 · Seguridad de cuenta
+
+Se sincronizaron ambas copias de OpenAPI, la definición funcional, los casos de uso, el modelo de usuario, los correos transaccionales y el plan de iteración. Al cerrar el bloque se actualizaron la definición funcional y el plan con el cierre del backend en `ab5eb56`. Las nueve referencias coinciden byte a byte con esa revisión. El plan del backend registra 1.312 pruebas de Maven satisfactorias con transporte de correo simulado.
+
+- Registro con nombre y correo y confirmación neutral tras el 202 vacío. Reenvío público con correo, CSRF y 204 vacío. La ruta de reenvío es accesible desde el login, el registro y un enlace de activación inválido.
+- La activación retira el fragmento y espera a que el usuario confirme su contraseña. Envía la zona IANA del navegador o UTC cuando no está disponible. Conserva el token y el formulario ante 422. Un 400 ofrece reenvío o login. Tras el 200 vacío ofrece iniciar sesión.
+- Activación y recuperación comparten la validación de contraseña. El mínimo usa la longitud UTF-16 y el máximo se calcula en bytes UTF-8. El login mantiene el 401 genérico y la sesión HTTP. Las pantallas privadas conservan la guarda de sesión y el endpoint de creación mantiene la comprobación de correo verificado en el backend.
+
+### Verificación técnica
+
+Pasaron las compilaciones de producción, desarrollo y configuración visual, los tres chequeos de TypeScript y las 195 pruebas unitarias sin navegador en 20 archivos. OpenAPI conserva 42 operaciones, con 368 referencias internas resueltas y las rutas ajenas a autenticación sin cambios. Pasaron los 25 hashes SHA-256 y `git diff --check`. Las pruebas del frontend usaron HTTP simulado.
+
+### Validación manual y cierre
+
+El titular confirmó el resultado satisfactorio de las pruebas funcionales y visuales con el backend actualizado y aprobó definitivamente el bloque 8.2. Los recorridos se conservan como referencia. El [bloque 8.3](backend-reference/plan-iteracion-1.md#bloque-83--requisitos-previos-a-publicar) queda pendiente de autorización y las [mejoras evolutivas](#mejoras-futuras) siguen en el backlog.
+
+1. Con el backend actualizado y un transporte que capture los mensajes, registra un correo nuevo sin sesión. Comprueba en Red el cuerpo con nombre y correo, la cabecera CSRF y el 202 vacío. Repite con una dirección pendiente y una activa y compara el mensaje. Intenta iniciar sesión con la cuenta pendiente y comprueba el mismo aviso que con credenciales incorrectas.
+2. Desde login y registro, abre «Solicitar otro enlace de activación». Comprueba que el POST lleva correo y CSRF, que devuelve 204 vacío y que el mensaje es uniforme para direcciones pendientes, activas e inexistentes.
+3. Abre en otra sesión el enlace capturado. Comprueba que el fragmento desaparece y que abrir la pantalla no emite el POST de activación. Prueba contraseñas distintas y el límite de 72 bytes. Confirma la activación, verifica la zona enviada y el 200 vacío, e inicia sesión expresamente. Reabre el enlace usado y comprueba las salidas a reenvío y login.
+4. Solicita recuperación en la cuenta activa y abre el enlace capturado. Comprueba que 72 bytes son válidos y 73 se rechazan. Tras guardar, la contraseña nueva permite iniciar sesión y la anterior devuelve el 401 genérico. Comprueba que una segunda sesión anterior caduca al acceder a una ruta protegida. Revisa los formularios en claro y oscuro, en móvil y escritorio.

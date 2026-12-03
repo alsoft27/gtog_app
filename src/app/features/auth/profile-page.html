@@ -7,29 +7,14 @@
     <p class="small" role="status">Procesando solicitud…</p>
   }
   @if (user(); as account) {
-    @if (!account.emailVerified && showingVerification()) {
-      <h2>Verifica tu correo</h2>
-      <p>Puedes consultar tus eventos, pero necesitas verificar tu correo para crear uno.</p>
-      @if (verificationRequested()) {
-        <p class="notice" role="status">Solicitud recibida. Si corresponde, recibirás otro correo de verificación.</p>
-      } @else {
-        <p class="notice">Revisa tu bandeja de entrada y la carpeta de correo no deseado.</p>
-      }
-      <button class="primary" type="button" [disabled]="pending()" (click)="resend()">Solicitar otro correo</button>
-      <button class="secondary" type="button" [disabled]="pending()" (click)="showingVerification.set(false)">Volver a mi perfil</button>
-    } @else {
-      <h2>Mi perfil</h2>
-      <p>Información de tu cuenta de anfitrión.</p>
-      <div class="notice">
-        <strong>{{ account.name }}</strong><br>
-        {{ account.email }}<br>
-        {{ account.timeZone }}<br>
-        {{ account.emailVerified ? 'Correo verificado' : 'Correo pendiente de verificar' }}
-      </div>
-      @if (!account.emailVerified) {
-        <button class="secondary" type="button" [disabled]="pending()" (click)="showingVerification.set(true)">Verificar correo</button>
-      }
-      <button class="secondary" type="button" [disabled]="pending()" (click)="logout()">Cerrar sesión</button>
-    }
+    <h2>Mi perfil</h2>
+    <p>Información de tu cuenta de anfitrión.</p>
+    <div class="notice">
+      <strong>{{ account.name }}</strong><br>
+      {{ account.email }}<br>
+      {{ account.timeZone }}<br>
+      {{ account.emailVerified ? 'Correo verificado' : 'Correo pendiente de verificar' }}
+    </div>
+    <button class="secondary" type="button" [disabled]="pending()" (click)="logout()">Cerrar sesión</button>
   }
 </gtog-auth-layout>

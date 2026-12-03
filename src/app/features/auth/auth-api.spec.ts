@@ -8,7 +8,7 @@ import { provideApiHttp } from '../../core/http/api-xsrf';
 import { AuthApi, type AuthUserResponse } from './auth-api';
 
 const account: AuthUserResponse = {
-  id: 'host-1', name: 'Ana', email: 'ana@example.invalid', timeZone: 'Europe/Madrid', emailVerified: false,
+  id: 'host-1', name: 'Ana', email: 'ana@example.invalid', timeZone: 'Europe/Madrid', emailVerified: true,
 };
 
 describe('AuthApi and CSRF', () => {
@@ -50,21 +50,21 @@ describe('AuthApi and CSRF', () => {
   });
 
   it('passes through a failed bootstrap without writing to the API', async () => {
-    const request = firstValueFrom(api.verify({ token: 'token-de-prueba' }));
+    const request = firstValueFrom(api.verify({ token: 'token-de-prueba', newPassword: 'prueba-gtog', timeZone: 'UTC' }));
     http.expectOne('/api/auth/me').flush({}, { status: 500, statusText: 'Internal Server Error' });
     http.expectNone('/api/auth/verify-email');
     await expect(request).rejects.toMatchObject({ status: 500 });
   });
 
-  it('posts the registration DTO and reads account status from the 201 body', async () => {
+  it('posts only name and email and handles an empty 202', async () => {
     document.cookie = 'XSRF-TOKEN=token; Path=/';
-    const body = { name: account.name, email: account.email, rawPassword: 'prueba-gtog', timeZone: account.timeZone };
+    const body = { name: account.name, email: account.email };
     const registration = firstValueFrom(api.register(body));
     const request = http.expectOne({ method: 'POST', url: '/api/auth/register' });
     expect(request.request.body).toEqual(body);
     expect(request.request.headers.get('X-XSRF-TOKEN')).toBe('token');
-    request.flush({ ...account, emailVerified: true }, { status: 201, statusText: 'Created' });
-    await expect(registration).resolves.toEqual({ ...account, emailVerified: true });
+    request.flush(null, { status: 202, statusText: 'Accepted' });
+    await expect(registration).resolves.toBeUndefined();
   });
 
   it('uses GET /me for the profile and rejects an incomplete successful body', async () => {
@@ -84,13 +84,13 @@ describe('AuthApi and CSRF', () => {
   it('handles forgot, verify, reset, resend and logout with their documented empty responses', async () => {
     document.cookie = 'XSRF-TOKEN=token; Path=/';
     const forgot = { email: account.email };
-    const verify = { token: 'token-de-verificacion' };
+    const verify = { token: 'token-de-verificacion', newPassword: 'nueva-clave', timeZone: account.timeZone };
     const reset = { token: 'token-de-recuperacion', newPassword: 'nueva-clave' };
     const operations = [
       ['forgot-password', api.forgot(forgot), forgot, 202, 'Accepted'],
       ['verify-email', api.verify(verify), verify, 200, 'OK'],
       ['reset-password', api.reset(reset), reset, 200, 'OK'],
-      ['resend-verification', api.resend(), null, 204, 'No Content'],
+      ['resend-verification', api.resend(forgot), forgot, 204, 'No Content'],
       ['logout', api.logout(), null, 204, 'No Content'],
     ] as const;
 

@@ -42,7 +42,7 @@
       }
     }
     @if (verificationNeeded()) {
-      <a class="link" routerLink="/profile" [queryParams]="{ verificar: '1' }">Verificar correo</a>
+      <a class="link" routerLink="/resend-verification">Solicitar un enlace de activación</a>
     }
     @if (needsReload()) {
       <button type="button" (click)="reloadDraft()" [disabled]="busy()">{{ editPublished ? 'Recargar evento' : 'Recargar borrador' }}</button>

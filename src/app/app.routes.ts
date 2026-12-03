@@ -7,6 +7,7 @@ export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'events' },
   { path: 'login', data: { view: 'login' }, loadComponent: publicAccount },
   { path: 'register', data: { view: 'register' }, loadComponent: publicAccount },
+  { path: 'resend-verification', data: { view: 'resend' }, loadComponent: publicAccount },
   { path: 'forgot-password', data: { view: 'forgot' }, loadComponent: publicAccount },
   { path: 'verify-email', data: { view: 'verify' }, loadComponent: publicAccount },
   { path: 'reset-password', data: { view: 'reset' }, loadComponent: publicAccount },

@@ -275,18 +275,9 @@ describe('host event routes', () => {
     await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/login?sesion=caducada'));
   });
 
-  it('opens the creation form without writes and redirects an unverified account to verification', async () => {
+  it('opens the creation form for an authenticated host without writes', async () => {
     await go('/events/new');
     expect(current().textContent).toContain('Configura tu evento');
-    const unverified = { ...verified, emailVerified: false };
-    await go('/events', unverified);
-    http.expectOne('/api/events').flush([]);
-    const creation = harness.navigateByUrl('/events/new');
-    await vi.waitFor(() => http.expectOne('/api/auth/me').flush(unverified));
-    await vi.waitFor(() => http.expectOne('/api/auth/me').flush(unverified));
-    await creation;
-    expect(TestBed.inject(Router).url).toBe('/profile?verificar=1');
-    expect(current().textContent).toContain('Verifica tu correo');
     http.expectNone((request) => request.method !== 'GET');
   });
 

@@ -5,7 +5,7 @@ Fuente: OpenAPI v1 sincronizado y modelos de backend incluidos. Las 42 operacion
 ## Convenciones y flujos
 
 - `/api` relativo, JSON salvo calendario. Host y auth POST/PUT/DELETE con cookie XSRF-TOKEN + valor crudo en X-XSRF-TOKEN, bootstrap GET /api/auth/me (401 anónimo también emite cookie) o health. JSESSIONID HttpOnly. Rutas `/api/invitations/**` no requieren sesión ni CSRF; join con withCredentials para cookie propia. No guardar ni registrar secretos.
-- Auth: register → verificar fragmento con verify-email → login/me; login sin verificar permitido, solo creación bloqueada. Forgot 202 uniforme → reset fragmento → 200 vacío → login. Logout 204. No usar Location de registro como endpoint de perfil (no existe GET users en contrato).
+- Cuenta: registro con nombre y correo y 202 uniforme. Reenvío público con correo y 204 uniforme. Activación con token del fragmento, contraseña confirmada y zona IANA del navegador o UTC. Activa tras un 200 vacío y ofrece login. Las cuentas pendientes reciben el mismo 401 que unas credenciales incorrectas. Recuperación conserva 202 uniforme y restablecimiento 200 vacío. Activación y restablecimiento conservan el token ante 422 y aplican un mínimo de 8 unidades UTF-16 y un máximo de 72 bytes UTF-8. Logout 204.
 - Crear: POST events una vez, guardar id/DTO; actualizar borrador con PUT general y operaciones específicas de opciones/candidatas si cambian. POST guests/batch una vez para filas nuevas (todo o nada). Si falla, mantener borrador y corregir filas; si respuesta se pierde, GET guests antes de repetir. Si ya hay invitados, PUT/DELETE por id, no recrear. Public intent via create o PUT public-invitation según etapa. POST publish solo tras revisar, después send; nunca envío automático.
 - Editar: GET event, GET guests/dashboard según vista. PUT general en DRAFT o PUBLISHED; no envía responseOptions ni datePoll (operaciones separadas). Reemplazo opciones lista completa con IDs existentes; candidatas lista completa con pollRevision e IDs. 409 recargar y pedir revisión, no sobrescribir. Plazo específico y venue/online-access conforme tipo/estado. DELETE guest con query confirmDeleteResponse=true solo tras confirmación necesaria.
 - Envíos: seleccionar guestIds explícitos para evitar enviar a todos por omisión. Email resultados SENT/FAILED/SKIPPED, `recorded=false` señala aceptado por proveedor pero registro fallido; no reenviar automáticamente. Mostrar dailyLimit.limit/remaining/resetsAt. WhatsApp generate no escribe, READY/SKIPPED y motivo, abrir individualmente y confirmar con whatsapp-sent tras gesto; si 409 en lote puede haber cambios parciales, recargar. Copiar invitationPath no envía. No prometer entrega.
@@ -54,7 +54,7 @@ ProblemDetail `status/title/detail/instance`, `code` cuando exista, `errors` por
 
 ### 01. `POST /api/auth/forgot-password`
 Solicita restablecer la contraseña
-Público, con CSRF. 202 uniforme para cuentas existentes, inexistentes y limitadas. Flujo de correo asíncrono, sin reintentos.
+Público con CSRF y 202 uniforme. Solo envía correo a cuentas verificadas dentro de su cuota. El trabajo se ejecuta en segundo plano.
 **operationId:** `forgot`
 **Petición:** application/json → ForgotPasswordRequest
 
@@ -77,7 +77,7 @@ Autentica al anfitrion, cambia el identificador de una sesion previa y registra 
 |---|---|---|
 | 200 | application/json → AuthUserResponse | Sesion autenticada. |
 | 400 | application/problem+json → ProblemDetail | Faltan credenciales o el cuerpo tiene un formato invalido. |
-| 401 | application/problem+json → ProblemDetail | Credenciales incorrectas. |
+| 401 | application/problem+json → ProblemDetail | Credenciales incorrectas, cuenta desconocida o pendiente de activación. |
 | 403 | application/problem+json → ProblemDetail | Falta el token CSRF o no es valido. |
 | 406 | application/problem+json → ProblemDetail | El formato solicitado en Accept no se puede devolver. |
 | 415 | application/problem+json → ProblemDetail | Content-Type no admitido. |
@@ -109,38 +109,38 @@ Requiere sesión. Lee emailVerified de la base de datos, no de la sesión. No-st
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
 
 ### 05. `POST /api/auth/register`
-Registra un anfitrion
-Crea la cuenta con email unico y zona horaria IANA valida. No inicia sesion. El correo de verificación se procesa de forma asíncrona; su fallo no cambia el 201. Requiere el token CSRF en la cabecera X-XSRF-TOKEN.
+Solicita el registro de un anfitrión
+Crea una cuenta pendiente con nombre y correo, sin contraseña ni sesión. Para un correo válido, devuelve el mismo 202 exista o no la cuenta. El correo de activación se envía en segundo plano a cuentas pendientes según su cuota.
 **operationId:** `register`
 **Petición:** application/json → RegisterUserRequest
 
 | HTTP | Respuesta / esquema | Descripción |
 |---|---|---|
-| 201 | application/json → AuthUserResponse | Usuario registrado. Location identifica al usuario creado en /api/users/{id}; actualmente no existe un GET de usuario. |
+| 202 | sin cuerpo documentado | Solicitud recibida; sin cuerpo y no-store exacto |
 | 400 | application/problem+json → ProblemDetail | El cuerpo no tiene el formato esperado. |
 | 403 | application/problem+json → ProblemDetail | Falta el token CSRF o no es valido. |
-| 406 | application/problem+json → ProblemDetail | El formato solicitado en Accept no se puede devolver. |
-| 409 | application/problem+json → ProblemDetail | El email ya esta registrado. |
 | 415 | application/problem+json → ProblemDetail | Content-Type no admitido. |
-| 422 | application/problem+json → ProblemDetail | Viola una regla de negocio: nombre, email, contrasena o zona horaria invalidos. |
+| 422 | application/problem+json → ProblemDetail | Nombre vacío o correo con formato inválido. |
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
 
 ### 06. `POST /api/auth/resend-verification`
 Reenvía la verificación
-Requiere sesión y CSRF; solo al correo propio. Respuesta uniforme aunque esté verificado, limitado o falle el envío. Sin reintentos.
+Público con CSRF. Acepta el correo y responde de forma uniforme si no existe, ya está verificado o se ha alcanzado la cuota. El trabajo se ejecuta en segundo plano.
 **operationId:** `resend`
-**Petición:** sin cuerpo documentado
+**Petición:** application/json → ForgotPasswordRequest
 
 | HTTP | Respuesta / esquema | Descripción |
 |---|---|---|
 | 204 | sin cuerpo documentado | Solicitud recibida; sin cuerpo, no-store exacto |
-| 401 | application/problem+json → ProblemDetail | Sin sesión |
+| 400 | application/problem+json → ProblemDetail | Cuerpo ausente o inválido, parámetro inválido o token de autenticación inválido, según la operación. |
 | 403 | application/problem+json → ProblemDetail | CSRF ausente o inválido |
+| 415 | application/problem+json → ProblemDetail | Content-Type no admitido. |
+| 422 | application/problem+json → ProblemDetail | Correo con formato inválido |
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
 
 ### 07. `POST /api/auth/reset-password`
 Restablece la contraseña
-Público, con CSRF. Valida la contraseña antes de consumir el token. Marca emailVerified, borra los demás tokens e invalida sesiones, sin login automático. Un fallo tras consumir exige pedir otro token.
+Público con CSRF. Valida la contraseña antes de consumir el token de recuperación. Para una cuenta verificada, cambia la contraseña y expira las sesiones antes de limpiar los otros tokens. No inicia sesión.
 **operationId:** `reset`
 **Petición:** application/json → ResetPasswordRequest
 
@@ -150,22 +150,23 @@ Público, con CSRF. Valida la contraseña antes de consumir el token. Marca emai
 | 400 | application/problem+json → ProblemDetail | Token inválido, caducado o usado; detalle genérico |
 | 403 | application/problem+json → ProblemDetail | CSRF ausente o inválido |
 | 415 | application/problem+json → ProblemDetail | Content-Type no admitido. |
-| 422 | application/problem+json → ProblemDetail | Contraseña demasiado corta; token sin consumir |
-| 500 | application/problem+json → ProblemDetail | Fallo posterior al consumo; pedir otro token |
+| 422 | application/problem+json → ProblemDetail | Contraseña fuera de los límites; token sin consumir. |
+| 500 | application/problem+json → ProblemDetail | Fallo posterior al consumo. Si la contraseña ya cambió, las sesiones anteriores quedan revocadas. |
 
 ### 08. `POST /api/auth/verify-email`
-Verifica el correo
-Público, con CSRF. Token de un solo uso, leído del fragmento del enlace. No inicia sesión.
+Activa la cuenta y establece su contraseña
+Público con CSRF. Usa el token del fragmento del enlace para establecer la contraseña y zona horaria en la misma escritura que activa la cuenta. No inicia sesión. Las validaciones se ejecutan antes de consumir el token.
 **operationId:** `verify`
 **Petición:** application/json → VerifyEmailRequest
 
 | HTTP | Respuesta / esquema | Descripción |
 |---|---|---|
-| 200 | sin cuerpo documentado | Correo verificado; sin cuerpo, no-store exacto |
+| 200 | sin cuerpo documentado | Cuenta activada; sin cuerpo y con no-store exacto. |
 | 400 | application/problem+json → ProblemDetail | Token inválido, caducado o usado; detalle genérico |
 | 403 | application/problem+json → ProblemDetail | CSRF ausente o inválido |
 | 415 | application/problem+json → ProblemDetail | Content-Type no admitido. |
-| 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
+| 422 | application/problem+json → ProblemDetail | Contraseña o zona horaria inválida; el token sigue disponible. |
+| 500 | application/problem+json → ProblemDetail | Fallo interno. Si no se aplicó la activación, el token sigue disponible. |
 
 ### 09. `GET /api/events`
 Lista los eventos de un anfitrion

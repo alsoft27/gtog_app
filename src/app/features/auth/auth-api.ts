@@ -19,13 +19,11 @@ export interface LoginRequest {
 export interface RegisterUserRequest {
   readonly name: string;
   readonly email: string;
-  readonly rawPassword: string;
-  readonly timeZone: string;
 }
 
-interface ForgotPasswordRequest { readonly email: string }
-interface VerifyEmailRequest { readonly token: string }
+interface EmailRequest { readonly email: string }
 interface ResetPasswordRequest { readonly token: string; readonly newPassword: string }
+interface VerifyEmailRequest extends ResetPasswordRequest { readonly timeZone: string }
 
 @Injectable({ providedIn: 'root' })
 export class AuthApi {
@@ -44,12 +42,10 @@ export class AuthApi {
   }
 
   register(account: RegisterUserRequest) {
-    return this.http.post<unknown>(authApiPath + '/register', account, { observe: 'response' }).pipe(
-      map((response) => readAccount(response, 201)),
-    );
+    return this.emptyResponse('/register', account, 202);
   }
 
-  forgot(body: ForgotPasswordRequest) {
+  forgot(body: EmailRequest) {
     return this.emptyResponse('/forgot-password', body, 202);
   }
 
@@ -61,8 +57,8 @@ export class AuthApi {
     return this.emptyResponse('/verify-email', body, 200);
   }
 
-  resend() {
-    return this.emptyResponse('/resend-verification', null, 204);
+  resend(body: EmailRequest) {
+    return this.emptyResponse('/resend-verification', body, 204);
   }
 
   logout() {
@@ -71,7 +67,7 @@ export class AuthApi {
 
   private emptyResponse(
     path: string,
-    body: ForgotPasswordRequest | VerifyEmailRequest | ResetPasswordRequest | null,
+    body: EmailRequest | RegisterUserRequest | VerifyEmailRequest | ResetPasswordRequest | null,
     status: number,
   ) {
     return this.http.post(authApiPath + path, body, { observe: 'response', responseType: 'text' }).pipe(
