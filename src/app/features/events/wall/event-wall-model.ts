@@ -1,5 +1,5 @@
 export interface WallAccess {
-  readonly kind: 'host' | 'guest';
+  readonly kind: 'host' | 'guest' | 'participant';
   readonly id: string;
 }
 

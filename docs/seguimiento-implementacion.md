@@ -20,6 +20,9 @@ El titular aprobó y cerró el alcance funcional del primer MVP el 2 de diciembr
 | 8.1 · Revisión final del frontend | Cerrado y aprobado por el titular | Verificación técnica correcta y revisión funcional y visual satisfactoria. |
 | 8.2 · Seguridad de cuenta | Cerrado y aprobado por el titular | Verificación técnica correcta y revisión funcional y visual satisfactoria con el backend actualizado. |
 | 8.3 · Preparación del despliegue | Pendiente | La protección de enlaces con token en el alojamiento es un requisito bloqueante para publicar. |
+| 8.4.4 · Experiencia del invitado | Cerrada y aprobada por el titular | Inscripción con respuesta, invitación, continuación y activación. Validación funcional y visual satisfactoria. |
+| 8.4.5 · Dashboard de participaciones | Cerrada y aprobada por el titular | Organizo y Participo, detalle, calendario y muro con sesión. Validación funcional y visual satisfactoria. |
+| 8.4.6 · Validación integral | Cerrada y aprobada por el titular | Los dos ajustes finales se validaron manualmente. [Cierre definitivo del bloque 8.4](#cierre-definitivo-del-bloque-84). |
 
 ## Decisiones vigentes
 
@@ -490,3 +493,53 @@ El titular confirmó el resultado satisfactorio de las pruebas funcionales y vis
 2. Desde login y registro, abre «Solicitar otro enlace de activación». Comprueba que el POST lleva correo y CSRF, que devuelve 204 vacío y que el mensaje es uniforme para direcciones pendientes, activas e inexistentes.
 3. Abre en otra sesión el enlace capturado. Comprueba que el fragmento desaparece y que abrir la pantalla no emite el POST de activación. Prueba contraseñas distintas y el límite de 72 bytes. Confirma la activación, verifica la zona enviada y el 200 vacío, e inicia sesión expresamente. Reabre el enlace usado y comprueba las salidas a reenvío y login.
 4. Solicita recuperación en la cuenta activa y abre el enlace capturado. Comprueba que 72 bytes son válidos y 73 se rechazan. Tras guardar, la contraseña nueva permite iniciar sesión y la anterior devuelve el 401 genérico. Comprueba que una segunda sesión anterior caduca al acceder a una ruta protegida. Revisa los formularios en claro y oscuro, en móvil y escritorio.
+
+## Etapas 8.4.4 y 8.4.5 · Experiencia del invitado y Participo
+
+- **Referencias y servicios.** Nueve referencias y ambas copias de OpenAPI sincronizadas con el backend `5e75040f6c2c7ad6b6a5d2cbb19f31e544eab62d`. `GuestApi` distingue altas y acuses. `ParticipationsApi` incorpora listado, detalle, respuesta y calendario.
+- **Inscripción e invitación.** `GuestJoin` reúne datos y respuesta en una página, con correo opcional y sin teléfono. `GuestResponseSelection` comparte las selecciones. `GuestInvitation` distingue la vista personal del acuse y mantiene reuniones, votos y calendario según la proyección.
+- **Continuidad y activación.** El contexto se transfiere en memoria entre pantalla y login. Se comprueba el correo esperado cuando existe. Cuando falta y el alta exige sesión, se consulta de nuevo el enlace público para obtener la credencial individual autorizada por cookie y se continúa desde la invitación individual. Sin credencial se ofrece Mis eventos. Siempre hay confirmación explícita y revisión previa de la planificación. La activación consulta el nombre y el correo con el token en el cuerpo y establece el nombre definitivo y la contraseña.
+- **Dashboard.** `EventsDashboard` mantiene Organizo como entrada y carga `ParticipationList` al abrir `/events?tab=participo`. Las dos vistas usan `DashboardFilters`. El listado nuevo muestra respuestas y permisos según los campos del servidor.
+- **Detalle, calendario y muro.** `GuestInvitationAccess` conecta el detalle compartido a cada API. `/participations/:eventId` requiere sesión. El calendario de Participo se habilita mediante `canDownloadCalendar` y la vista de muro usa permisos de cada acceso. Las escrituras con sesión incluyen CSRF en las invitaciones y en las tres vías del muro.
+
+| Verificación ejecutada | Resultado |
+|---|---|
+| `npm run build` | Producción correcta |
+| `npm run build -- --configuration=development --output-path=dist/gtog-development` | Desarrollo correcto |
+| `npm run build -- --configuration=visual --output-path=dist/gtog-visual` | Configuración visual correcta |
+| `tsc --noEmit` para `tsconfig.app.json`, `tsconfig.visual.json` y `tsconfig.spec.json` | Las tres correctas |
+| `npm test` | 21 archivos, 208 pruebas correctas con Vitest en Node |
+| OpenAPI 3.1, inventario de operaciones y referencias internas | 50 operaciones y 443 referencias resueltas |
+| Integridad documental y revisión de Git | Ambas copias idénticas al origen, nueve referencias verificadas, manifiesto válido y `git diff --check` correcto |
+
+### Recorrido manual previsto para 8.4.6
+
+Preparar el backend de pruebas en el mismo origen a través del proxy del frontend, con la `PUBLIC_BASE_URL` correspondiente y transporte de correo de pruebas. Usar perfiles separados de navegador para anfitrión, participante y cuenta ajena. Preparar eventos de fecha fija y consulta, al menos uno con cupo lleno y una participación previa, y eventos finalizados y cancelados. Conservar un comentario publicado desde un enlace individual y una fecha fija con descarga autorizada. Los recorridos HTTP de referencia son `rest-api-join.http`, `rest-api-verify.http` y `rest-api-participations.http` del backend.
+
+1. **Fecha fija.** Abrir `/j/:joinToken` sin sesión y comprobar título, modalidad, planificación, nombre y correo opcional. Elegir dos opciones y confirmar una vez. Revisar un POST con `responseOptionIds` y `scheduleVersion`, el 201, la cookie y el enlace individual. Abrir la invitación, comprobar la respuesta y copiar la ruta autorizada. Con cookie y cupo lleno, confirmar una actualización y revisar el 200 con enlace. Con el plazo cerrado, comprobar que el formulario queda fuera y el enlace propio sigue accesible cuando corresponde.
+2. **Consulta y acuse.** Desde otro perfil, registrar varias candidatas y después «Ninguna de las fechas» cuando se permita editar. Verificar que antes de elegir no se envía, y que la elección explícita produce `candidateDateIds: []` con `pollRevision`. Usar el correo de una participación pendiente sin su cookie y comprobar el 200 con solo acuse. Comprobar que no aparecen el enlace personal ni la sala. Probar también el acuse de un PUT individual autorizado por correo y verificar que no muestra la proyección privada anterior.
+3. **Activación.** Abrir `/verify-email#token=…`. Verificar que desaparece el fragmento, la consulta previa devuelve nombre y correo, se puede editar el nombre y el correo es de solo lectura. Probar confirmación distinta y longitudes ASCII y multibyte. Si el servidor devuelve 422, corregir y enviar con el mismo token. Comprobar el 200 vacío y el login posterior independiente. Reabrir un enlace usado o caducado y verificar el 400, reenvío uniforme 204 y acceso a login.
+4. **Continuación.** Enviar una respuesta para una cuenta activa sin sesión. Ante el 401 de identidad, probar una cuenta distinta y comprobar que conserva la selección y no escribe cuando existe un correo esperado. Iniciar sesión con la cuenta correcta y pulsar «Continuar respuesta». Repetir desde un alta sin correo con la cookie que autoriza el enlace individual. Verificar la consulta de recuperación, confirmación y PUT individual. Desde esa invitación, una cuenta ajena debe obtener el rechazo del backend. Si falta el enlace autorizado, comprobar la salida hacia Mis eventos. Reprogramar entre el 401 y el login para verificar que se pide una selección nueva.
+5. **Dashboard y detalle.** Abrir `/events` y comprobar Organizo, su búsqueda, orden, filtros, métricas y acciones de gestión. Abrir Participo y comprobar carga bajo demanda, filtros, anfitrión opcional, respuestas negativas y múltiples, «Ninguna de las fechas», «Pendiente de responder», finalizados, cancelados y listado vacío. Desde «Ver evento», comprobar la ruta autenticada. Cambiar una respuesta de fecha fija y otra de consulta y verificar el listado al volver a Participo. Reprogramar y comprobar los conflictos de revisión y el estado pendiente. Revisar ubicación, reunión y votos según la proyección. Descargar el calendario cuando se autorice y comprobar `text/calendar`, la fecha y la ausencia de esa acción donde el servidor no la permite.
+6. **Muro y seguridad.** Revisar anfitrión, enlace individual y Participo. Probar cursores, texto plano, publicación, borrado confirmado, lectura en cancelados y escritura autorizada en finalizados. Borrar desde Participo el comentario propio creado con enlace individual y comprobar `canDelete`. En el enlace de una cuenta activa sin sesión comprobar lectura y acceso al login del muro. Revisar 401 por sesión caducada y 403 por CSRF. Comprobar que las escrituras autenticadas incluyen `X-XSRF-TOKEN` y Participo usa el ID de evento. Verificar el límite compartido, 429 y `Retry-After`, y el reintento de la misma publicación con su clave.
+7. **Errores y revisión visual.** Probar resultado de red incierto y reconsulta sin repetir la escritura. Probar 404 de enlace revocado o participación que dejó de estar disponible. Revisar ambas pestañas y formularios en móvil, tablet y escritorio, tema claro y oscuro, teclado, foco, etiquetas y estados de carga y error. El recorrido previsto reservaba la revisión de correo con buzón controlado para una prueba autorizada.
+
+### Ajustes finales de 8.4.6
+
+El titular comunicó que las pruebas funcionales y visuales de 8.4.4 y 8.4.5 fueron satisfactorias. Durante 8.4.6 aprobó estos dos ajustes antes de consolidar el frontend.
+
+- **Autenticación para responder.** La tarjeta de acceso pasa a ser el primer elemento de la inscripción pública y de la invitación individual cuando se requiere la cuenta. Aclara que la respuesta aún no se ha registrado, distingue correo y vínculo, y mantiene la selección y la confirmación posterior. Cuando falta un enlace autorizado para continuar, se conserva la salida a Mis eventos.
+- **Confirmación y activación.** Una escritura confirmada con correo y sin sesión muestra, por separado, la confirmación de la respuesta y la invitación opcional a activar la cuenta. La acción secundaria lleva al formulario público de reenvío existente, con respuesta uniforme y las cuotas del servidor. Se conserva el acceso autorizado al evento y los acuses sin enlace muestran únicamente detalles generales. Las confirmaciones sin correo o con sesión conservan el tratamiento anterior.
+
+Ambos estados reutilizan `GuestResponseStatus` y la variante compacta de `GuestEventHeader`. La revisión visual de referencia cubre la prioridad de las tarjetas, los detalles compactos, la lectura, el foco, el mapa cuando haya ubicación y la adaptación a móvil, escritorio y ambos temas.
+
+Verificación técnica del 11 de diciembre de 2026. Compilaciones de producción, desarrollo y configuración visual correctas. Las tres comprobaciones de TypeScript finalizaron correctamente. Vitest ejecutó 210 pruebas en 21 archivos sin navegador, todas correctas. Las pruebas nuevas y actualizadas cubren la jerarquía de ambos estados, la recuperación tras el login, la privacidad de los acuses y el reenvío existente con CSRF. Las 25 entradas del manifiesto se verificaron y `git diff --check` pasó.
+
+
+### Cierre definitivo del bloque 8.4
+
+El 11 de diciembre de 2026, el titular aprobó definitivamente 8.4.4, 8.4.5 y la validación funcional y visual de 8.4.6. Confirmó el funcionamiento de los dos ajustes sobre el aviso de inicio de sesión y la confirmación con invitación a activar la cuenta. Con esta aprobación se cierra el bloque 8.4 en el frontend y se congela el alcance funcional del MVP para la primera publicación.
+
+El cierre conserva como evidencia las 210 pruebas superadas, las tres compilaciones y las tres comprobaciones de TypeScript de 8.4.6. La revisión de cierre actualiza la documentación, contrasta ambas copias de OpenAPI y las nueve referencias con el backend `5e75040f6c2c7ad6b6a5d2cbb19f31e544eab62d` y verifica el manifiesto SHA-256 y el diff de Git.
+
+Siguen vigentes las limitaciones funcionales documentadas y las [mejoras futuras](#mejoras-futuras). La continuidad de la respuesta es efímera y el acuse por sí solo no concede acceso privado ni confirma la entrega del correo. El bloque 8.3 queda pendiente de autorización. Incluye la configuración de origen, TLS y cookies, la protección de los enlaces con token en el alojamiento, los límites de abuso y los demás requisitos de infraestructura, seguridad y publicación del [plan del backend](backend-reference/plan-iteracion-1.md#bloque-83--requisitos-previos-a-publicar).

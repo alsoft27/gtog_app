@@ -1,0 +1,63 @@
+:host { display: block; }
+
+.status-card { padding: clamp(18px, 5vw, 30px); }
+.status-card h1 { margin-block: 0 8px; font-size: clamp(23px, 5vw, 32px); line-height: 1.16; }
+.status-card h2 { font-size: clamp(20px, 4vw, 25px); }
+.status-card h3 { font-size: 15px; margin-block: 16px 8px; }
+.status-card p { color: var(--text); }
+.status-card p:last-child { margin-block-end: 0; }
+
+.status-icon {
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  margin-block-end: 12px;
+  border-radius: 12px;
+  background: var(--soft);
+  color: var(--primary);
+}
+
+svg {
+  inline-size: 21px;
+  block-size: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.login-card { border-block-start: 3px solid var(--primary); }
+.login-card .notice { margin-block: 14px; }
+.login-card .field-error { color: var(--error); }
+.confirmation-card .status-icon { background: var(--success-background); color: var(--success); }
+.activation-card { background: var(--soft); }
+.activation-card .status-icon { background: var(--surface); }
+.activation-subtitle { margin-block-end: 6px; }
+
+.benefits { display: grid; gap: 9px; list-style: none; padding: 0; margin: 0 0 16px; }
+.benefits li { display: flex; align-items: flex-start; gap: 9px; line-height: 1.45; }
+.benefits svg { flex: 0 0 auto; inline-size: 17px; block-size: 17px; margin-block-start: 2px; color: var(--primary); }
+
+.mail-hint { padding-block-start: 12px; border-block-start: 1px solid var(--field-border); }
+
+.status-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 44px;
+  padding: 10px 15px;
+  border: 1px solid var(--field-border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 700;
+  text-decoration: none;
+}
+.primary-action { background: var(--primary); color: var(--on-primary); border-color: transparent; }
+.login-card button, .status-action { inline-size: 100%; }
+
+@media (width > 550px) {
+  .login-card button, .status-action { inline-size: auto; }
+}

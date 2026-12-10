@@ -1,0 +1,44 @@
+@if (mode() === 'login') {
+  <section class="card status-card login-card" aria-labelledby="guest-status-title">
+    <span class="status-icon"><svg aria-hidden="true"><use href="brand/event-preview.svg#lock" /></svg></span>
+    <h1 #statusTitle id="guest-status-title" tabindex="-1">Debes iniciar sesión para responder</h1>
+    <p>{{ emailIndicated() ? 'El correo electrónico indicado está asociado a una cuenta de GTog' :
+      'Tu participación está asociada a una cuenta de GTog' }}</p>
+    <p class="notice"><strong>Tu respuesta todavía no se ha registrado</strong></p>
+    @if (issue()) { <p class="field-error" role="alert">{{ issue() }}</p> }
+    @if (canContinue()) {
+      <p>Conservaremos tu selección para que puedas confirmarla después de iniciar sesión</p>
+      <button class="primary" type="button" (click)="loginRequested.emit()">
+        {{ changeAccount() ? 'Cambiar de cuenta' : 'Iniciar sesión para responder' }}
+      </button>
+    } @else {
+      <p>Para continuar aquí se necesita un enlace individual autorizado. Puedes consultar tus participaciones desde Mis eventos.</p>
+      <a class="status-action primary-action" routerLink="/events" [queryParams]="{tab: 'participo'}">Ir a Mis eventos</a>
+    }
+  </section>
+} @else {
+  <section class="card status-card confirmation-card" aria-labelledby="guest-status-title">
+    <span class="status-icon"><svg aria-hidden="true"><use href="brand/event-preview.svg#check" /></svg></span>
+    <h1 #statusTitle id="guest-status-title" tabindex="-1">¡Respuesta registrada!</h1>
+    <p>Tu respuesta se ha guardado correctamente. No necesitas hacer nada más para confirmarla</p>
+  </section>
+
+  <section class="card status-card activation-card" aria-labelledby="guest-activation-title">
+    <span class="status-icon"><svg aria-hidden="true"><use href="brand/event-preview.svg#mail" /></svg></span>
+    <h2 id="guest-activation-title">¡Ya casi tienes tu cuenta GTog!</h2>
+    <p class="activation-subtitle"><strong>Revisa tu bandeja de entrada para completar tu registro</strong></p>
+    <p>Busca el correo de activación de GTog y establece tu contraseña para disfrutar de todas las funcionalidades</p>
+    <h3>Con tu cuenta podrás:</h3>
+    <ul class="benefits" role="list">
+      <li><svg aria-hidden="true"><use href="brand/event-preview.svg#calendar" /></svg>Consultar todos los eventos en los que participas.</li>
+      <li><svg aria-hidden="true"><use href="brand/event-preview.svg#list" /></svg>Modificar tus respuestas cuando el evento lo permita.</li>
+      <li><svg aria-hidden="true"><use href="brand/event-preview.svg#comment" /></svg>Participar en el muro de tus eventos.</li>
+      <li><svg aria-hidden="true"><use href="brand/event-preview.svg#guests" /></svg>Crear y organizar tus propios eventos.</li>
+    </ul>
+    <p class="mail-hint">Si no encuentras el correo, revisa la carpeta de spam o correo no deseado</p>
+    <a class="status-action" routerLink="/resend-verification">Solicitar correo de activación</a>
+  </section>
+}
+
+<ng-content />
+<gtog-guest-event-header [details]="event()" heading="Detalles del evento" [deadline]="deadline()" [compact]="true" [showCandidates]="true" />

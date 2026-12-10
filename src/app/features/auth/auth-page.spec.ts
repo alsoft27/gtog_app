@@ -127,6 +127,14 @@ describe('Account screens', () => {
     expect(harness.routeNativeElement!.textContent).toContain('El enlace no es válido');
   });
 
+  function preview(token: string) {
+    const request = http.expectOne({ method: 'POST', url: '/api/auth/verify-email/preview' });
+    expect(request.request.body).toEqual({ token });
+    expect(request.request.headers.get('X-XSRF-TOKEN')).toBe('test');
+    request.flush({ name: 'Sofía', email: 'sofia@example.invalid' });
+    harness.detectChanges();
+  }
+
   it('removes the activation fragment and waits for explicit submission without starting a session', async () => {
     const options = Intl.DateTimeFormat().resolvedOptions();
     vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({ ...options, timeZone: 'Europe/Madrid' });
@@ -134,7 +142,11 @@ describe('Account screens', () => {
     await harness.navigateByUrl('/verify-email');
     expect(location.hash).toBe('');
     expect(field('zone')).toBeNull();
-    http.expectNone(() => true);
+    preview('token-de-prueba');
+    expect(field('name').value).toBe('Sofía');
+    expect(field('verification-email').value).toBe('sofia@example.invalid');
+    expect(field('verification-email').readOnly).toBe(true);
+    fill('name', 'Elena');
     fill('new-password', 'clave-de-prueba');
     fill('repeat-password', 'clave-diferente');
     submit();
@@ -143,7 +155,7 @@ describe('Account screens', () => {
     submit();
     const request = http.expectOne('/api/auth/verify-email');
     expect(request.request.body).toEqual({
-      token: 'token-de-prueba', newPassword: 'clave-de-prueba', timeZone: 'Europe/Madrid',
+      token: 'token-de-prueba', name: 'Elena', newPassword: 'clave-de-prueba', timeZone: 'Europe/Madrid',
     });
     request.flush(null, { status: 200, statusText: 'OK' });
     harness.detectChanges();
@@ -156,10 +168,7 @@ describe('Account screens', () => {
   it('offers login and public resend after the generic 400 for invalid, expired or used activation links', async () => {
     history.replaceState(null, '', '/verify-email#token=enlace-no-valido');
     await harness.navigateByUrl('/verify-email');
-    fill('new-password', 'clave-de-prueba');
-    fill('repeat-password', 'clave-de-prueba');
-    submit();
-    http.expectOne('/api/auth/verify-email').flush('', { status: 400, statusText: 'Bad Request' });
+    http.expectOne('/api/auth/verify-email/preview').flush('', { status: 400, statusText: 'Bad Request' });
     harness.detectChanges();
     expect(harness.routeNativeElement!.textContent).toContain('ha caducado o ya se ha utilizado');
     expect(harness.routeNativeElement!.querySelector('a[href="/resend-verification"]')).not.toBeNull();
@@ -173,11 +182,12 @@ describe('Account screens', () => {
     vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({ ...options, timeZone: '' });
     history.replaceState(null, '', '/verify-email#token=mismo-enlace');
     await harness.navigateByUrl('/verify-email');
+    preview('mismo-enlace');
     fill('new-password', 'clave-de-prueba');
     fill('repeat-password', 'clave-de-prueba');
     submit();
     const first = http.expectOne('/api/auth/verify-email');
-    expect(first.request.body).toEqual({ token: 'mismo-enlace', newPassword: 'clave-de-prueba', timeZone: 'UTC' });
+    expect(first.request.body).toEqual({ token: 'mismo-enlace', name: 'Sofía', newPassword: 'clave-de-prueba', timeZone: 'UTC' });
     first.flush('', { status: 422, statusText: 'Unprocessable Entity' });
     harness.detectChanges();
     expect(harness.routeNativeElement!.textContent).toContain('Puedes volver a intentarlo con este enlace');
@@ -186,7 +196,7 @@ describe('Account screens', () => {
     fill('repeat-password', 'clave-corregida');
     submit();
     const retry = http.expectOne('/api/auth/verify-email');
-    expect(retry.request.body).toEqual({ token: 'mismo-enlace', newPassword: 'clave-corregida', timeZone: 'UTC' });
+    expect(retry.request.body).toEqual({ token: 'mismo-enlace', name: 'Sofía', newPassword: 'clave-corregida', timeZone: 'UTC' });
     retry.flush(null, { status: 200, statusText: 'OK' });
   });
 
@@ -198,6 +208,7 @@ describe('Account screens', () => {
   ])('accepts 72 UTF-8 bytes and blocks 73 for /%s', async (route, limit, tooLong) => {
     history.replaceState(null, '', '/' + route + '#token=token-de-prueba');
     await harness.navigateByUrl('/' + route);
+    if (route === 'verify-email') preview('token-de-prueba');
     const url = '/api/auth/' + route;
     fill('new-password', 'a'.repeat(7));
     fill('repeat-password', 'a'.repeat(7));

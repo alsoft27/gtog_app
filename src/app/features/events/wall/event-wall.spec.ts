@@ -168,7 +168,7 @@ describe('event wall', () => {
     mount('guest', 'FINISHED');
     const read = http.expectOne({ method: 'GET', url: guestPath });
     expect(read.request.referrerPolicy).toBe('no-referrer');
-    expect(read.request.credentials).toBe('omit');
+    expect(read.request.withCredentials).toBe(true);
     read.flush(page([newer]));
     fixture.detectChanges();
     expect(root.querySelectorAll('.delete')).toHaveLength(1);
@@ -176,7 +176,8 @@ describe('event wall', () => {
     submit();
     const first = http.expectOne({ method: 'POST', url: guestPath });
     const key = first.request.headers.get('Idempotency-Key');
-    expect(first.request.headers.has('X-XSRF-TOKEN')).toBe(false);
+    expect(first.request.headers.get('X-XSRF-TOKEN')).toBe('prueba');
+    expect(first.request.withCredentials).toBe(true);
     first.error(new ProgressEvent('error'));
     fixture.detectChanges();
     expect(root.querySelector('textarea')?.value).toBe('Hola');
@@ -196,11 +197,37 @@ describe('event wall', () => {
     press('Eliminar');
     press('Eliminar comentario');
     const deletion = http.expectOne({ method: 'DELETE', url: guestPath + '/' + older.id });
-    expect(deletion.request.headers.has('X-XSRF-TOKEN')).toBe(false);
+    expect(deletion.request.headers.get('X-XSRF-TOKEN')).toBe('prueba');
     deletion.flush(null, { status: 204, statusText: 'No Content' });
     fixture.detectChanges();
     expect(texts()).toEqual(['Confirmado']);
     http.expectNone('/api/auth/me');
+  });
+
+  it('uses the authenticated participation wall for reading, posting and deleting the same guest author', () => {
+    const path = '/api/participations/event/comments';
+    mount('participant', 'FINISHED', 'event');
+    const read = http.expectOne({ method: 'GET', url: path });
+    expect(read.request.withCredentials).toBe(true);
+    read.flush(page([{ ...older, canDelete: true }, { ...newer, canDelete: false }]));
+    fixture.detectChanges();
+    expect(root.querySelectorAll('.delete')).toHaveLength(1);
+    write('Desde Participo');
+    submit();
+    const post = http.expectOne({ method: 'POST', url: path });
+    expect(post.request.body).toEqual({ text: 'Desde Participo' });
+    expect(post.request.headers.get('X-XSRF-TOKEN')).toBe('prueba');
+    expect(post.request.headers.get('Idempotency-Key')).toMatch(/^[a-f0-9-]{36}$/);
+    post.flush({ ...newer, id: 'my-new-comment', text: 'Desde Participo', canDelete: false }, { status: 201, statusText: 'Created' });
+    fixture.detectChanges();
+    press('Eliminar');
+    press('Eliminar comentario');
+    const deletion = http.expectOne({ method: 'DELETE', url: path + '/' + older.id });
+    expect(deletion.request.headers.get('X-XSRF-TOKEN')).toBe('prueba');
+    deletion.flush(null, { status: 204, statusText: 'No Content' });
+    fixture.detectChanges();
+    expect(texts()).toContain('Desde Participo');
+    expect(root.querySelectorAll('.delete')).toHaveLength(0);
   });
 
   it('treats the cursor as opaque, deduplicates overlapping pages and resets pagination on refresh', () => {

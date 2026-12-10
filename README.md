@@ -1,6 +1,6 @@
 # GTog
 
-Frontend Angular de GTog. El [paquete de diseño](docs/README.md) reúne el prototipo v6 aprobado, el contrato OpenAPI y los criterios de aceptación. El [seguimiento de implementación](docs/seguimiento-implementacion.md) recoge el estado de cada bloque. El alcance funcional del primer MVP está cerrado y aprobado desde el 2 de diciembre de 2026. Incluye la edición de eventos publicados, el muro social y la integración con los [correos transaccionales del backend](docs/backend-reference/correos-transaccionales.md). La revisión final del frontend (8.1) y la adaptación al flujo seguro de autenticación (8.2) están aprobadas. La preparación del despliegue (8.3) queda pendiente de autorización.
+Frontend Angular de GTog. El [paquete de diseño](docs/README.md) reúne el prototipo v6 aprobado, el contrato OpenAPI y los criterios de aceptación. El [seguimiento de implementación](docs/seguimiento-implementacion.md) recoge el estado de cada bloque. El alcance funcional del primer MVP está cerrado y aprobado desde el 2 de diciembre de 2026. Incluye la edición de eventos publicados, el muro social y la integración con los [correos transaccionales del backend](docs/backend-reference/correos-transaccionales.md). La revisión final del frontend (8.1) y la adaptación al flujo seguro de autenticación (8.2) están aprobadas. La preparación del despliegue (8.3) queda pendiente de autorización. El bloque 8.4 incorpora la inscripción con respuesta y las participaciones autenticadas. El titular aprobó definitivamente 8.4.4, 8.4.5 y 8.4.6 el 11 de diciembre de 2026 y congeló el alcance funcional del MVP para la primera publicación.
 
 ## Preparar el entorno
 
@@ -122,11 +122,15 @@ Usa una versión del backend con el contrato plural de fecha definida. Cada guar
 | Ruta | Uso |
 |---|---|
 | `/r/:token` | Consultar la invitación, marcar una o varias opciones de fecha definida o indicar disponibilidad, y editar según permiso del backend. |
-| `/j/:joinToken` | Consultar el evento, inscribirse con nombre y contactos opcionales, o recuperar la invitación asociada a la cookie. |
+| `/j/:joinToken` | Consultar el evento y confirmar la respuesta en la misma página. Con sesión se usa la identidad de cuenta. |
+| `/events?tab=participo` | Consultar las participaciones de la cuenta y volver desde el detalle. |
+| `/participations/:eventId` | Ver el evento, gestionar la respuesta, consultar el muro y descargar el calendario cuando corresponda. |
 
 ### Muro del evento
 
-El muro de texto aparece al final del detalle del anfitrión (`/events/:id`) y en la invitación individual (`/r/:token`). El enlace público de alta (`/j/:joinToken`) lleva al invitado a su invitación tras el registro. Usa el backend con las operaciones de muro sincronizadas en OpenAPI. [Recorridos de validación manual](docs/seguimiento-implementacion.md#ampliación-previa-al-bloque-8--muro-social).
+El muro de texto aparece en el detalle del anfitrión, la invitación individual y el detalle de Participo. Desde el alta, la confirmación ofrece la invitación solo si la respuesta autoriza su enlace. Usa el backend con las operaciones de muro sincronizadas en OpenAPI. [Recorridos de validación manual](docs/seguimiento-implementacion.md#ampliación-previa-al-bloque-8--muro-social).
+
+La [revisión integral de 8.4.6](docs/seguimiento-implementacion.md#recorrido-manual-previsto-para-846) reúne los casos de alta, activación, continuación, Participo y regresión.
 
 ## Mapbox opcional
 

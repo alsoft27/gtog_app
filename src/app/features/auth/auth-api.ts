@@ -23,14 +23,22 @@ export interface RegisterUserRequest {
 
 interface EmailRequest { readonly email: string }
 interface ResetPasswordRequest { readonly token: string; readonly newPassword: string }
-interface VerifyEmailRequest extends ResetPasswordRequest { readonly timeZone: string }
+interface VerifyEmailRequest extends ResetPasswordRequest {
+  readonly name: string;
+  readonly timeZone: string;
+}
+
+interface VerificationPreview {
+  readonly name: string;
+  readonly email: string;
+}
 
 @Injectable({ providedIn: 'root' })
 export class AuthApi {
   private readonly http = inject(HttpClient);
 
   me() {
-    return this.http.get<unknown>(authApiPath + '/me', { observe: 'response' }).pipe(
+    return this.http.get<unknown>(authApiPath + '/me', { observe: 'response', withCredentials: true, cache: 'no-store' }).pipe(
       map((response) => readAccount(response, 200)),
     );
   }
@@ -51,6 +59,17 @@ export class AuthApi {
 
   reset(body: ResetPasswordRequest) {
     return this.emptyResponse('/reset-password', body, 200);
+  }
+
+  previewVerification(token: string) {
+    return this.http.post<VerificationPreview>(authApiPath + '/verify-email/preview', { token }, {
+      cache: 'no-store', referrerPolicy: 'no-referrer',
+    }).pipe(map((preview) => {
+      if (typeof preview?.name !== 'string' || typeof preview?.email !== 'string') {
+        throw new Error('Respuesta de activación inesperada');
+      }
+      return preview;
+    }));
   }
 
   verify(body: VerifyEmailRequest) {

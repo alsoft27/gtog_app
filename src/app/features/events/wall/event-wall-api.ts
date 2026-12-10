@@ -1,6 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { map } from 'rxjs';
+import { participationsPath } from '../../participations/participations-api';
 import { type EventCommentData, type EventCommentPage, type WallAccess } from './event-wall-model';
 
 @Injectable({ providedIn: 'root' })
@@ -9,7 +10,7 @@ export class EventWallApi {
 
   list(access: WallAccess, cursor: string | null) {
     const params = cursor === null ? new HttpParams() : new HttpParams().set('cursor', cursor);
-    return this.http.get<unknown>(this.url(access), { ...this.options(access), params }).pipe(
+    return this.http.get<unknown>(this.url(access), { ...this.options(), params }).pipe(
       map(({ body, status }) => {
         if (status !== 200 || !isCommentPage(body)) throw new Error('Unexpected wall page');
         return body;
@@ -19,7 +20,7 @@ export class EventWallApi {
 
   post(access: WallAccess, text: string, key: string) {
     return this.http.post<unknown>(this.url(access), { text }, {
-      ...this.options(access), headers: { 'Idempotency-Key': key },
+      ...this.options(), headers: { 'Idempotency-Key': key },
     }).pipe(map(({ body, status }) => {
       if ((status !== 200 && status !== 201) || !isComment(body)) throw new Error('Unexpected comment publication');
       return body;
@@ -27,7 +28,7 @@ export class EventWallApi {
   }
 
   delete(access: WallAccess, commentId: string) {
-    return this.http.delete<void>(this.url(access) + '/' + encodeURIComponent(commentId), this.options(access)).pipe(
+    return this.http.delete<void>(this.url(access) + '/' + encodeURIComponent(commentId), this.options()).pipe(
       map(({ status }) => {
         if (status !== 204) throw new Error('Unexpected comment deletion response');
       }),
@@ -35,13 +36,15 @@ export class EventWallApi {
   }
 
   private url(access: WallAccess): string {
-    return '/api/' + (access.kind === 'host' ? 'events' : 'invitations') + '/' + encodeURIComponent(access.id) + '/comments';
+    const base = access.kind === 'participant' ? participationsPath
+      : access.kind === 'host' ? '/api/events' : '/api/invitations';
+    return base + '/' + encodeURIComponent(access.id) + '/comments';
   }
 
-  private options(access: WallAccess) {
+  private options() {
     return {
       cache: 'no-store', referrerPolicy: 'no-referrer', observe: 'response',
-      credentials: access.kind === 'guest' ? 'omit' : 'same-origin',
+      withCredentials: true,
     } as const;
   }
 }

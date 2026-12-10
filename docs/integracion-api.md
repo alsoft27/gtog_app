@@ -1,29 +1,29 @@
 # Integración API — contrato y orquestación
 
-Fuente: OpenAPI v1 sincronizado y modelos de backend incluidos. Las 42 operaciones se enumeran abajo automáticamente desde el JSON; los DTO exactos, descripciones y restricciones completas permanecen en OpenAPI. No asumir que todas las propiedades no requeridas por el esquema son opcionales según dominio.
+Fuente contractual OpenAPI 3.1 sincronizado y modelos de backend incluidos. Las 50 operaciones se enumeran abajo automáticamente desde el JSON; los DTO exactos, descripciones y restricciones completas permanecen en OpenAPI. No asumir que todas las propiedades no requeridas por el esquema son opcionales según dominio.
 
 ## Convenciones y flujos
 
-- `/api` relativo, JSON salvo calendario. Host y auth POST/PUT/DELETE con cookie XSRF-TOKEN + valor crudo en X-XSRF-TOKEN, bootstrap GET /api/auth/me (401 anónimo también emite cookie) o health. JSESSIONID HttpOnly. Rutas `/api/invitations/**` no requieren sesión ni CSRF; join con withCredentials para cookie propia. No guardar ni registrar secretos.
-- Cuenta: registro con nombre y correo y 202 uniforme. Reenvío público con correo y 204 uniforme. Activación con token del fragmento, contraseña confirmada y zona IANA del navegador o UTC. Activa tras un 200 vacío y ofrece login. Las cuentas pendientes reciben el mismo 401 que unas credenciales incorrectas. Recuperación conserva 202 uniforme y restablecimiento 200 vacío. Activación y restablecimiento conservan el token ante 422 y aplican un mínimo de 8 unidades UTF-16 y un máximo de 72 bytes UTF-8. Logout 204.
+- API relativa `/api` y JSON salvo calendario. Usar la cookie JSESSIONID HttpOnly. Las mutaciones con sesión y los POST de autenticación requieren `X-XSRF-TOKEN` con el valor de la cookie `XSRF-TOKEN`. El GET de `/api/auth/me` obtiene la cookie también con un 401 anónimo. Las escrituras de invitación se eximen de CSRF únicamente cuando el backend las recibe sin sesión. Las peticiones de invitación incluyen credenciales del mismo origen.
+- Registro con nombre, correo y 202 uniforme. Reenvío público con correo y 204 uniforme. La activación retira el fragmento y consulta `POST /api/auth/verify-email/preview` con el token para obtener nombre y correo sin consumirlo. El POST de activación envía el nombre definitivo, la contraseña, la zona IANA o UTC y el token. Activa tras un 200 vacío y ofrece un login independiente. Ante 422, conserva el token. Activación y recuperación validan un mínimo de 8 unidades UTF-16 y un máximo de 72 bytes UTF-8. Recuperación conserva 202 uniforme, restablecimiento 200 vacío y logout 204.
 - Crear: POST events una vez, guardar id/DTO; actualizar borrador con PUT general y operaciones específicas de opciones/candidatas si cambian. POST guests/batch una vez para filas nuevas (todo o nada). Si falla, mantener borrador y corregir filas; si respuesta se pierde, GET guests antes de repetir. Si ya hay invitados, PUT/DELETE por id, no recrear. Public intent via create o PUT public-invitation según etapa. POST publish solo tras revisar, después send; nunca envío automático.
 - Editar: GET event, GET guests/dashboard según vista. PUT general en DRAFT o PUBLISHED; no envía responseOptions ni datePoll (operaciones separadas). Reemplazo opciones lista completa con IDs existentes; candidatas lista completa con pollRevision e IDs. 409 recargar y pedir revisión, no sobrescribir. Plazo específico y venue/online-access conforme tipo/estado. DELETE guest con query confirmDeleteResponse=true solo tras confirmación necesaria.
 - Envíos: seleccionar guestIds explícitos para evitar enviar a todos por omisión. Email resultados SENT/FAILED/SKIPPED, `recorded=false` señala aceptado por proveedor pero registro fallido; no reenviar automáticamente. Mostrar dailyLimit.limit/remaining/resetsAt. WhatsApp generate no escribe, READY/SKIPPED y motivo, abrir individualmente y confirmar con whatsapp-sent tras gesto; si 409 en lote puede haber cambios parciales, recargar. Copiar invitationPath no envía. No prometer entrega.
 - El panel privado aporta resultados, estado de invitación y origen. El listado de invitados aporta `sentAt`, necesario para distinguir un enlace abierto sin envío registrado de uno abierto después de un envío. La cuota de correo procede de la respuesta de `POST …/invitations/send`. Los límites de selección usan los valores por defecto documentados. El servidor aplica su propia configuración, los intervalos de reenvío y la elegibilidad final.
-- Alta pública: GET join, `alreadyJoined`/`invitationPath` y `canJoin`; POST con nombre y contacto opcional, 201 + cookie + invitationPath; navegar a ruta local validada. GET public-invitation para path; PUT enabled, en borrador intención, en publicado revocación/reactivación; mostrar cupo del dashboard, no editar máximo.
+- El alta pública envía los datos de identidad permitidos y la selección en un solo POST. El GET distingue `acceptsResponses` de `canJoin`. Cuando el plazo sigue abierto, el backend puede actualizar participaciones existentes con el cupo completo. La cookie puede acreditar un enlace mediante `alreadyJoined` e `invitationPath`.
 - En la vista previa de publicación, si el borrador tiene la inscripción habilitada, leer solo `publicInvitation.limit` de `GET /api/events/{id}/dashboard`. La consulta del cupo es de solo lectura y su fallo no impide publicar. El listado del resumen procede de los invitados ya guardados en el asistente.
 - El detalle carga los contactos desde `GET /api/events/{id}/guests`. Consulta el mismo cupo para borradores y eventos publicados con inscripción habilitada. Solo en publicado con inscripción habilitada consulta `GET /api/events/{id}/public-invitation` y muestra la URL del mismo origen si recibe una ruta válida. Los fallos en esas lecturas complementarias se muestran en su sección.
 - La gestión lee `GET …/dashboard` para los contactos con origen y estado de respuesta, las opciones usadas y `publicInvitation.{enabled,joined,limit,open}`. Usa `answered` al pedir la confirmación de eliminación, incluida la disponibilidad de la ronda actual. Ante un 409 recarga los datos antes de ofrecer otra confirmación. El contrato carece de indicador para editar el plazo de una fecha fija publicada. El servidor valida si el evento ha iniciado al recibir `PUT …/response-deadline`.
-- Invitación: GET personal, respetar `canRespond` y `canChangeResponse`. PUT de respuesta con `responseOptionIds`, versión del horario y correo opcional. PUT de disponibilidad con `pollRevision` y `candidateDateIds`. Una lista vacía se envía por elección explícita. Usar la respuesta del PUT para confirmar lo guardado. Reconsultar ante conflicto o resultado incierto sin repetir la escritura. Mostrar `pollResults` solo desde el GET personal y para la ronda que contiene esa proyección. GET de calendario devuelve el Blob `text/calendar`, descargado como `event.ics`.
-- En el alta pública, GET y POST incluyen credenciales. Un POST 201 devuelve una ruta propia `/r/:token`; validar la ruta antes de navegar. Tras un conflicto o un resultado incierto, reconsultar el GET y ofrecer el acceso existente si la cookie lo autoriza. El GET no distingue por qué `canJoin` es falso. `PUBLIC_LINK_FULL` y `CAPACITY_EXCEEDED` se presentan cuando llegan como código de la operación.
-- Las operaciones públicas están bajo `/api/invitations/**`. Se consultan sin sesión privada ni CSRF. El mapa lee `/config/mapbox.json` del mismo origen y usa `geocode/v6/forward` con `q` igual a la dirección original recortada, `types=address`, `autocomplete=false`, `limit=5` y `permanent=false`. Static Images recibe solo las coordenadas aceptadas. Las peticiones al proveedor omiten cookies, caché y la ruta de invitación. [Configuración de Mapbox](../README.md#mapbox-opcional) · [Geocoding v6](https://docs.mapbox.com/api/search/geocoding/).
+- Invitación individual. Respetar `canRespond` y `canChangeResponse`. Los PUT de respuesta y disponibilidad admiten correo opcional. En ambos, la sesión prevalece. Acuse y proyección personal son resultados distintos. Mostrar votos solo desde el GET de detalle con la revisión correspondiente. El calendario devuelve un Blob `text/calendar`.
+- El alta devuelve 201 con cookie y enlace nuevo, o 200 con acuse, con enlace únicamente cuando la cookie acredita la misma participación. Validar la ruta antes de abrir o copiar. Si el resultado es incierto, reconsultar la vista y ofrecer únicamente el acceso autorizado.
+- La vista de alta muestra ubicación o plataforma según su proyección. La configuración de mapas, la búsqueda temporal y el acceso al proveedor conservan sus condiciones de privacidad. [Configuración de Mapbox](../README.md#mapbox-opcional).
 - Tiempo: enviar fechas y horas locales por separado con zona IANA. El plazo sigue siendo LocalDateTime sin Z ni offset. Crear y reemplazar candidatas sin hora envía `startTime: null`. El valor `00:00` enviado explícitamente conserva su significado y las candidatas carecen de campos de fin. Convertir de zona únicamente cuando la proyección del invitado aporte el instante UTC correspondiente.
 
-El PUT de fecha definida sustituye la selección completa con una lista no vacía de IDs distintos. Angular usa únicamente el campo plural. El GET y el PUT devuelven `myResponse.responseOptionIds` y el dashboard devuelve `totals.totalSelections`, `byOption[].percentage` en la escala 0–100 y `guests[].response.selectedOptions` con `optionId`, `label` anulable y `known`. El total incluye selecciones históricas. Las selecciones de opciones vigentes componen el desglose. La vista del invitado excluye las opciones históricas del próximo PUT. Los contratos de disponibilidad, detalle y listados se mantienen.
+El PUT de fecha definida sustituye la selección completa con una lista no vacía de IDs distintos. Angular usa únicamente el campo plural. La proyección personal usa `myResponse.responseOptionIds` y el dashboard de Organizo devuelve `totals.totalSelections`, `byOption[].percentage` en la escala 0–100 y `guests[].response.selectedOptions` con `optionId`, `label` anulable y `known`. El total incluye selecciones históricas. Las selecciones de opciones vigentes componen el desglose. La vista del invitado excluye las opciones históricas del próximo PUT.
 
 ## Correos transaccionales
 
-El backend compone y envía los correos HTML y de texto plano. Verificación y restablecimiento usan fragmentos de token, las invitaciones abren `/r/{token}` y los avisos de consulta abren `/events/{id}/tracking`. Con sesión, el aviso abre directamente el seguimiento. Sin sesión, tras iniciar sesión en `/login` se llega a `/events` y se puede volver a abrir el enlace. El cierre de correos mantiene el contrato HTTP de 42 operaciones. [Inventario y validación del backend](backend-reference/correos-transaccionales.md).
+El backend compone y envía los correos HTML y de texto plano. Verificación y restablecimiento usan fragmentos de token, las invitaciones abren `/r/{token}` y los avisos de consulta abren `/events/{id}/tracking`. Con sesión, el aviso abre directamente el seguimiento. Sin sesión, tras iniciar sesión en `/login` se llega a `/events` y se puede volver a abrir el enlace. Una participación vinculada a cuenta pendiente puede encolar el correo de activación. [Inventario y validación del backend](backend-reference/correos-transaccionales.md).
 
 ## Edición publicada
 
@@ -35,7 +35,7 @@ La invitación FIXED_DATE envía el `scheduleVersion` de la vista consultada jun
 
 ## Muro social
 
-Anfitrión `/api/events/{id}/comments` con sesión y CSRF en las mutaciones. Invitado `/api/invitations/{token}/comments` con su token individual. Las dos ramas ofrecen GET, POST y DELETE por ID. GET devuelve `items`, `nextCursor` y `canPost`, con página predeterminada de 20 y cursor opaco. POST usa solo `{text}` y `Idempotency-Key` UUID y admite 200 y 201. DELETE devuelve 204 sin cuerpo.
+El muro usa `/api/events/{id}/comments` para el anfitrión, `/api/invitations/{token}/comments` con enlace individual y `/api/participations/{eventId}/comments` para Participo. Las tres ramas ofrecen GET, POST y DELETE por ID. Con enlace individual y vínculo a cuenta activa, el servidor conserva la lectura pública y exige la sesión correspondiente para escribir. Participo exige sesión. Las escrituras con sesión incluyen CSRF. GET devuelve `items`, `nextCursor` y `canPost`, con página predeterminada de 20 y cursor opaco. POST usa solo `{text}` y `Idempotency-Key` UUID y admite 200 y 201. DELETE devuelve 204 sin cuerpo.
 
 Se normalizan saltos de línea y espacios exteriores antes de contar 500 puntos de código. Un reintento manual del mismo texto reutiliza la clave y una edición genera otra. Ante 429 se mantiene el texto y se lee `Retry-After` en segundos. Los conflictos de solo lectura, los borrados que encuentran un comentario ausente y las pérdidas de acceso requieren reconsultar. `COMMENT_DELETED` y `COMMENT_IDEMPOTENCY_CONFLICT` conservan el borrador y bloquean la repetición de ese texto con la misma clave. Los campos antiguos de comentario de respuesta y el interruptor de activación quedan fuera del contrato de Angular.
 
@@ -47,8 +47,14 @@ ProblemDetail `status/title/detail/instance`, `code` cuando exista, `errors` por
 - **Fecha definida.** POST y PUT de evento envían `startDate` obligatoria y, si se informan, `startTime`, `endDate` y `endTime`. El PUT reemplaza el horario. Omitir una hora o el fin los elimina. El contrato conserva `startsAt` y `endsAt` para clientes antiguos y rechaza mezclar ambos formatos. Listado y detalle consumen los campos nuevos, incluidos los eventos históricos que el backend proyecta con el nuevo modelo.
 - **Coherencia.** La hora de fin requiere fecha de fin. Esta no puede preceder a la fecha de inicio. Si ambos horarios son completos, el fin debe ser estrictamente posterior en hora local y como instante en la zona del evento. El backend resuelve las transiciones horarias y valida los instantes. El plazo inclusivo no supera la hora de inicio cuando existe ni su día cuando solo hay fecha. `HOURS_BEFORE` requiere hora de inicio en `FIXED_DATE`.
 - **Ubicación presencial.** `VenueRequest` requiere nombre y dirección. Las coordenadas son opcionales y se envían juntas si existen. `placeId` e indicaciones son opcionales. En la edición el bloque `venue` reemplaza la ubicación. El frontend reenvía metadatos del mismo nombre y dirección y los omite al cambiar cualquiera de ellos. En modalidad online se omite `venue`. El mapa del invitado usa coordenadas del servidor o una coincidencia temporal por dirección postal. Los resultados quedan fuera de la persistencia.
-- **Disponibilidad.** El backend aplica el fin exacto si hay fecha y hora. Si solo hay fecha de fin, cierra al comenzar el día siguiente en la zona del evento. Sin fecha de fin, toma el día siguiente al inicio. Un plazo anterior prevalece y es inclusivo. También prevalecen los estados restrictivos. En el bloque 7 usar `canRespond` y `canChangeResponse` de la invitación personal y `canJoin` de la vista de alta. El vencimiento no cambia por sí solo el estado a `FINISHED`. La transición automática sigue pendiente en el backend.
+- **Disponibilidad.** El backend aplica el fin exacto si hay fecha y hora. Si solo hay fecha de fin, cierra al comenzar el día siguiente en la zona del evento. Sin fecha de fin, toma el día siguiente al inicio. Un plazo anterior prevalece y es inclusivo. También prevalecen los estados restrictivos. Usar `canRespond` y `canChangeResponse` del detalle y separar `acceptsResponses` de `canJoin` en la vista de alta. El vencimiento no cambia por sí solo el estado a `FINISHED`. La transición automática sigue pendiente en el backend.
 - **Plataforma y teléfono.** El selector envía el nombre como `onlineAccess.platform` de tipo string. El número se prepara como E.164 y el backend conserva la validación definitiva. Si el usuario no aporta número, se envía el valor vacío correspondiente al DTO de invitados, sin el prefijo.
+
+## Continuación de invitado y Participo
+
+Ante `401 PARTICIPANT_AUTHENTICATION_REQUIRED`, se conserva la selección en memoria y se pide login. Con correo esperado, se valida la cuenta antes de regresar. Si el alta sin correo recibió un enlace individual autorizado por la cookie, la continuación usa ese enlace y el PUT correspondiente, con comprobación del vínculo en el backend. Si falta el enlace, la interfaz ofrece Mis eventos. Al volver se recarga la planificación y el usuario confirma el envío de nuevo. Una revisión obsoleta requiere una selección nueva.
+
+Participo consulta `GET /api/participations` al abrir la pestaña. La lista muestra `PENDING` o `ANSWERED` según el servidor. Una disponibilidad vacía explícita es una respuesta. El detalle usa `GET /api/participations/{eventId}`, cuyo campo `invitation` comparte vista con el enlace individual. El PUT de respuesta envía solo la selección y su versión, y devuelve el detalle actualizado. La acción de calendario usa `canDownloadCalendar` y descarga desde la ruta autenticada. El muro usa la misma autoría en ambos accesos y aplica `canPost` y `canDelete` de cada lectura.
 
 ## Inventario completo por operación (generado desde openapi.json)
 
@@ -155,7 +161,7 @@ Público con CSRF. Valida la contraseña antes de consumir el token de recuperac
 
 ### 08. `POST /api/auth/verify-email`
 Activa la cuenta y establece su contraseña
-Público con CSRF. Usa el token del fragmento del enlace para establecer la contraseña y zona horaria en la misma escritura que activa la cuenta. No inicia sesión. Las validaciones se ejecutan antes de consumir el token.
+Completa la activación con nombre definitivo, contraseña y zona horaria. El correo se obtiene del token y es inmutable. El token se consume solo si se activa la cuenta. No crea una sesión.
 **operationId:** `verify`
 **Petición:** application/json → VerifyEmailRequest
 
@@ -165,10 +171,24 @@ Público con CSRF. Usa el token del fragmento del enlace para establecer la cont
 | 400 | application/problem+json → ProblemDetail | Token inválido, caducado o usado; detalle genérico |
 | 403 | application/problem+json → ProblemDetail | CSRF ausente o inválido |
 | 415 | application/problem+json → ProblemDetail | Content-Type no admitido. |
-| 422 | application/problem+json → ProblemDetail | Contraseña o zona horaria inválida; el token sigue disponible. |
+| 422 | application/problem+json → ProblemDetail | Nombre, contraseña o zona horaria inválidos. El token sigue disponible. |
 | 500 | application/problem+json → ProblemDetail | Fallo interno. Si no se aplicó la activación, el token sigue disponible. |
 
-### 09. `GET /api/events`
+### 09. `POST /api/auth/verify-email/preview`
+Consulta los datos de activación
+El token válido permite leer el nombre preliminar y el correo asociado sin consumir el enlace. El token se envía en el cuerpo.
+**operationId:** `preview`
+**Petición:** application/json → VerificationPreviewRequest
+
+| HTTP | Respuesta / esquema | Descripción |
+|---|---|---|
+| 200 | application/json → VerificationPreviewResponse | Datos del formulario de activación |
+| 400 | application/problem+json → ProblemDetail | Token inválido, caducado o usado; detalle genérico |
+| 403 | application/problem+json → ProblemDetail | CSRF ausente o inválido |
+| 415 | application/problem+json → ProblemDetail | Content-Type no admitido. |
+| 500 | application/problem+json → ProblemDetail | Fallo interno. Si no se aplicó la activación, el token sigue disponible. |
+
+### 10. `GET /api/events`
 Lista los eventos de un anfitrion
 Devuelve una proyeccion ligera de los eventos del anfitrion autenticado, sin paginacion. Incluye totalGuests, answered, pending y attending calculados sobre los invitados actuales. El anfitrion se obtiene de la sesion; no se acepta hostId como parametro de consulta.
 **operationId:** `listEvents`
@@ -181,7 +201,7 @@ Devuelve una proyeccion ligera de los eventos del anfitrion autenticado, sin pag
 | 406 | application/problem+json → ProblemDetail | El formato solicitado en Accept no se puede devolver. |
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
 
-### 10. `POST /api/events`
+### 11. `POST /api/events`
 Crea un evento
 El anfitrion crea un evento nuevo. El evento se crea en estado DRAFT. FIXED_DATE usa inicio y fin; DATE_POLL usa datePoll.candidateDates y un plazo obligatorio, sin fechas definitivas. Requiere correo verificado, comprobado en la base de datos en cada creación.
 **operationId:** `createEvent`
@@ -198,7 +218,7 @@ El anfitrion crea un evento nuevo. El evento se crea en estado DRAFT. FIXED_DATE
 | 422 | application/problem+json → ProblemDetail | Regla de dominio incumplida: fechas, plazo, ubicación, acceso o HOURS_BEFORE sin hora de inicio, entre otras. |
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
 
-### 11. `GET /api/events/{id}`
+### 12. `GET /api/events/{id}`
 Consulta un evento
 Devuelve el detalle completo de un evento por su id.
 **operationId:** `getEvent`
@@ -213,7 +233,7 @@ Devuelve el detalle completo de un evento por su id.
 | 406 | application/problem+json → ProblemDetail | El formato solicitado en Accept no se puede devolver. |
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
 
-### 12. `PUT /api/events/{id}`
+### 13. `PUT /api/events/{id}`
 Edita los datos basicos de un evento
 Actualiza titulo, descripcion, fechas, zona horaria, modalidad, opciones de respuesta y configuracion. Solo permitido mientras el evento esta en DRAFT.
 **operationId:** `updateEvent`
@@ -233,7 +253,7 @@ Actualiza titulo, descripcion, fechas, zona horaria, modalidad, opciones de resp
 | 422 | application/problem+json → ProblemDetail | Regla de dominio incumplida: fechas, plazo, ubicación, acceso o HOURS_BEFORE sin hora de inicio, entre otras. |
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
 
-### 13. `POST /api/events/{id}/cancel`
+### 14. `POST /api/events/{id}/cancel`
 Cancela un evento
 Transicion PUBLISHED → CANCELLED. Irreversible. Solo posible desde PUBLISHED; un borrador no se puede cancelar aunque ya tenga invitados.
 **operationId:** `cancelEvent`
@@ -252,7 +272,7 @@ Transicion PUBLISHED → CANCELLED. Irreversible. Solo posible desde PUBLISHED; 
 | 415 | application/problem+json → ProblemDetail | Content-Type no admitido. |
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
 
-### 14. `PUT /api/events/{id}/candidate-dates`
+### 15. `PUT /api/events/{id}/candidate-dates`
 Reemplaza las candidatas de una consulta
 DRAFT o PUBLISHED, con sesión y CSRF. Un cambio real incrementa pollRevision y quita la selección; repetir o reordenar no invalida. Un reintento idéntico no escribe. La propiedad se comprueba en aplicación.
 **operationId:** `replace`
@@ -272,7 +292,7 @@ DRAFT o PUBLISHED, con sesión y CSRF. Un cambio real incrementa pollRevision y 
 | 422 | application/problem+json → ProblemDetail | Revisión ausente o negativa, candidatas inválidas, duplicadas o ids desconocidos |
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
 
-### 15. `GET /api/events/{id}/dashboard`
+### 16. `GET /api/events/{id}/dashboard`
 Consulta el panel del anfitrion
 Solo el propietario, en cualquier estado. Contadores derivados de invitados vivos y filas en orden de alta. DATE_POLL desglosa disponibilidad por candidata de la ronda vigente. Conserva invitationPath como GET /guests; no expone el email de respuesta. No escribe ni cambia version. Solo el 200 fija Cache-Control: no-store exacto.
 **operationId:** `get_3`
@@ -287,7 +307,7 @@ Solo el propietario, en cualquier estado. Contadores derivados de invitados vivo
 | 406 | application/problem+json → ProblemDetail | El formato solicitado en Accept no se puede devolver. |
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
 
-### 16. `GET /api/events/{id}/guests`
+### 17. `GET /api/events/{id}/guests`
 Lista los invitados
 Solo para el propietario. Incluye invitationPath para copiar enlaces, tambien tras recargar la pantalla. Disponible en todos los estados.
 **operationId:** `list`
@@ -302,7 +322,7 @@ Solo para el propietario. Incluye invitationPath para copiar enlaces, tambien tr
 | 406 | application/problem+json → ProblemDetail | El formato solicitado en Accept no se puede devolver. |
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
 
-### 17. `POST /api/events/{id}/guests`
+### 18. `POST /api/events/{id}/guests`
 Anade un invitado
 Permitido en DRAFT y PUBLISHED. Genera el token y devuelve invitationPath para copiar el enlace. Requiere CSRF.
 **operationId:** `add`
@@ -322,7 +342,7 @@ Permitido en DRAFT y PUBLISHED. Genera el token y devuelve invitationPath para c
 | 422 | application/problem+json → ProblemDetail | Nombre o contacto invalido |
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
 
-### 18. `POST /api/events/{id}/guests/batch`
+### 19. `POST /api/events/{id}/guests/batch`
 Añade invitados en una sola operación
 Todo o nada, en DRAFT y PUBLISHED. JSON ilegible → 400 antes de comprobar propiedad. Con JSON válido: propiedad, estado, tamaño, validación completa y finalmente duplicados/capacidad. No exige correo verificado. No envía invitaciones.
 **operationId:** `add_1`
@@ -342,7 +362,7 @@ Todo o nada, en DRAFT y PUBLISHED. JSON ilegible → 400 antes de comprobar prop
 | 422 | application/problem+json → ProblemDetail | Lista vacía, null o excesiva; errors con index de base cero y BLANK_NAME, NO_CONTACT, INVALID_EMAIL, INVALID_PHONE o DUPLICATE_IN_BATCH |
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
 
-### 19. `PUT /api/events/{id}/guests/{guestId}`
+### 20. `PUT /api/events/{id}/guests/{guestId}`
 Edita un invitado
 Reemplaza nombre y contactos en DRAFT o PUBLISHED; conserva identidad, token y estado de envio. No devuelve el enlace. Requiere CSRF.
 **operationId:** `update`
@@ -362,7 +382,7 @@ Reemplaza nombre y contactos en DRAFT o PUBLISHED; conserva identidad, token y e
 | 422 | application/problem+json → ProblemDetail | Nombre o contacto invalido |
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
 
-### 20. `DELETE /api/events/{id}/guests/{guestId}`
+### 21. `DELETE /api/events/{id}/guests/{guestId}`
 Elimina un invitado
 Permitido en DRAFT y PUBLISHED. Una respuesta existente requiere confirmDeleteResponse=true. Primero se retira el invitado y despues su respuesta. Requiere CSRF.
 **operationId:** `delete`
@@ -379,7 +399,7 @@ Permitido en DRAFT y PUBLISHED. Una respuesta existente requiere confirmDeleteRe
 | 409 | application/problem+json → ProblemDetail | Evento cerrado, cambio concurrente o falta confirmacion de cascada |
 | 500 | application/problem+json → ProblemDetail | Fallo de persistencia; si falla la limpieza posterior, el invitado ya fue retirado |
 
-### 21. `POST /api/events/{id}/invitations/send`
+### 22. `POST /api/events/{id}/invitations/send`
 Envía invitaciones por correo
 Síncrono, solo PUBLISHED, autenticado y con CSRF. Omitir guestIds selecciona todos. Resultado individual, sin reintentos; SENT significa aceptado por el proveedor, no entregado. Corte tras tres fallos consecutivos de proveedor o al agotar cuota diaria. Quien ya respondió no recibe correo.
 **operationId:** `send`
@@ -399,7 +419,7 @@ Síncrono, solo PUBLISHED, autenticado y con CSRF. Omitir guestIds selecciona to
 | 422 | application/problem+json → ProblemDetail | Lote vacío, ids repetidos o máximo superado |
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
 
-### 22. `POST /api/events/{id}/invitations/whatsapp-links`
+### 23. `POST /api/events/{id}/invitations/whatsapp-links`
 Genera enlaces de WhatsApp
 Solo PUBLISHED, autenticado y con CSRF. No escribe datos ni confirma envío. Sin guestIds selecciona todos. Texto en español, URL máxima conservadora de 2000 caracteres; READY o SKIPPED por invitado. La respuesta contiene credenciales: no registrar ni cachear. Abrir de uno en uno tras un gesto del usuario.
 **operationId:** `generate`
@@ -419,7 +439,7 @@ Solo PUBLISHED, autenticado y con CSRF. No escribe datos ni confirma envío. Sin
 | 422 | application/problem+json → ProblemDetail | Lista vacía, repetidos o máximo superado |
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
 
-### 23. `POST /api/events/{id}/invitations/whatsapp-sent`
+### 24. `POST /api/events/{id}/invitations/whatsapp-sent`
 Confirma el envío por WhatsApp
 Declaración del anfitrión, sin enviar mensajes ni exigir generación previa. Solo PUBLISHED; idempotente. Completa canal/fecha en OPENED sin envío previo y conserva OPENED. Si el evento deja de estar publicado durante el lote devuelve 409 aunque haya marcas previas; no hay rollback.
 **operationId:** `confirm`
@@ -439,7 +459,7 @@ Declaración del anfitrión, sin enviar mensajes ni exigir generación previa. S
 | 422 | application/problem+json → ProblemDetail | Lista ausente, vacía, repetida o máximo superado |
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
 
-### 24. `PUT /api/events/{id}/online-access`
+### 25. `PUT /api/events/{id}/online-access`
 Reemplaza el acceso en linea de un evento online
 Solo permitido mientras el evento esta en DRAFT y su modalidad es ONLINE.
 **operationId:** `replaceOnlineAccess`
@@ -459,7 +479,7 @@ Solo permitido mientras el evento esta en DRAFT y su modalidad es ONLINE.
 | 422 | application/problem+json → ProblemDetail | Configuración inválida. En FIXED_DATE, HOURS_BEFORE requiere hora de inicio. |
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
 
-### 25. `GET /api/events/{id}/public-invitation`
+### 26. `GET /api/events/{id}/public-invitation`
 Consulta el enlace público, también si quedó inerte al cerrar el evento
 
 **operationId:** `get`
@@ -474,7 +494,7 @@ Consulta el enlace público, también si quedó inerte al cerrar el evento
 | 406 | application/problem+json → ProblemDetail | El formato solicitado en Accept no se puede devolver. |
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
 
-### 26. `PUT /api/events/{id}/public-invitation`
+### 27. `PUT /api/events/{id}/public-invitation`
 Cambia la intención en borrador o activa/revoca el enlace publicado
 
 **operationId:** `put`
@@ -493,7 +513,7 @@ Cambia la intención en borrador o activa/revoca el enlace publicado
 | 415 | application/problem+json → ProblemDetail | Content-Type no admitido. |
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
 
-### 27. `POST /api/events/{id}/publish`
+### 28. `POST /api/events/{id}/publish`
 Publica un evento
 Transicion DRAFT → PUBLISHED. Precondiciones: venue u onlineAccess segun modalidad, y al menos dos opciones de respuesta en FIXED_DATE. DATE_POLL publica las candidatas y su plazo, sin fecha definitiva.
 **operationId:** `publishEvent`
@@ -511,7 +531,7 @@ Transicion DRAFT → PUBLISHED. Precondiciones: venue u onlineAccess segun modal
 | 422 | application/problem+json → ProblemDetail | Publicación incompleta o HOURS_BEFORE sin hora de inicio en FIXED_DATE. |
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
 
-### 28. `PUT /api/events/{id}/response-deadline`
+### 29. `PUT /api/events/{id}/response-deadline`
 Cambia el plazo de respuesta
 En DRAFT se puede modificar. En PUBLISHED, fecha fija exige estar antes del inicio (antes del día si no hay hora). DATE_POLL permite editar también publicado y exige plazo. Sesión y CSRF.
 **operationId:** `changeResponseDeadline`
@@ -531,7 +551,7 @@ En DRAFT se puede modificar. En PUBLISHED, fecha fija exige estar antes del inic
 | 422 | application/problem+json → ProblemDetail | Plazo posterior al inicio conocido o plazo ausente en DATE_POLL. |
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
 
-### 29. `PUT /api/events/{id}/response-options`
+### 30. `PUT /api/events/{id}/response-options`
 Reemplaza las opciones de respuesta de un evento
 Sustituye la lista completa en DRAFT o PUBLISHED. En PUBLISHED no se puede eliminar una opcion con respuestas ni cambiar su countsAsAttendance. Para conservar el id, envialo de vuelta; una opcion sin id se crea como nueva. allowResponseChange y responseDeadline se gestionan a traves de PUT /api/events/{id}.
 **operationId:** `replaceResponseOptions`
@@ -551,7 +571,7 @@ Sustituye la lista completa en DRAFT o PUBLISHED. En PUBLISHED no se puede elimi
 | 422 | application/problem+json → ProblemDetail | La peticion viola una regla de negocio: numero de opciones fuera de 2-5, ninguna opcion cuenta como asistencia, etiquetas vacias o duplicadas, o un id de opcion que no pertenece al evento. |
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
 
-### 30. `PUT /api/events/{id}/venue`
+### 31. `PUT /api/events/{id}/venue`
 Reemplaza la ubicacion de un evento presencial
 Solo permitido mientras el evento esta en DRAFT y su modalidad es IN_PERSON.
 **operationId:** `replaceVenue`
@@ -571,12 +591,12 @@ Solo permitido mientras el evento esta en DRAFT y su modalidad es IN_PERSON.
 | 422 | application/problem+json → ProblemDetail | Falta nombre o dirección, coordenadas incompletas o fuera de rango, o identificador externo vacío. |
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
 
-### 31. `GET /api/invitations/join/{joinToken}`
+### 32. `GET /api/invitations/join/{joinToken}`
 Vista previa para darse de alta por enlace
-Sin sesión ni CSRF. No escribe. Un evento cancelado o finalizado conserva la vista, con canJoin=false. La cookie es fricción, no una barrera.
+Vista previa sin datos privados. canJoin indica si hay plaza para una participación nueva. acceptsResponses indica si la ventana admite respuestas de participaciones existentes. Si la cookie acredita un invitado del enlace público, la vista permite recuperar su enlace.
 **operationId:** `get_1`
 **Petición:** sin cuerpo documentado
-**Parámetros:** `joinToken` (path, obligatorio): 
+**Parámetros:** `joinToken` (path, obligatorio)
 
 | HTTP | Respuesta / esquema | Descripción |
 |---|---|---|
@@ -585,25 +605,28 @@ Sin sesión ni CSRF. No escribe. Un evento cancelado o finalizado conserva la vi
 | 406 | application/problem+json → ProblemDetail | El formato solicitado en Accept no se puede devolver. |
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
 
-### 32. `POST /api/invitations/join/{joinToken}`
-Alta inmediata de un invitado por enlace
-Sin sesión ni CSRF. Contacto opcional; los contactos ya presentes se descartan sin revelar a sus titulares. Solo emite cookie en el 201.
+### 33. `POST /api/invitations/join/{joinToken}`
+Inscripción pública y respuesta en una petición
+Registra la selección completa y, si corresponde, crea una cuenta pendiente y vincula al invitado. Actualizar una participación existente no ocupa plaza. El correo sin credencial solo permite un acuse. Una cuenta activa vinculada exige su propia sesión. Toda escritura con sesión requiere CSRF.
 **operationId:** `post`
 **Petición:** application/json → PublicJoinRequest
-**Parámetros:** `joinToken` (path, obligatorio): 
+**Parámetros:** `joinToken` (path, obligatorio)
 
 | HTTP | Respuesta / esquema | Descripción |
 |---|---|---|
-| 201 | application/json → PublicJoinCreated | Credencial nueva y cookie HttpOnly |
+| 200 | application/json → ParticipationReceipt | Respuesta registrada o repetición válida. Solo devuelve enlace personal si la cookie ya acredita esa misma participación. |
+| 201 | application/json → PublicJoinCreated | Alta y respuesta registradas. Devuelve enlace personal nuevo y cookie HttpOnly. |
 | 400 | application/problem+json → ProblemDetail | Cuerpo ausente o ilegible |
+| 401 | application/problem+json → ProblemDetail | La escritura exige iniciar sesión en la cuenta correspondiente. Código PARTICIPANT_AUTHENTICATION_REQUIRED. |
+| 403 | application/problem+json → ProblemDetail | Petición con sesión y CSRF ausente o inválido. |
 | 404 | application/problem+json → ProblemDetail | Enlace no disponible |
 | 406 | application/problem+json → ProblemDetail | El formato solicitado en Accept no se puede devolver. |
-| 409 | application/problem+json → ProblemDetail | ALREADY_JOINED, JOIN_CLOSED, PUBLIC_LINK_FULL o CAPACITY_EXCEEDED |
+| 409 | application/problem+json → ProblemDetail | Inscripción o respuesta cerrada, cupo agotado para una inscripción nueva, respuesta no editable, revisión obsoleta, conflicto concurrente o de identidad. |
 | 415 | application/problem+json → ProblemDetail | Content-Type no admitido. |
-| 422 | application/problem+json → ProblemDetail | errors con field y code, sin datos aportados |
+| 422 | application/problem+json → ProblemDetail | Datos o selección inválidos. No se registra el alta ni la respuesta. |
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
 
-### 33. `GET /api/invitations/{token}`
+### 34. `GET /api/invitations/{token}`
 Consulta una invitacion
 Sin sesion ni CSRF. Publicado, cancelado y finalizado devuelven 200. Borrador y token desconocido devuelven el mismo 404. Solo un evento publicado puede mostrar acceso online o registrar la primera apertura. DATE_POLL muestra candidatas y revisión. Tras vencer el plazo, el GET personal incluye los votos de la ronda vigente. Cache-Control: no-store.
 **operationId:** `get_2`
@@ -617,25 +640,27 @@ Sin sesion ni CSRF. Publicado, cancelado y finalizado devuelven 200. Borrador y 
 | 406 | application/problem+json → ProblemDetail | El formato solicitado en Accept no se puede devolver. |
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
 
-### 34. `PUT /api/invitations/{token}/availability`
+### 35. `PUT /api/invitations/{token}/availability`
 Registra disponibilidad para la ronda actual
-Público, sin sesión ni CSRF. Solo DATE_POLL publicado dentro del plazo. Una lista vacía indica ninguna candidata.
+Solo DATE_POLL publicado dentro del plazo. Una lista vacía indica ninguna candidata. Si la petición incluye sesión autenticada, se exige CSRF. Una cuenta activa vinculada exige su propia sesión para escribir. El correo tiene prioridad sobre el enlace para elegir la participación. Si el enlace no acredita la participación elegida, se devuelve solo un acuse.
 **operationId:** `availability`
 **Petición:** application/json → RecordAvailabilityRequest
-**Parámetros:** `token` (path, obligatorio): 
+**Parámetros:** `token` (path, obligatorio)
 
 | HTTP | Respuesta / esquema | Descripción |
 |---|---|---|
-| 200 | application/json → InvitationResponse | Invitación con la disponibilidad registrada |
+| 200 | application/json → InvitationResponse o ParticipationReceipt | Vista personal si la credencial acredita la participación. Acuse si solo se autoriza registrar la respuesta. |
 | 400 | application/problem+json → ProblemDetail | JSON inválido |
+| 401 | application/problem+json → ProblemDetail | La escritura exige iniciar sesión en la cuenta correspondiente. Código PARTICIPANT_AUTHENTICATION_REQUIRED. |
+| 403 | application/problem+json → ProblemDetail | Petición con sesión y CSRF ausente o inválido. |
 | 404 | application/problem+json → ProblemDetail | Invitación no disponible |
 | 406 | application/problem+json → ProblemDetail | El formato solicitado en Accept no se puede devolver. |
-| 409 | application/problem+json → ProblemDetail | Tipo, estado, plazo, ronda o cambio no permitido |
+| 409 | application/problem+json → ProblemDetail | Tipo, estado, plazo, cambio no permitido o STALE_POLL_REVISION. Recarga las candidatas antes de volver a enviar. |
 | 415 | application/problem+json → ProblemDetail | Content-Type no admitido. |
 | 422 | application/problem+json → ProblemDetail | Revisión o candidatas inválidas |
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
 
-### 35. `GET /api/invitations/{token}/calendar`
+### 36. `GET /api/invitations/{token}/calendar`
 Descarga el calendario del evento
 FIXED_DATE: inicio en fecha u hora local; fin expreso cuando es representable con la misma precisión. Las precisiones mixtas conservan el fin disponible en la descripción. CANCELLED y DATE_POLL dan 409. FINISHED de fecha fija permite 200 sin sala. Borrador y token desconocido dan el mismo 404.
 **operationId:** `calendar`
@@ -650,25 +675,27 @@ FIXED_DATE: inicio en fecha u hora local; fin expreso cuando es representable co
 | 409 | application/problem+json → ProblemDetail | Evento cancelado o sin fecha definitiva |
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
 
-### 36. `PUT /api/invitations/{token}/response`
-Registra o cambia la asistencia de fecha fija
-Publico, sin sesion ni CSRF. Solo PUBLISHED, hasta el plazo inclusive y antes del fin. Los cambios requieren permiso. DATE_POLL devuelve 409; la disponibilidad se incorpora por separado. El correo se guarda sin enviar nada.
+### 37. `PUT /api/invitations/{token}/response`
+Registra o sustituye las opciones elegidas en fecha fija
+Solo FIXED_DATE publicado, hasta el plazo inclusivo y antes del fin. El PUT sustituye todas las selecciones. Los cambios requieren permiso. DATE_POLL devuelve 409; la disponibilidad se incorpora por separado. El campo anterior comment se acepta solo ausente, nulo o en blanco; con texto devuelve RESPONSE_COMMENT_REMOVED. Publica los comentarios en el muro. Si la petición incluye sesión autenticada, se exige CSRF. Una cuenta activa vinculada exige su propia sesión para escribir. El correo tiene prioridad sobre el enlace para elegir la participación. Si el enlace no acredita la participación elegida, se devuelve solo un acuse.
 **operationId:** `respond`
 **Petición:** application/json → RecordGuestResponseRequest
-**Parámetros:** `token` (path, obligatorio): 
+**Parámetros:** `token` (path, obligatorio)
 
 | HTTP | Respuesta / esquema | Descripción |
 |---|---|---|
-| 200 | application/json → InvitationResponse | Invitacion con la respuesta actualizada |
-| 400 | application/problem+json → ProblemDetail | JSON invalido |
+| 200 | application/json → InvitationResponse o ParticipationReceipt | Vista personal si la credencial acredita la participación. Acuse si solo se autoriza registrar la respuesta. |
+| 400 | application/problem+json → ProblemDetail | JSON inválido o ambos formatos de selección presentes |
+| 401 | application/problem+json → ProblemDetail | La escritura exige iniciar sesión en la cuenta correspondiente. Código PARTICIPANT_AUTHENTICATION_REQUIRED. |
+| 403 | application/problem+json → ProblemDetail | Petición con sesión y CSRF ausente o inválido. |
 | 404 | application/problem+json → ProblemDetail | Invitacion no disponible |
 | 406 | application/problem+json → ProblemDetail | El formato solicitado en Accept no se puede devolver. |
-| 409 | application/problem+json → ProblemDetail | Estado, tipo de evento, plazo, fin o cambio no permitido |
+| 409 | application/problem+json → ProblemDetail | Estado, tipo, plazo, fin, cambios no permitidos o STALE_SCHEDULE. Ante STALE_SCHEDULE, recargar la invitación y permitir revisar el horario antes de enviar de nuevo. |
 | 415 | application/problem+json → ProblemDetail | Content-Type no admitido. |
-| 422 | application/problem+json → ProblemDetail | Opción o correo inválidos. El formato anterior con comentario de respuesta no vacío se rechaza. |
+| 422 | application/problem+json → ProblemDetail | Selección inválida, correo inválido o campo comment retirado (RESPONSE_COMMENT_REMOVED). |
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
 
-### 37. `GET /api/events/{id}/comments`
+### 38. `GET /api/events/{id}/comments`
 Consulta el muro del evento
 
 **operationId:** `listHost`
@@ -683,7 +710,7 @@ Consulta el muro del evento
 | 500 | application/problem+json → ProblemDetail | Fallo interno saneado. |
 | 401 | application/problem+json → ProblemDetail | Sesión requerida. |
 
-### 38. `POST /api/events/{id}/comments`
+### 39. `POST /api/events/{id}/comments`
 Publica texto en el muro
 
 **operationId:** `postHost`
@@ -704,7 +731,7 @@ Publica texto en el muro
 | 403 | application/problem+json → ProblemDetail | CSRF ausente o inválido. |
 | 429 | application/problem+json → ProblemDetail | COMMENT_RATE_LIMIT. |
 
-### 39. `DELETE /api/events/{id}/comments/{commentId}`
+### 40. `DELETE /api/events/{id}/comments/{commentId}`
 Elimina cualquier comentario del evento propio
 
 **operationId:** `deleteHost`
@@ -721,7 +748,7 @@ Elimina cualquier comentario del evento propio
 | 401 | application/problem+json → ProblemDetail | Sesión requerida. |
 | 403 | application/problem+json → ProblemDetail | CSRF ausente o inválido. |
 
-### 40. `GET /api/invitations/{token}/comments`
+### 41. `GET /api/invitations/{token}/comments`
 Consulta el muro del evento
 
 **operationId:** `listGuest`
@@ -735,9 +762,9 @@ Consulta el muro del evento
 | 404 | application/problem+json → ProblemDetail | Evento, invitación o comentario no localizado para el solicitante. |
 | 500 | application/problem+json → ProblemDetail | Fallo interno saneado. |
 
-### 41. `POST /api/invitations/{token}/comments`
+### 42. `POST /api/invitations/{token}/comments`
 Publica texto en el muro
-
+Si la petición incluye sesión autenticada, se exige CSRF. Una cuenta activa vinculada exige su propia sesión para escribir.
 **operationId:** `postGuest`
 **Petición:** application/json → EventCommentRequest
 **Parámetros:** `token` (path, obligatorio), `Idempotency-Key` (header, obligatorio)
@@ -746,17 +773,19 @@ Publica texto en el muro
 |---|---|---|
 | 200 | application/json → EventCommentResponse | Reintento idéntico. |
 | 201 | application/json → EventCommentResponse | Comentario creado. |
+| 400 | application/problem+json → ProblemDetail | Formato o parámetros inválidos. |
+| 401 | application/problem+json → ProblemDetail | La escritura exige iniciar sesión en la cuenta correspondiente. Código PARTICIPANT_AUTHENTICATION_REQUIRED. |
+| 403 | application/problem+json → ProblemDetail | Petición con sesión y CSRF ausente o inválido. |
+| 404 | application/problem+json → ProblemDetail | Evento, invitación o comentario no localizado para el solicitante. |
 | 409 | application/problem+json → ProblemDetail | WALL_READ_ONLY, COMMENT_IDEMPOTENCY_CONFLICT o COMMENT_DELETED. |
 | 415 | application/problem+json → ProblemDetail | Tipo de contenido no admitido. |
 | 422 | application/problem+json → ProblemDetail | INVALID_TEXT. |
-| 400 | application/problem+json → ProblemDetail | Formato o parámetros inválidos. |
-| 404 | application/problem+json → ProblemDetail | Evento, invitación o comentario no localizado para el solicitante. |
-| 500 | application/problem+json → ProblemDetail | Fallo interno saneado. |
 | 429 | application/problem+json → ProblemDetail | COMMENT_RATE_LIMIT. |
+| 500 | application/problem+json → ProblemDetail | Fallo interno saneado. |
 
-### 42. `DELETE /api/invitations/{token}/comments/{commentId}`
+### 43. `DELETE /api/invitations/{token}/comments/{commentId}`
 Elimina un comentario propio
-
+Si la petición incluye sesión autenticada, se exige CSRF. Una cuenta activa vinculada exige su propia sesión para escribir.
 **operationId:** `deleteGuest`
 **Petición:** sin cuerpo documentado
 **Parámetros:** `token` (path, obligatorio), `commentId` (path, obligatorio)
@@ -764,7 +793,126 @@ Elimina un comentario propio
 | HTTP | Respuesta / esquema | Descripción |
 |---|---|---|
 | 204 | sin cuerpo documentado | Comentario eliminado. |
-| 409 | application/problem+json → ProblemDetail | WALL_READ_ONLY. |
 | 400 | application/problem+json → ProblemDetail | Formato o parámetros inválidos. |
+| 401 | application/problem+json → ProblemDetail | La escritura exige iniciar sesión en la cuenta correspondiente. Código PARTICIPANT_AUTHENTICATION_REQUIRED. |
+| 403 | application/problem+json → ProblemDetail | Petición con sesión y CSRF ausente o inválido. |
 | 404 | application/problem+json → ProblemDetail | Evento, invitación o comentario no localizado para el solicitante. |
+| 409 | application/problem+json → ProblemDetail | WALL_READ_ONLY. |
 | 500 | application/problem+json → ProblemDetail | Fallo interno saneado. |
+
+### 44. `GET /api/participations`
+Lista las participaciones de la sesión
+Devuelve eventos con un invitado vinculado. Solo contiene la respuesta propia vigente, sin votos de terceros ni credenciales de reunión.
+**operationId:** `listParticipations`
+**Petición:** sin cuerpo documentado
+
+| HTTP | Respuesta / esquema | Descripción |
+|---|---|---|
+| 200 | application/json → ParticipationSummaryResponse[] | Lista de participaciones propias ordenadas por identificador. |
+| 401 | application/problem+json → ProblemDetail | Sesión ausente, expirada o inválida. |
+| 406 | application/problem+json → ProblemDetail | Representación no aceptable. |
+| 500 | application/problem+json → ProblemDetail | Error interno saneado. |
+
+### 45. `GET /api/participations/{eventId}`
+Consulta una participación propia
+Misma vista que el enlace individual, con votos de la ronda vigente después del plazo inclusivo. No registra apertura.
+**operationId:** `getParticipation`
+**Petición:** sin cuerpo documentado
+**Parámetros:** `eventId` (path, obligatorio)
+
+| HTTP | Respuesta / esquema | Descripción |
+|---|---|---|
+| 200 | application/json → ParticipationDetailResponse | Detalle de la participación propia. |
+| 401 | application/problem+json → ProblemDetail | Sesión ausente, expirada o inválida. |
+| 404 | application/problem+json → ProblemDetail | Evento inexistente, ajeno, borrador o participación eliminada. |
+| 406 | application/problem+json → ProblemDetail | Representación no aceptable. |
+| 500 | application/problem+json → ProblemDetail | Error interno saneado. |
+
+### 46. `PUT /api/participations/{eventId}/response`
+Registra o modifica una respuesta propia
+La sesión selecciona al invitado vinculado. Usa scheduleVersion en fecha fija o pollRevision en una consulta. La respuesta actualizada no incluye votos de terceros.
+**operationId:** `respondParticipation`
+**Petición:** application/json → ParticipationSelectionRequest
+**Parámetros:** `eventId` (path, obligatorio)
+
+| HTTP | Respuesta / esquema | Descripción |
+|---|---|---|
+| 200 | application/json → ParticipationDetailResponse | Detalle de la participación propia. |
+| 400 | application/problem+json → ProblemDetail | Entrada JSON o parámetros inválidos. |
+| 401 | application/problem+json → ProblemDetail | Sesión ausente, expirada o inválida. |
+| 403 | application/problem+json → ProblemDetail | CSRF ausente o inválido. |
+| 404 | application/problem+json → ProblemDetail | Evento inexistente, ajeno, borrador o participación eliminada. |
+| 406 | application/problem+json → ProblemDetail | Representación no aceptable. |
+| 409 | application/problem+json → ProblemDetail | Tipo, estado, plazo, edición o concurrencia incompatibles. Incluye STALE_SCHEDULE o STALE_POLL_REVISION si la planificación está obsoleta. |
+| 415 | application/problem+json → ProblemDetail | Tipo de contenido no admitido. |
+| 422 | application/problem+json → ProblemDetail | Entrada de negocio inválida. |
+| 500 | application/problem+json → ProblemDetail | Error interno saneado. |
+
+### 47. `GET /api/participations/{eventId}/calendar`
+Descarga el calendario como invitado
+Aplica la misma visibilidad de reunión y ubicación que el enlace personal. No registra apertura.
+**operationId:** `getParticipationCalendar`
+**Petición:** sin cuerpo documentado
+**Parámetros:** `eventId` (path, obligatorio)
+
+| HTTP | Respuesta / esquema | Descripción |
+|---|---|---|
+| 200 | text/calendar → binario | Archivo iCalendar con los datos visibles para el invitado. |
+| 401 | application/problem+json → ProblemDetail | Sesión ausente, expirada o inválida. |
+| 404 | application/problem+json → ProblemDetail | Evento inexistente, ajeno, borrador o participación eliminada. |
+| 406 | application/problem+json → ProblemDetail | Representación no aceptable. |
+| 409 | application/problem+json → ProblemDetail | Evento cancelado o tipo DATE_POLL. |
+| 500 | application/problem+json → ProblemDetail | Error interno saneado. |
+
+### 48. `GET /api/participations/{eventId}/comments`
+Consulta el muro de la participación
+Reutiliza la paginación del muro de invitados.
+**operationId:** `listParticipationComments`
+**Petición:** sin cuerpo documentado
+**Parámetros:** `eventId` (path, obligatorio), `limit` (query, opcional), `cursor` (query, opcional)
+
+| HTTP | Respuesta / esquema | Descripción |
+|---|---|---|
+| 200 | application/json → EventCommentPageResponse | Página del muro. |
+| 400 | application/problem+json → ProblemDetail | Entrada JSON o parámetros inválidos. |
+| 401 | application/problem+json → ProblemDetail | Sesión ausente, expirada o inválida. |
+| 404 | application/problem+json → ProblemDetail | Evento inexistente, ajeno, borrador o participación eliminada. |
+| 500 | application/problem+json → ProblemDetail | Error interno saneado. |
+
+### 49. `POST /api/participations/{eventId}/comments`
+Publica como el invitado vinculado
+Conserva el autor, la idempotencia y el límite compartidos con el enlace individual.
+**operationId:** `postParticipationComment`
+**Petición:** application/json → EventCommentRequest
+**Parámetros:** `eventId` (path, obligatorio), `Idempotency-Key` (header, obligatorio)
+
+| HTTP | Respuesta / esquema | Descripción |
+|---|---|---|
+| 200 | application/json → EventCommentResponse | Repetición de la misma publicación. |
+| 201 | application/json → EventCommentResponse | Comentario publicado. |
+| 400 | application/problem+json → ProblemDetail | Entrada JSON o parámetros inválidos. |
+| 401 | application/problem+json → ProblemDetail | Sesión ausente, expirada o inválida. |
+| 403 | application/problem+json → ProblemDetail | CSRF ausente o inválido. |
+| 404 | application/problem+json → ProblemDetail | Evento inexistente, ajeno, borrador o participación eliminada. |
+| 409 | application/problem+json → ProblemDetail | Muro de solo lectura o conflicto de idempotencia. |
+| 415 | application/problem+json → ProblemDetail | Tipo de contenido no admitido. |
+| 422 | application/problem+json → ProblemDetail | Entrada de negocio inválida. |
+| 429 | application/problem+json → ProblemDetail | Límite compartido por evento y autor entre sesión y enlace individual. |
+| 500 | application/problem+json → ProblemDetail | Error interno saneado. |
+
+### 50. `DELETE /api/participations/{eventId}/comments/{commentId}`
+Elimina un comentario propio
+Puede eliminar comentarios propios publicados desde el enlace individual.
+**operationId:** `deleteParticipationComment`
+**Petición:** sin cuerpo documentado
+**Parámetros:** `eventId` (path, obligatorio), `commentId` (path, obligatorio)
+
+| HTTP | Respuesta / esquema | Descripción |
+|---|---|---|
+| 204 | sin cuerpo documentado | Comentario eliminado. |
+| 400 | application/problem+json → ProblemDetail | Entrada JSON o parámetros inválidos. |
+| 401 | application/problem+json → ProblemDetail | Sesión ausente, expirada o inválida. |
+| 403 | application/problem+json → ProblemDetail | CSRF ausente o inválido. |
+| 404 | application/problem+json → ProblemDetail | Participación no disponible o comentario ajeno o inexistente. |
+| 409 | application/problem+json → ProblemDetail | Muro de solo lectura. |
+| 500 | application/problem+json → ProblemDetail | Error interno saneado. |

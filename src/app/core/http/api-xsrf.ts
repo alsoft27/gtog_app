@@ -13,14 +13,10 @@ const writes = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 const apiXsrf: HttpInterceptorFn = (request, next) => {
   const path = request.url.split(/[?#]/, 1)[0];
-  if (
-    !writes.has(request.method) ||
-    !path.startsWith('/api/') ||
-    path === '/api/invitations' ||
-    path.startsWith('/api/invitations/')
-  ) {
-    return next(request);
-  }
+  if (!writes.has(request.method) || !path.startsWith('/api/')) return next(request);
+
+  // The backend exempts invitation writes only when their session is anonymous.
+  const invitation = path.startsWith('/api/invitations/');
 
   const cookie = inject(HttpXsrfTokenExtractor);
   const send = (token: string) => next(request.clone({ setHeaders: { [xsrfHeader]: token } }));
@@ -29,11 +25,12 @@ const apiXsrf: HttpInterceptorFn = (request, next) => {
   if (token) return send(token);
 
   // Una sesión anónima recibe la cookie CSRF con el 401 de /me.
-  return inject(HttpClient).get<unknown>(authApiPath + '/me').pipe(
+  return inject(HttpClient).get<unknown>(authApiPath + '/me', { withCredentials: true, cache: 'no-store' }).pipe(
     catchError((error: unknown) => apiStatus(error) === 401 ? of(null) : throwError(() => error)),
-    switchMap(() => {
+    switchMap((account) => {
       const issued = cookie.getToken();
-      return issued ? send(issued) : throwError(() => new MissingCsrfToken());
+      if (issued) return send(issued);
+      return invitation && account === null ? next(request) : throwError(() => new MissingCsrfToken());
     }),
   );
 };

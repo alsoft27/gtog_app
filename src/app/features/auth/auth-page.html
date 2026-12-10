@@ -49,6 +49,10 @@
 
   @switch (view()) {
     @case ('login') {
+      @if (guestContinuation(); as continuation) {
+        <p class="notice">{{ continuation.kind === 'wall' ? 'Inicia sesión con tu cuenta para participar en el muro.' :
+          'Inicia sesión para continuar con la respuesta que seleccionaste.' }}</p>
+      }
       <form novalidate [attr.aria-busy]="pending()" (submit)="$event.preventDefault(); submit()">
         <ng-container [ngTemplateOutlet]="emailField" />
         <gtog-password-field fieldId="password" label="Contraseña" autocomplete="current-password"
@@ -58,6 +62,10 @@
         </div>
         <button class="primary" type="submit" [disabled]="pending()">Iniciar sesión</button>
       </form>
+      @if (guestContinuation(); as continuation) {
+        <div class="bottom"><a class="text-link" routerLink="/events">{{ continuation.kind === 'wall' ?
+          'Ir a Mis eventos' : 'Abandonar esta respuesta e ir a Mis eventos' }}</a></div>
+      }
       <div class="bottom">¿Todavía no tienes cuenta? <a class="text-link" routerLink="/register">Crear cuenta</a></div>
       <div class="bottom"><ng-container [ngTemplateOutlet]="resendLink" /></div>
     }
@@ -103,8 +111,22 @@
     @case ('forgotDone') {
       <a class="primary action-link" routerLink="/login">Volver al inicio de sesión</a>
     }
+    @case ('verifyPreview') {
+      @if (!pending()) { <button type="button" (click)="previewVerification()">Volver a consultar</button> }
+      <div class="bottom"><ng-container [ngTemplateOutlet]="resendLink" /></div>
+    }
     @case ('verify') {
       <form novalidate [attr.aria-busy]="pending()" (submit)="$event.preventDefault(); submit()">
+        <div class="field">
+          <label for="name">Nombre</label>
+          <input id="name" type="text" [formControl]="name" autocomplete="name" required
+                 [attr.aria-invalid]="name.touched && name.invalid ? true : null">
+          @if (name.touched && name.invalid) { <p class="field-error">Introduce tu nombre.</p> }
+        </div>
+        <div class="field">
+          <label for="verification-email">Correo electrónico</label>
+          <input id="verification-email" type="email" [value]="verificationEmail()" readonly>
+        </div>
         <ng-container [ngTemplateOutlet]="passwordFields" />
         <button class="primary" type="submit" [disabled]="pending()">Activar cuenta</button>
       </form>

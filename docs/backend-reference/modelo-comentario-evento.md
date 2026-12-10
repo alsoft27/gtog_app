@@ -6,6 +6,11 @@ inscribirse mediante el enlace público. La API toma la identidad del anfitrión
 invitado del token individual. El enlace de alta da acceso al muro solo después de obtener una invitación
 individual.
 
+Un enlace individual sigue autorizando la lectura del muro. Si el invitado está vinculado a una cuenta activa,
+publicar y borrar exigen la sesión de esa cuenta. `canPost` y `canDelete` reflejan esa restricción.
+Toda escritura con sesión exige CSRF. El muro reutiliza el bloqueo por cuenta de la activación y comprueba
+el estado actual dentro del bloqueo. El autor sigue siendo el identificador de invitado.
+
 ## Dominio y ciclo de vida
 
 `EventComment` es una entidad independiente del hexágono `event`. Contiene identificador opaco, evento,
@@ -64,11 +69,18 @@ El límite por participante no sustituye al límite general pendiente por IP de 
 | POST | `/api/events/{id}/comments` | `/api/invitations/{token}/comments` | 201 con comentario y `Location`; 200 con comentario al repetir |
 | DELETE | `/api/events/{id}/comments/{commentId}` | `/api/invitations/{token}/comments/{commentId}` | 204 sin cuerpo |
 
-POST y DELETE de anfitrión requieren CSRF. Las rutas de invitación mantienen su credencial de ruta y
-funcionan sin sesión, cookie CSRF ni cabecera CSRF. Los éxitos llevan `Cache-Control: no-store`. Los
+POST y DELETE de anfitrión y Participo requieren sesión y CSRF. El enlace individual conserva su acceso anónimo para invitados sin cuenta activa. Toda escritura de invitación con sesión exige CSRF. Los éxitos llevan `Cache-Control: no-store`. Los
 errores son `ProblemDetail`; la instancia pública es siempre `/api/invitations`. El DTO es común y
 excluye tokens, contactos e identificadores internos del autor. La cabecera `Location` del POST de
 invitado es relativa y excluye el token.
+
+En Participo se usan `/api/participations/{eventId}/comments` y
+`/api/participations/{eventId}/comments/{commentId}`. El autor es el mismo `GUEST` con el mismo
+`guestId` que al acceder desde un enlace individual. La clave de idempotencia, el límite de diez
+segundos y el permiso para borrar comentarios propios se comparten. Un vínculo eliminado deja de
+autorizar las peticiones posteriores. Se conserva la ventana residual documentada para escrituras
+en curso que ya pasaron la última verificación antes de una baja o cancelación simultánea.
+
 
 ```http
 POST /api/invitations/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/comments

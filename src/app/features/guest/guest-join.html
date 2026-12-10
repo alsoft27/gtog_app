@@ -1,56 +1,89 @@
 <gtog-page-layout [narrow]="true">
-  @let result = preview.value();
-  @if (result?.kind === 'ready') {
-    @let event = result!.value;
-    <gtog-guest-event-header [details]="event" heading="Inscripción al evento" [showCandidates]="true" />
-    <section class="card" aria-labelledby="join-heading">
-      <h2 id="join-heading">Inscripción</h2>
-      @if (joinedPath() || event.alreadyJoined) {
-        <p role="status">{{ joinedPath() ? 'Inscripción realizada.' : 'Ya tienes una inscripción asociada a este navegador.' }}</p>
-        @if (joinedPath() || safePath(event.invitationPath); as path) {
-          <a class="button primary" [routerLink]="path" [replaceUrl]="true">Ver mi invitación</a>
-        } @else { <p>No se pudo recuperar el enlace individual. Pídeselo a quien te envió este enlace.</p> }
-      } @else if (preview.isLoading()) {
-        <p role="status">Comprobando inscripción…</p>
-      } @else if (!event.canJoin) {
-        <p>{{ error() || 'En este momento no se admiten nuevas inscripciones.' }}</p>
-        @if (uncertain()) { <ng-container [ngTemplateOutlet]="unconfirmed" /> }
-      } @else if (uncertain()) {
-        <ng-container [ngTemplateOutlet]="unconfirmed" />
-        <button type="button" (click)="preview.reload()">Volver a consultar</button>
-      } @else {
-        <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
-          <fieldset [disabled]="busy()">
-            <label for="guest-join-name">Nombre</label>
-            <input id="guest-join-name" formControlName="name" autocomplete="name" required maxlength="100">
-            <label for="guest-join-email">Correo electrónico (opcional)</label>
-            <input id="guest-join-email" type="email" formControlName="email" autocomplete="email">
-            <gtog-international-phone fieldId="guest-join-phone" formControlName="phone" label="Teléfono (opcional)" />
-            @if (error()) { <p class="field-error" role="alert">{{ error() }}</p> }
-            <div class="actions">
-              <button type="submit" class="primary">{{ busy() ? 'Registrando…' : 'Inscribirme' }}</button>
-            </div>
-          </fieldset>
-        </form>
+  @let loaded = preview.value();
+  @if (loaded?.kind === 'ready') {
+    @let event = loaded!.value;
+    <ng-template #confirmationActions let-path>
+      @if (path) {
+        <p>Guarda el enlace individual para volver al evento.</p>
+        <div class="actions">
+          <a class="button" [routerLink]="path">Ver mi invitación</a>
+          <gtog-copy-button [value]="origin + path" />
+        </div>
       }
-    </section>
+    </ng-template>
+
+    @let confirmation = result();
+    @if (login(); as draft) {
+      <gtog-guest-response-status mode="login" [event]="event" [emailIndicated]="!!draft.email"
+        [issue]="error()" (loginRequested)="startLogin()">
+        @if (safePath(event.invitationPath); as path) { <p><a [routerLink]="path">Ver mi invitación</a></p> }
+      </gtog-guest-response-status>
+    } @else if (blocked()) {
+      <gtog-guest-response-status mode="login" [event]="event" [canContinue]="false" />
+    } @else if (confirmation?.email && !confirmation?.authenticated) {
+      <gtog-guest-response-status mode="activation" [event]="event">
+        <ng-container [ngTemplateOutlet]="confirmationActions" [ngTemplateOutletContext]="{ $implicit: confirmation?.path }" />
+      </gtog-guest-response-status>
+    } @else {
+      <gtog-guest-event-header [details]="event" heading="Inscripción al evento" [showCandidates]="!event.acceptsResponses || !!confirmation" />
+      <section class="card">
+        @if (confirmation) {
+          <h2>Respuesta registrada</h2>
+          @if (confirmation.authenticated) {
+            <a class="button primary" routerLink="/events" [queryParams]="{tab: 'participo'}">Ir a Mis eventos</a>
+          }
+          <ng-container [ngTemplateOutlet]="confirmationActions" [ngTemplateOutletContext]="{ $implicit: confirmation.path }" />
+        } @else {
+          <h2>Tu respuesta</h2>
+          @if (error()) { <p class="field-error" role="alert">{{ error() }}</p> }
+          @if (uncertain()) {
+            <p role="status">No se pudo confirmar el envío. Consulta tu invitación o Mis eventos para comprobar la respuesta antes de volver a enviarla.</p>
+            <a routerLink="/events" [queryParams]="{tab: 'participo'}">Ir a Mis eventos</a>
+            <button type="button" (click)="preview.reload()">Volver a consultar</button>
+          } @else if (!event.acceptsResponses) {
+            <p>El evento ya no admite respuestas.</p>
+          } @else if (identity.isLoading()) {
+            <p role="status">Comprobando tu sesión…</p>
+          } @else if (identity.error()) {
+            <p role="alert">No se pudo comprobar tu sesión.</p>
+            <button type="button" (click)="identity.reload()">Volver a comprobar</button>
+          } @else {
+            @if (!event.canJoin) { <p>El cupo está completo. Aún puedes actualizar una participación existente.</p> }
+            <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+              @if (user(); as account) {
+                <p>Participas como <strong>{{ account.name }}</strong>.</p>
+              } @else {
+                @if (nameRequired() || (event.canJoin && !event.alreadyJoined)) {
+                  <label for="guest-join-name">Nombre</label>
+                  <input id="guest-join-name" formControlName="name" autocomplete="name" maxlength="100"
+                         [required]="nameRequired() || !form.controls.email.value.trim()">
+                }
+                <label for="guest-join-email">Correo electrónico (opcional)</label>
+                <input id="guest-join-email" type="email" formControlName="email" autocomplete="email" aria-describedby="guest-join-email-help">
+                <p id="guest-join-email-help">Indica tu correo para consultar tus eventos y gestionar tus respuestas desde GTog.</p>
+              }
+              <gtog-guest-response-selection [planning]="event" [(selection)]="selection" [disabled]="busy() || preview.isLoading()" />
+              <div class="actions">
+                <button type="submit" class="primary" [disabled]="busy() || !selection() || preview.isLoading()">
+                  {{ busy() ? 'Guardando…' : continuation() ? 'Continuar respuesta' : 'Confirmar respuesta' }}
+                </button>
+              </div>
+            </form>
+          }
+          @if (safePath(event.invitationPath); as path) {
+            <p><a [routerLink]="path">Ver mi invitación</a></p>
+          }
+        }
+      </section>
+    }
   } @else if (preview.isLoading()) {
     <p class="notice" role="status">Cargando evento…</p>
   } @else {
     <section class="card">
       <h1>Inscripción no disponible</h1>
-      @if (result?.kind === 'unavailable') {
-        <p>Comprueba el enlace que has recibido.</p>
-        @if (uncertain()) { <ng-container [ngTemplateOutlet]="unconfirmed" /> }
-      } @else {
-        <p>{{ error() || 'No se pudo consultar la inscripción.' }}</p>
-        @if (uncertain()) { <ng-container [ngTemplateOutlet]="unconfirmed" /> }
-        <button type="button" (click)="preview.reload()">Volver a consultar</button>
-      }
+      @if (uncertain()) { <p role="status">No se pudo confirmar el envío. Consulta Mis eventos para comprobar tu respuesta.</p> }
+      @if (loaded?.kind === 'error') { <button type="button" (click)="preview.reload()">Volver a consultar</button> }
+      <a routerLink="/events">Ir a Mis eventos</a>
     </section>
   }
 </gtog-page-layout>
-
-<ng-template #unconfirmed>
-  <p role="status">No se pudo confirmar la inscripción. Para comprobar si tienes plaza, contacta con quien te envió el enlace. Si ya tienes un enlace individual, ábrelo para ver tu invitación.</p>
-</ng-template>

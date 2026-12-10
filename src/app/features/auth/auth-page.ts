@@ -3,8 +3,9 @@ import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed,
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators, type AbstractControl, type ValidatorFn } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { finalize, map, type Observable } from 'rxjs';
+import { finalize, map, type Observable, type Subscription } from 'rxjs';
 import { apiStatus, authErrorMessage } from '../../core/http/api-errors';
+import { GuestLoginHandoff, guestResponsePath, sameGuestEmail, takeGuestLogin } from '../guest/guest-response-continuation';
 import { AuthLayout } from '../../layouts/auth-layout';
 import { AuthApi } from './auth-api';
 import { AuthLink, type AuthLinkPath } from './auth-link';
@@ -26,6 +27,7 @@ const copy = {
   resendDone: ['Solicitud recibida', activationNotice],
   forgot: ['Recupera tu contraseña', 'Introduce el correo asociado a tu cuenta.'],
   forgotDone: ['Solicitud recibida', 'Si existe una cuenta asociada a ese correo y procede el envío, recibirás instrucciones para recuperar la contraseña.'],
+  verifyPreview: ['Activa tu cuenta', 'Consulta los datos del enlace de activación.'],
   verify: ['Activa tu cuenta', 'Establece tu contraseña para activar tu cuenta en GTog.'],
   verified: ['Cuenta activada', 'Ya puedes iniciar sesión con tu nueva contraseña.'],
   verifyInvalid: ['Enlace no válido', 'El enlace no es válido, ha caducado o ya se ha utilizado.'],
@@ -56,6 +58,9 @@ export class AuthPage {
   private readonly entry = this.route.snapshot.data['view'] as EntryView;
   private readonly linkPath: AuthLinkPath | null = this.entry === 'verify' ? '/verify-email'
     : this.entry === 'reset' ? '/reset-password' : null;
+  protected readonly guestContinuation = signal(this.entry === 'login' ? takeGuestLogin(this.router) : null);
+  protected readonly verificationEmail = signal('');
+  private previewRequest?: Subscription;
   private token: string | null = this.linkPath ? this.authLink.take(this.linkPath) : null;
 
   protected readonly view = signal<View>(this.initialView());
@@ -72,6 +77,8 @@ export class AuthPage {
   protected readonly passwordLimits = passwordLimits;
 
   constructor() {
+    const email = this.guestContinuation()?.email;
+    if (email) this.email.setValue(email);
     if (this.linkPath) {
       const path = this.linkPath;
       this.route.fragment.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((fragment) => {
@@ -84,17 +91,22 @@ export class AuthPage {
             });
           }
         });
-        if (this.pending()) return;
+        if (this.pending()) {
+          if (this.view() !== 'verifyPreview') return;
+          this.previewRequest?.unsubscribe();
+        }
         this.token = token;
         this.error.set('');
         this.clearPasswords();
         this.show(this.initialView());
+        if (this.entry === 'verify') this.previewVerification();
       });
     }
+    if (this.entry === 'verify' && !this.pending()) this.previewVerification();
   }
 
   private initialView(): View {
-    if (!this.token && this.entry === 'verify') return 'verifyInvalid';
+    if (this.entry === 'verify') return this.token ? 'verifyPreview' : 'verifyInvalid';
     if (!this.token && this.entry === 'reset') return 'resetInvalid';
     return this.entry;
   }
@@ -132,9 +144,21 @@ export class AuthPage {
   private login(): void {
     if (!this.validate(this.email, this.credential)) return;
     this.run(this.session.signIn({ email: this.email.value.trim(), password: this.credential.value }),
-      () => {
+      (account) => {
         this.credential.reset();
-        void this.router.navigateByUrl('/events', { replaceUrl: true });
+        const draft = this.guestContinuation();
+        if (draft?.email && !sameGuestEmail(draft.email, account.email)) {
+          this.email.setValue(draft.email);
+          this.error.set('Has iniciado sesión con otra cuenta. Usa la cuenta correspondiente para continuar tu respuesta.');
+          this.focus('#email');
+          return;
+        }
+        if (draft) {
+          this.guestContinuation.set(null);
+          void this.router.navigate(guestResponsePath(draft), { replaceUrl: true, info: draft.kind === 'wall' ? undefined : new GuestLoginHandoff(draft) });
+        } else {
+          void this.router.navigateByUrl('/events', { replaceUrl: true });
+        }
       },
       (error) => {
         this.credential.reset();
@@ -162,18 +186,37 @@ export class AuthPage {
       (error) => this.error.set(apiStatus(error) === 422 ? 'Introduce un correo válido.' : authErrorMessage(error)));
   }
 
+  protected previewVerification(): void {
+    if (!this.token || this.pending()) return;
+    this.error.set('');
+    this.verificationEmail.set('');
+    this.previewRequest = this.run(this.api.previewVerification(this.token), ({ name, email }) => {
+      this.name.reset(name);
+      this.verificationEmail.set(email);
+      this.show('verify');
+    }, (error) => {
+      if (apiStatus(error) === 400) {
+        this.token = null;
+        this.show('verifyInvalid');
+      } else {
+        this.error.set(authErrorMessage(error));
+      }
+    });
+  }
+
   private savePassword(activate: boolean): void {
-    if (!this.token || !this.validate(this.newPassword, this.repeatPassword)) return;
+    if (!this.token || !this.validate(...(activate ? [this.name] : []), this.newPassword, this.repeatPassword)) return;
     if (this.repeatError()) {
       this.focus('#repeat-password');
       return;
     }
     const body = { token: this.token, newPassword: this.newPassword.value };
     const request = activate
-      ? this.api.verify({ ...body, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' })
+      ? this.api.verify({ ...body, name: this.name.value.trim(), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' })
       : this.api.reset(body);
     this.run(request, () => {
       this.token = null;
+      this.verificationEmail.set('');
       this.clearPasswords();
       if (!activate) this.session.clear();
       this.show(activate ? 'verified' : 'resetDone');
@@ -185,7 +228,7 @@ export class AuthPage {
         this.show(activate ? 'verifyInvalid' : status === 400 ? 'resetInvalid' : 'resetFailed');
       } else if (status === 422) {
         this.error.set(activate
-          ? 'Revisa la contraseña y comprueba la zona horaria de tu dispositivo. Puedes volver a intentarlo con este enlace.'
+          ? 'Revisa el nombre y la contraseña y comprueba la zona horaria de tu dispositivo. Puedes volver a intentarlo con este enlace.'
           : 'Revisa la contraseña. ' + passwordLimits);
       } else {
         this.error.set(authErrorMessage(error));
@@ -217,9 +260,9 @@ export class AuthPage {
     );
   }
 
-  private run<T>(request: Observable<T>, next: (value: T) => void, error: (failure: unknown) => void): void {
+  private run<T>(request: Observable<T>, next: (value: T) => void, error: (failure: unknown) => void): Subscription {
     this.pending.set(true);
-    request.pipe(
+    return request.pipe(
       takeUntilDestroyed(this.destroyRef),
       finalize(() => this.pending.set(false)),
     ).subscribe({ next, error });

@@ -373,7 +373,7 @@ La escritura pública adquiere el bloqueo mediante una actualización parcial de
 Un conflicto transitorio puede reejecutar la transacción con la misma versión presentada. Un resultado
 incierto reintenta solo el commit de la misma sesión. Panel, listado, invitación y calendario
 leen el evento y sus respuestas en una instantánea coherente. La apertura se sigue escribiendo aparte.
-La excepción multidocumento se limita a estas operaciones. SMTP y WhatsApp permanecen fuera de la transacción.
+Desde 8.4.2, la inscripción y las respuestas de ambos tipos también coordinan cuenta, invitado y respuesta mediante este puerto. El envío de activación se encola después del commit. SMTP y WhatsApp permanecen fuera de la transacción.
 
 Si el PUT publicado omite `responseDeadline`, se conserva el plazo existente y se valida contra el nuevo
 horario. Al reprogramar, se puede ajustar o quitar con `null` aun tras el inicio anterior. Un cambio
@@ -482,6 +482,13 @@ del evento: editar evento, opciones, candidatas, publicar y cancelar. Una apertu
 seguro en esas operaciones; el cliente recarga y reintenta.
 El índice impone unicidad entre eventos; la regla de dominio y la escritura condicionada evitan duplicados
 dentro del mismo `guests[]`. Ver `docs/modelo-invitado.md`.
+
+En 8.4.1 cada invitado embebido puede tener `userId` e `identityEmail`. Se escriben juntos mediante una
+actualización posicional que comprueba la ausencia del vínculo en el invitado y la ausencia del usuario
+y del correo de identidad en el resto del array. La escritura incrementa `version` para proteger el vínculo
+frente a guardados obsoletos. Los documentos históricos siguen siendo válidos sin esos campos.
+La operación conjunta de alta y respuesta está disponible desde 8.4.2. Ver el
+[modelo de identidad del invitado](modelo-invitado.md#identidad-de-participación-841).
 
 ---
 
@@ -599,6 +606,19 @@ marca. Solo una ejecución puede reclamar cada revisión; la siguiente ronda pue
 de nuevo. Si SMTP falla, se conserva la marca y no se programa otro intento. El caso de
 uso consulta el correo verificado del anfitrión por un puerto y usa el transporte SMTP
 existente. Ver [plan de iteración](plan-iteracion-1.md#aviso-al-anfitrión--paso-8).
+
+## Consulta de participaciones vinculadas
+
+El listado de Participo usa el índice multiclave no único `event_participant_user` sobre `guests.userId`.
+El detalle filtra por identificador del evento y ese mismo vínculo. Ambas consultas admiten únicamente
+`PUBLISHED`, `FINISHED` y `CANCELLED`. La cuenta del anfitrión se consulta con un puerto de lectura de
+nombres y una proyección por identificadores distintos. Un perfil histórico ausente devuelve `hostName: null`.
+
+La lista carga en bloque las respuestas propias por pares exactos `(eventId, guestToken)` con el índice
+existente `response_per_guest`. El listado inicial no está paginado y se ordena por identificador. Esas lecturas y la planificación se resuelven en la instantánea de
+`EventConsistencyPort`. El detalle comparte la proyección de invitación. El calendario autenticado
+usa la misma autorización de participación, los mismos datos filtrados y el mismo renderizador iCalendar.
+
 
 ## Panel del anfitrión y contadores del listado
 

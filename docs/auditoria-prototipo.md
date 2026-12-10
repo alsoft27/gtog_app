@@ -7,8 +7,9 @@ La v6 con Inter es la referencia visual definitiva. Esta revisión estática con
 | Borrador e invitados de demo se reconstruyen en memoria | Conservar IDs, recuperar borrador y reconciliar filas, no duplicar altas | Alta |
 | Lugar y sala simplificados | Ubicación textual en creación, selector de plataforma y visibilidad según proyección. Mapa del invitado en el bloque 7. | Alta |
 | Opciones/votos por índice en demo | IDs de servidor, revisión, conflicto y recarga | Alta |
-| Cierre manual simulado y fechas ficticias | canRespond/canChangeResponse/canJoin, GET pollResults | Alta |
-| Links, cupos y altas simulados | invitationPath, cookie real, cupos del servidor y revocación | Alta |
+| Cierre manual simulado y fechas ficticias | Separar ventana y cupo con acceptsResponses y canJoin. Consultar permisos de respuesta y votos en la vista correspondiente. | Alta |
+| Enlaces, cupos y altas simulados | Alta y respuesta conjunta, cookie real, ruta autorizada y tratamiento de acuses | Alta |
+| Panel centrado en el anfitrión | Incorporar las pestañas aprobadas con el estilo del dashboard y el detalle personal compartido | Alta |
 | Envíos simulados | Resultados por invitado, cuotas, estados precisos y confirmación manual | Alta |
 | Calendario construido localmente | GET calendar blob; no ofrecer para consulta | Alta |
 | Formatos, prefijos y timezone simplificados | E.164 explícito, IANA y fechas locales/instantes | Alta |

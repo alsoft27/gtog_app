@@ -46,6 +46,33 @@ historial de envío, salvo emailSendCount/lastEmailSentAt, que se reinician si c
 El agregado `Event` expone `addGuest`, `updateGuest`, `removeGuest`, `getGuest` y una lista inmodificable mediante
 `getGuests`. Solo permite mutaciones en `DRAFT` y `PUBLISHED`; se puede consultar en cualquier estado.
 
+## Identidad de participación (8.4.1)
+
+`Guest` conserva su id, token, origen y estado de invitación. El campo `email` sigue siendo el contacto
+operativo de la invitación. Un vínculo opcional `GuestAccountLink` reúne `userId` y `identityEmail`, el
+correo normalizado de la cuenta. Editar o descartar el contacto conserva el vínculo. Las coincidencias
+con el contacto o con el correo histórico de `GuestResponse` no acreditan identidad.
+
+`GuestIdentityPolicy` resuelve la identidad para una futura escritura a partir de una sesión validada,
+un enlace personal del evento o el enlace público vigente. La sesión aporta la cuenta y su nombre. Sin
+sesión, el correo permite encontrar la participación vinculada y prevalece sobre el enlace personal o la
+cookie. Una cuenta activa exige su sesión incluso si se omite el correo y se presenta el enlace individual.
+Conocer el correo de una cuenta pendiente permite seleccionar su participación desde otro dispositivo.
+En un enlace individual duplicado, seleccionar la participación del correo conserva intacto el otro invitado.
+
+Para vincular un invitado que aún carece de cuenta se exige su enlace individual. Una cookie válida
+del mismo evento permite retomar la participación anónima cuando se mantiene sin correo. Añadir un correo
+desde esa cookie solo puede seleccionar un vínculo preexistente o proponer un alta distinta mediante el
+enlace público. Una sesión ajena tampoco puede reclamar un invitado vinculado. Para registrar una
+participación propia en ese caso se exige acceso público válido y se aplican las restricciones de alta.
+
+La resolución no escribe. `ParticipantAccountLookupPort` consulta id, correo, nombre y estado de
+activación. `WriteParticipationUseCase` aplica la política al alta pública y a los PUT personales.
+El correo conocido permite editar una respuesta pendiente si el evento admite cambios. El cliente recibe
+solo un acuse cuando carece de credencial sobre la participación seleccionada. No obtiene token, cookie,
+datos personales ni acceso al muro o a la reunión de ese invitado.
+
+
 ## Reglas y errores
 
 | Regla | Excepción | HTTP |
@@ -155,6 +182,25 @@ y mantiene el conflicto genérico anterior de una carrera tardía. GuestService 
 cinco puertos por los tests existentes, sin añadir constructores alternativos. Son las únicas entradas de
 compatibilidad; no duplican normalización ni escritura. No hay reintentos silenciosos ni save(event)
 alternativo. Un save antiguo del documento completo sigue fallando con 409 por bloqueo optimista.
+
+### Escritura del vínculo
+
+`GuestDocument` guarda los campos opcionales `userId` e `identityEmail` en `events.guests[]`.
+Un documento histórico sin ambos campos se lee como invitado sin vínculo. No se rellenan a partir
+de contactos anteriores. El mapper conserva el vínculo en los guardados completos de eventos.
+
+`EventGuestRepositoryPort.bindGuestAccount` recibe un vínculo previamente autorizado. La actualización
+posicional requiere `PUBLISHED`, el token del invitado en el evento y ambos campos de vínculo vacíos.
+En el mismo filtro comprueba que ningún invitado del array tenga ya ese usuario o ese correo de identidad.
+Escribe ambos campos e incrementa `version` en la misma operación. Así, dos escritores que compitan por
+el mismo invitado, usuario o correo tendrán como máximo un ganador, y un guardado con una versión anterior
+del evento no podrá borrar el vínculo. Un reintento sin coincidencia devuelve `false` y permite releer
+el estado sin repetir la escritura. La vinculación deja intactos respuestas, historial de envío y comentarios.
+
+Se conservan los índices únicos existentes. El índice de correo de `users` protege la identidad de cuenta
+y el de `responses(eventId, guestToken)` protege la respuesta vigente. La unicidad de la participación
+dentro del evento la impone el filtro de la escritura, porque un índice multiclave no impide valores iguales
+en varios elementos del mismo documento.
 
 ## Alta en lote
 
@@ -307,7 +353,7 @@ plazo si existen, fechas locales más la zona, lugar presencial o plataforma en 
 y los textos de respuesta y pie. Ver [correos transaccionales](correos-transaccionales.md).
 Para DATE_POLL lista las candidatas, las horas que existen, la zona y el plazo; no crea inicio o fin.
 Neutraliza caracteres de control en asunto y nombres. Nunca incluye la URL, contraseña ni instrucciones
-de la sala, otros invitados ni el email dejado en GuestResponse. No hay plantilla editable.
+de la sala, otros invitados ni el correo de identidad del invitado. No hay plantilla editable.
 
 SmtpEmailSenderAdapter usa un solo destinatario, remitente GTog por defecto, sin CC/BCC ni Reply-To. TLS obligatorio
 en 587, tiempos de espera de 5/10/10 s y sin reintentos. Traduce errores mediante tipos y datos estructurados
@@ -342,7 +388,7 @@ se valida antes de consultar elegibilidad, reservar o enviar. No hay operaciones
 
 SendInvitationsService consulta responses una vez para el lote, por eventId; solo utiliza sus tokens.
 Antes de SMTP vuelve a comprobar propiedad, estado, presencia y correo del invitado, y su respuesta mediante
-consulta puntual. Si ya respondió, compensa y salta ALREADY_ANSWERED. El email almacenado en GuestResponse
+consulta puntual. Si ya respondió, compensa y salta ALREADY_ANSWERED. El correo de identidad
 nunca se utiliza como destinatario. Persiste una carrera entre la última lectura y SMTP; no se añaden transacciones.
 
 Respuesta 200 y Cache-Control: no-store exacto. results lleva guestId, status y code (FAILED) o reason
@@ -388,8 +434,7 @@ no-store exacto. Las excepciones de dominio durante la rehidratación desde Mong
 integridad almacenada, no errores 422 del invitado; no se registra el token ni los datos corruptos.
 
 `GetInvitationUseCase` y `GetInvitationService` resuelven el token mediante `EventRepositoryPort.findByGuestToken`,
-que aprovecha el índice existente. El controlador `InvitationController` no necesita principal autenticado ni
-CSRF. La respuesta se construye expresamente desde `InvitationView`, sin serializar el dominio.
+que aprovecha el índice existente. El GET de `InvitationController` no necesita principal autenticado ni CSRF. La respuesta se construye expresamente desde `InvitationView`, sin serializar el dominio.
 
 | Estado | HTTP | Apertura | Acceso online |
 |---|---|---|---|
@@ -406,7 +451,7 @@ producen el mismo cuerpo. Éxito y 404 llevan exactamente `Cache-Control: no-sto
 
 ### Disponibilidad de invitado en una consulta
 
-`PUT /api/invitations/{token}/availability` usa la credencial de la invitación, sin sesión ni CSRF.
+`PUT /api/invitations/{token}/availability` usa la credencial de la invitación y acepta `email` opcional como identidad. Las escrituras con sesión requieren CSRF.
 Cuerpo: `{"pollRevision":0,"candidateDateIds":["candidate-1","candidate-2"]}`. La lista es
 obligatoria, puede ser vacía para indicar «ninguna», y solo contiene ids distintos de candidatas
 vigentes. Devuelve 200 con la invitación y `myAvailability` (revisión, candidatas,
@@ -516,7 +561,7 @@ pero una opción inexistente no confirma asistencia ni abre el enlace ON_CONFIRM
 ## Respuesta propia (R8, commit 1)
 
 `GuestResponse`, en `event/domain/model`, contiene `eventId`, `guestToken`, `responseOptionIds`,
-`email`, `answeredAt` y `updatedAt`. Es independiente de `Guest` y se persiste en `responses`, con índices
+`answeredAt` y `updatedAt`. Es independiente de `Guest` y se persiste en `responses`, con índices
 centrales: único `(eventId, guestToken)` llamado `response_per_guest`, y no único sobre `eventId`.
 
 `PUT /api/invitations/{token}/response` recibe:
@@ -527,10 +572,9 @@ centrales: único `(eventId, guestToken)` llamado `response_per_guest`, y no ún
 
 La selección debe contener al menos un identificador distinto del evento. El campo obsoleto
 `responseOptionId` aún se acepta como entrada para una opción. Si aparecen ambas claves, incluso con
-un valor nulo, la petición da 400. La operación es pública, sin sesión ni CSRF. Se excluye exclusivamente
-`/api/invitations/**`: su credencial es la ruta, no una cookie ambiental. CORS ya permite PUT y Content-Type;
-un test verifica el preflight sin ampliar la configuración. Devuelve 200 con `InvitationResponse`, construido
-campo a campo y compartido con GET. No registra una apertura ni modifica el documento del evento al responder.
+un valor nulo, la petición da 400. Toda escritura con sesión exige CSRF. Devuelve 200 con
+`InvitationResponse` si la credencial acredita la participación elegida. Si el correo dirige la
+respuesta a otra participación pendiente, devuelve solo `{response}`. Responder no marca la apertura.
 
 | Regla | Excepción | HTTP |
 |---|---|---|
@@ -538,16 +582,15 @@ campo a campo y compartido con GET. No registra una apertura ni modifica el docu
 | Solo PUBLISHED, plazo inclusive y fin exclusivo, con Clock inyectado | `ResponseNotAcceptedException` | 409 |
 | Selección ausente, vacía, repetida o con alguna opción ajena o desaparecida | `InvalidResponseOptionException` | 422 |
 | Campo antiguo `comment` con contenido | `RESPONSE_COMMENT_REMOVED` | 422 |
-| Email opcional con formato válido | `InvalidResponseEmailException` | 422 |
+| Email opcional con formato válido | `errors[].code=INVALID_EMAIL` | 422 |
 | Ya respondió y allowResponseChange es false | `ResponseChangeNotAllowedException` | 409 |
 
 El campo antiguo `comment` nulo o en blanco se acepta de forma transitoria y se descarta. Los textos
 antiguos en la base no se leen ni se publican. El invitado publica explícitamente en el
 [muro](modelo-comentario-evento.md) con su token individual. Email null o en blanco es ausente; el resto
 se normaliza sin espacios exteriores y en minúsculas.
-El email se almacena únicamente en la respuesta. No se muestra al anfitrión ni a otros invitados, y R10 no lo
-usa para enviar nada. Cualquier uso futuro requiere aprobación expresa y doble confirmación de la dirección:
-el PUT público permite indicar una dirección sin conocimiento de su dueño. D-EMAIL-NOT-SENT sigue abierta para la cita.
+Se almacena en `Guest.identityEmail` junto a `userId`; `Guest.email` sigue siendo el contacto del
+anfitrión. Los campos históricos en `responses` se ignoran al leer y permanecen físicamente intactos.
 
 Con allowResponseChange=false se ejecuta un insert sin consultar existencia antes: el índice único decide
 la carrera. El comando de inserción conserva `code` y `keyPattern` que el driver pierde al construir
@@ -586,8 +629,9 @@ su vista actualizada ya lleva canRespond=false, pues una siguiente escritura que
 La política de dominio `ResponseAcceptancePolicy`, obtenida desde Event con el instante del Clock
 inyectado, comparte las reglas entre GET y PUT. La ventana se calcula únicamente en Event.acceptsResponses;
 GuestResponse.create la exige mediante esa política y el caso de uso toma de ella el permiso de cambios
-para elegir insert o upsert. No se añade una consulta de existencia antes del insert: el índice único
-sigue imponiendo una respuesta por invitado. Los flags describen disponibilidad; el PUT conserva también
+para elegir insert o upsert. El índice único impone una respuesta por invitado. El POST conjunto permite repetir una selección
+inmutable cuando el solicitante acredita la participación y la ventana sigue abierta. Al vincular
+una participación anónima desde su enlace personal, se puede conservar la selección vigente sin cambiarla. Los flags describen disponibilidad; el PUT conserva también
 las validaciones de opción, correo y compatibilidad del campo retirado.
 
 Las pruebas con Clock fijo comparan GET y PUT con cuerpo válido: primera respuesta, respuestas
@@ -646,58 +690,55 @@ detallan en [modelo-evento.md](modelo-evento.md#enlace-público-de-alta). El enl
 credencial independiente del enlace individual `/r/{guestToken}`; nunca se registran tokens, nombres o contactos.
 Revocarlo no elimina a los invitados que ya entraron ni invalida sus enlaces individuales.
 
-El alta es inmediata, sin aprobación. Guest.joinPublicInvitation comparte la normalización del dominio con
-el alta HOST, pero permite omitir ambos contactos. Nombre recortado, entre 1 y 100 caracteres, sin controles;
-si vienen, correo válido normalizado y teléfono E.164. El nuevo invitado recibe id y token propios,
-source=PUBLIC_LINK, joinedAt del Clock y NOT_SENT; no cambia deliveryChannel.
-
-Si cualquier contacto normalizado ya pertenece a cualquier invitado del evento, se descartan AMBOS en
-silencio antes de escribir. Nunca se devuelve el invitationPath de un invitado existente. Con conflicto
-conocido y sin él se hace el mismo número de operaciones Mongo: lectura del evento y una escritura.
-La ausencia de contactos en el filtro sigue siendo la autoridad: ante una carrera se reintenta una sola
-vez sin ambos contactos. La unicidad también se aplica al alta HOST, al lote y a la edición.
-
-Una sola escritura parcial condiciona token del enlace, PUBLISHED, ausencia de conflicto, tamaño total
-menor que app.guests.max-per-event=500 y número de source=PUBLIC_LINK menor que app.guests.public-link-max=25;
-usa arrays ausentes como vacíos, añade el invitado e incrementa version. No compara versión esperada.
-Al fallar, reconsulta y clasifica: enlace ausente/DRAFT 404, cierre JOIN_CLOSED, PUBLIC_LINK_FULL o
-CAPACITY_EXCEEDED. La ventana usa ResponseAcceptancePolicy con Clock en la lectura previa; el filtro
-comprueba que plazo, fin y zona no cambiaron, pero no reevalúa el reloj. Si se cruza el cierre durante
-el alta, el invitado puede quedar creado y no poder responder después (409).
+El POST público registra la inscripción y la respuesta en la misma operación. Acepta
+`{name,email?,phone?,response}`. El nombre, de 1 a 100 caracteres sin controles, es necesario
+para crear una participación sin sesión. El teléfono sigue siendo un contacto opcional normalizado
+a E.164. Se descarta un teléfono duplicado sin identificar a su titular. Con sesión se usan el nombre
+y correo de la cuenta. El correo aportado sin sesión se usa para la identidad del participante.
 
 | Método | Ruta | Resultado |
 |---|---|---|
-| GET | `/api/invitations/join/{joinToken}` | 200 con vista previa propia y no-store; 404 indistinguible para enlace desconocido, revocado, desactivado o DRAFT |
-| POST | `/api/invitations/join/{joinToken}` | `{name,email?,phone?}` → 201 `{invitationPath}` y cookie; 400, 404, 409 o 422 con errors `{field,code}` |
+| GET | `/api/invitations/join/{joinToken}` | 200 con vista previa y no-store. 404 para enlace desconocido, revocado, desactivado o DRAFT |
+| POST | `/api/invitations/join/{joinToken}` | 201 con respuesta, enlace nuevo y cookie al crear. 200 con acuse al actualizar. |
 
-Ambos son públicos sin sesión ni CSRF. El GET no escribe: título, descripción, estado, modalidad, horas
-locales, zona e instantes UTC, venue presencial y solo plataforma en línea; nunca identidad del anfitrión,
-contactos ni secretos de sala. Incluye canJoin, alreadyJoined y, solo con cookie válida propia, invitationPath.
-CANCELLED/FINISHED conservan 200 con canJoin=false y POST 409 JOIN_CLOSED. Revocado e inventado comparten 404.
-En DATE_POLL la vista previa incluye el bloque público de candidatas y revisión, sin fechas definitivas.
-La ventana depende del plazo obligatorio, inclusive. La actualización del alta comprueba también tipo,
-revisión y selección leídos; si cambian devuelve 409 JOIN_CLOSED sin insertar. No compara version ni
-repite el reloj en Mongo, y mantiene los mismos límites, cookie y descarte silencioso de contactos.
+La vista previa separa `canJoin` (ventana y cupo para nuevas plazas) de `acceptsResponses` (ventana
+abierta). Incluye opciones y `scheduleVersion` para FIXED_DATE, o candidatas y `pollRevision` para DATE_POLL.
+El GET no escribe ni revela contactos, anfitrión o secretos de sala. Solo recupera `invitationPath`
+con cookie del invitado correspondiente. Cancelados y finalizados conservan la vista y rechazan
+el POST con `JOIN_CLOSED`.
 
-Precedencia del POST: cuerpo ilegible/ausente (400 del framework) → enlace (404) → cookie válida
-(409 ALREADY_JOINED, incluso si el evento cerró) → ventana de admisión (409 JOIN_CLOSED) → validación
-(422, todos los errores de campo) → tope público (409 PUBLIC_LINK_FULL) → total (409 CAPACITY_EXCEEDED).
-Los errores no repiten los datos; instancia constante y detalle fijo, extensiones code/errors con valores
-de lista blanca, no-store exacto y ningún Set-Cookie. La negociación JSON rechaza un Accept incompatible
-antes del alta (406); el saneamiento también elimina cookies heredadas de cualquier error posterior.
+Para una plaza nueva, el `$push` impone los topes de invitados públicos (25 por defecto) y totales (500).
+Al actualizar, la escritura de coordinación sobre el evento protege la planificación sin ocupar plaza.
+La creación de cuenta, alta o vinculación del invitado y registro de la respuesta se confirman juntos.
+El índice de `responses` conserva la unicidad por invitado. Si cambian el evento o el estado de cuenta,
+la operación se vuelve a resolver o devuelve un conflicto. Las rutas de invitación usan siempre
+`Cache-Control: no-store` y los errores conservan la instancia `/api/invitations`.
 
-Cookie solo en el 201: HttpOnly, `gtog_join_<primeros 16 hex SHA-256(joinToken)>`, valor guestToken,
-Path=/api/invitations/join, app.join.cookie-max-age=P30D y app.join.cookie-same-site=Lax por defecto.
-app.join.cookie-secure se deduce de app.public-base-url: true si empieza por https, false en otro caso;
-puede sobrescribirse. Solo reconoce un invitado vivo PUBLIC_LINK del MISMO evento: una cookie HOST,
-ajena, borrada o con otro nombre se ignora. El GET válido recupera solo el enlace propio; un POST repetido
-da ALREADY_JOINED. La cookie es fricción, no una barrera: omitirla permite otra alta hasta agotar el tope.
+La cookie HttpOnly se emite solo en 201. Usa `gtog_join_<16 hex SHA-256(joinToken)>` como nombre y el token
+personal como valor. Se restringe a `/api/invitations/join`, 30 días y SameSite=Lax por defecto.
+Secure se deduce de la URL pública y puede configurarse. Reconoce únicamente un PUBLIC_LINK vigente
+de ese evento. Un POST sin correo con la cookie propia actualiza esa participación si se permiten cambios.
+Si el primer 201 se pierde y no hay enlace, correo ni cookie, un reintento puede crear otra participación
+anónima. La cookie y el enlace público por sí solos no pueden vincular ese invitado a una cuenta.
 
-PUBLIC_LINK nunca recibe correo de gtog: SKIPPED/UNVERIFIED_CONTACT antes de reservar o consumir cuota,
-también si el anfitrión edita después su contacto. La futura conversión a invitado normal exige decidir
-la verificación del contacto. WhatsApp sí permite READY con teléfono y NO_PHONE sin él. Respuesta, panel,
-primera apertura y cascada confirmada funcionan igual que para HOST. Los nombres vienen de un anónimo:
-el frontend los pinta como texto, nunca HTML; futuras exportaciones CSV neutralizarán prefijos =, +, - y @.
+El envío del anfitrión conserva `SKIPPED/UNVERIFIED_CONTACT` para PUBLIC_LINK, incluso si edita el contacto.
+La activación es independiente, va a la identidad y solo se solicita al confirmar el primer vínculo
+de una cuenta pendiente en ese evento. WhatsApp mantiene sus reglas.
+
+## Acceso desde Participo
+
+El vínculo se resuelve por `Guest.userId` dentro del evento. El token interno sigue sirviendo de clave de
+respuesta y se omite del contrato. Las lecturas de Participo no marcan `OPENED`. El PUT autenticado
+reutiliza `WriteParticipationUseCase` y verifica el vínculo dentro de su transacción de escritura.
+La selección respeta el tipo de evento, `scheduleVersion` o `pollRevision`, los plazos, el estado
+y el permiso de edición. No hay alta, consumo de plaza ni envío de correo en esa operación.
+
+`PENDING` y `ANSWERED` se derivan de la respuesta propia vigente. En fecha fija la reprogramación
+borra las respuestas afectadas. En una consulta, un voto de otra revisión no cuenta. Una lista
+vacía en la revisión actual cuenta como respondida. `canRespond` y `canChangeResponse` se derivan
+con la política de invitación. Los votos de terceros se devuelven únicamente en el GET de detalle
+autorizado tras el plazo inclusivo, igual que en el GET del enlace personal.
+
 
 ## Verificación
 

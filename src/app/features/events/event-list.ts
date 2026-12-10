@@ -11,7 +11,20 @@ export interface EventFilters {
 const sortByTitle = new Intl.Collator('es', { sensitivity: 'base' });
 const normalize = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('es');
 
-export function visibleEvents(events: readonly EventSummaryResponse[], filters: EventFilters): EventSummaryResponse[] {
+type FilterableEvent = Pick<EventSummaryResponse, 'title' | 'status' | 'eventType'> & {
+  readonly startDate?: string | null;
+  readonly startTime?: string | null;
+};
+
+export const eventStatusChoices = [
+  { key: 'all', label: 'Todos' },
+  { key: 'PUBLISHED', label: 'Publicados' },
+  { key: 'DRAFT', label: 'Borradores' },
+  { key: 'CANCELLED', label: 'Cancelados' },
+  { key: 'FINISHED', label: 'Finalizados' },
+] as const;
+
+export function visibleEvents<T extends FilterableEvent>(events: readonly T[], filters: EventFilters): T[] {
   const query = normalize(filters.search.trim());
   const filtered = events.filter(({ title, status, eventType }) =>
     (filters.status === 'all' || status === filters.status) &&

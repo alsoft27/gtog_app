@@ -32,10 +32,13 @@
     </form>
   } @else if (hasPage()) {
     <p class="notice">
-      @if (status() === 'CANCELLED' || wallReadOnly()) {
+      @if (status() === 'CANCELLED' || lockedByServer()) {
         El evento ha sido cancelado. El muro está disponible únicamente para consulta.
       } @else { El muro está disponible únicamente para consulta. }
     </p>
+    @if (loginAvailable()) {
+      <button type="button" class="link" (click)="login()">{{ user() ? 'Usar otra cuenta' : 'Iniciar sesión para participar en el muro' }}</button>
+    }
   }
 
   @if (items().length) {

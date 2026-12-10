@@ -51,6 +51,13 @@ Shell host/public/auth, logo, luna, botones, tarjeta, etiqueta/field/error, sele
 
 ### Invitación e inscripción pública
 
+La inscripción reúne evento, identidad y selección en una página, con una única acción principal. La cuenta activa aparece mediante su nombre y el correo opcional tiene una explicación breve. Invitación individual y Participo comparten las tarjetas, los controles de respuesta y la presentación del muro. La confirmación de un acuse usa la tarjeta de estado y ofrece acciones acordes a sus credenciales.
+
+El aviso de inicio de sesión abre con el candado, el título y el estado de respuesta pendiente de registrar. La confirmación con correo y sin sesión abre con la tarjeta de confirmación y su icono verde, seguida por la tarjeta de activación en violeta suave con beneficios, aviso de spam y acceso secundario al reenvío. El foco pasa al título del nuevo estado. Ambos usan «Detalles del evento» al final, con fondo neutro, espaciado compacto y el acceso al mapa cuando corresponde.
+
+Mis eventos usa dos pestañas de navegación con estado activo visible, «Organizo» y «Participo». Mantiene Crear evento en la cabecera. Participo emplea las tarjetas del dashboard y reutiliza sus filtros. Se conservan el logo oficial, Inter, los temas y las medidas táctiles.
+
+
 El layout público muestra el logotipo y la luna. Una cabecera con degradado presenta título, descripción, modalidad, tipo y estado. Debajo se agrupan horario, lugar o plataforma y la acción principal de la visita. La dirección permanece disponible al abrir el mapa o si el proveedor falla. El mapa estático se centra en el marcador grande de color violeta principal (`#6554e8`) y conserva la atribución de Mapbox. Usa zoom 16 para una ubicación fiable y 15 para una aproximada. El mapa aproximado presenta el aviso accesible «Ubicación aproximada» y reserva «Cómo llegar» para ubicaciones fiables.
 
 Las respuestas de fecha definida se muestran con casillas, etiqueta del anfitrión y área táctil de al menos 44 px. La consulta señala día, mes, año y hora disponible en tarjetas de selección múltiple. Presenta el recuento seleccionado y una elección explícita para ninguna fecha. La confirmación accesible y la respuesta guardada aparecen al completarse la escritura. Los resultados usan barras con texto y una matriz paginada, con alternativas por persona y por fecha.

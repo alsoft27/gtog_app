@@ -11,13 +11,13 @@ Diseño global v6 e Inter aprobados como referencia definitiva. El paquete vive 
 ## Fuentes de verdad
 
 - Diseño: prototipo v6, recurso de logo extraído de su cabecera y sistema de diseño. No reinterpretar.
-- HTTP: `openapi.json` sincronizado desde el backend (42 operaciones). Leer también las reglas de dominio y casos de uso en `backend-reference/`. Comprobar la integridad con `shasum -a 256 -c SHA256SUMS.txt` desde `docs/`.
+- HTTP: `openapi.json` sincronizado desde el backend (50 operaciones). Leer también las reglas de dominio y casos de uso en `backend-reference/`. Comprobar la integridad con `shasum -a 256 -c SHA256SUMS.txt` desde `docs/`.
 - Comportamiento: `definicion-frontend.md` y `integracion-api.md`, derivados del contrato y de los modelos.
 - Si hay contradicción entre fuentes, contrastar con el backend y sus tests; documentar el hallazgo y consultar antes de cambiar contrato o diseño. No implementar literalmente las simulaciones de JS.
 
 ## Referencias del backend
 
-El cierre del bloque 8.2 usa el commit `ab5eb56f3f7c99252e1eace4ccf37311dd9ecf17` de `../gtog`. Los nueve archivos versionados en su directorio `docs/` tienen una copia exacta en `backend-reference/`. El contrato también se conserva en `openapi.json`. El inventario de correos transaccionales forma parte de esas referencias y recoge los destinos de los enlaces hacia Angular.
+Las etapas 8.4.4 y 8.4.5 usan el commit `5e75040f6c2c7ad6b6a5d2cbb19f31e544eab62d` de `../gtog`. Los nueve archivos versionados en su directorio `docs/` tienen una copia exacta en `backend-reference/`. El contrato también se conserva en `openapi.json`. El inventario de correos transaccionales forma parte de esas referencias y recoge los destinos de los enlaces hacia Angular.
 
 El manifiesto SHA-256 cubre los archivos versionados del paquete `docs/`, incluido el seguimiento, y excluye el propio manifiesto. La revisión de sincronización compara también las copias con sus originales en el backend.
 

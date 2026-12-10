@@ -2,105 +2,85 @@
   <div>
     <span class="muted">TU ESPACIO</span>
     <h1>Momentos que reúnen.</h1>
-    <p>Organiza tus eventos y mantén cada respuesta bajo control.</p>
+    <p>{{ participating() ? 'Consulta los eventos en los que participas.' : 'Organiza tus eventos y mantén cada respuesta bajo control.' }}</p>
   </div>
   <a class="button primary" routerLink="/events/new">＋ Crear evento</a>
 </div>
 
-@let load = state();
-@switch (load.kind) {
-  @case ('loading') {
-    <p class="notice" role="status">Cargando eventos…</p>
-  }
-  @case ('error') {
-    <p class="notice error" role="alert">No se pudieron cargar tus eventos.</p>
-    <button type="button" (click)="retry()">Reintentar</button>
-  }
-  @case ('loaded') {
-    @let summary = totals();
-    <section class="stats" aria-label="Resumen de eventos">
-      <div class="stat"><span>Todos los eventos</span><strong>{{ load.value.length }}</strong></div>
-      <div class="stat"><span>Publicados</span><strong>{{ summary.published }}</strong></div>
-      <div class="stat"><span>Invitados</span><strong>{{ summary.guests }}</strong></div>
-      <div class="stat"><span>Respuestas</span><strong>{{ summary.answered }}</strong></div>
-    </section>
-    <h2>Tus eventos</h2>
-    <p>Los encuentros que estás organizando.</p>
-    @if (!load.value.length) {
-      <p class="empty" role="status">Todavía no tienes eventos.</p>
-    } @else {
-      <div class="filters" role="group" aria-label="Filtrar eventos por estado">
-        @for (status of statusChoices; track status.key) {
-          <button type="button" [class.current]="filter().status === status.key"
-                  [attr.aria-pressed]="filter().status === status.key" (click)="setStatus(status.key)">
-            {{ status.label }}
-          </button>
-        }
-      </div>
-      <div class="filter-fields">
-        <div>
-          <label for="event-search">Buscar por título</label>
-          <input #search id="event-search" type="search" [value]="filter().search" (input)="setSearch(search.value)">
-        </div>
-        <div>
-          <label for="event-type">Tipo de evento</label>
-          <select #type id="event-type" [value]="filter().type" (change)="setType(type.value)">
-            <option value="all">Todos los tipos</option>
-            <option value="FIXED_DATE">Fecha definida</option>
-            <option value="DATE_POLL">Fecha por definir</option>
-          </select>
-        </div>
-        <div>
-          <label for="event-order">Ordenar por</label>
-          <select #order id="event-order" [value]="filter().order" (change)="setOrder(order.value)">
-            <option value="api">Orden original</option>
-            <option value="title">Título (A–Z)</option>
-            <option value="start">Fecha de inicio (hora local)</option>
-          </select>
-        </div>
-      </div>
-      @if (!filteredEvents().length) {
-        <p class="empty" role="status">No hay eventos que coincidan con los filtros.</p>
+<nav class="dashboard-tabs" aria-label="Mis eventos">
+  <a routerLink="/events" [attr.aria-current]="participating() ? null : 'page'">Organizo</a>
+  <a routerLink="/events" [queryParams]="{tab: 'participo'}"
+     [attr.aria-current]="participating() ? 'page' : null">Participo</a>
+</nav>
+@if (participating()) {
+  <gtog-participation-list />
+} @else {
+  @let load = state();
+  @switch (load.kind) {
+    @case ('loading') {
+      <p class="notice" role="status">Cargando eventos…</p>
+    }
+    @case ('error') {
+      <p class="notice error" role="alert">No se pudieron cargar tus eventos.</p>
+      <button type="button" (click)="retry()">Reintentar</button>
+    }
+    @case ('loaded') {
+      @let summary = totals();
+      <section class="stats" aria-label="Resumen de eventos">
+        <div class="stat"><span>Todos los eventos</span><strong>{{ load.value.length }}</strong></div>
+        <div class="stat"><span>Publicados</span><strong>{{ summary.published }}</strong></div>
+        <div class="stat"><span>Invitados</span><strong>{{ summary.guests }}</strong></div>
+        <div class="stat"><span>Respuestas</span><strong>{{ summary.answered }}</strong></div>
+      </section>
+      <h2>Tus eventos</h2>
+      <p>Los encuentros que estás organizando.</p>
+      @if (!load.value.length) {
+        <p class="empty" role="status">Todavía no tienes eventos.</p>
       } @else {
-        <div class="events">
-          @for (event of filteredEvents(); track event.id) {
-            <article class="card event">
-              <div class="art">
-                <span class="pill">{{ statusLabels[event.status] }}</span>
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  @if (event.eventType === 'DATE_POLL') {
-                    <rect x="3" y="5" width="18" height="16" rx="2" />
-                    <path d="M7 3v4m10-4v4M3 10h18" />
-                  } @else {
-                    <path d="m4 20 5-15 10 10-15 5ZM12 3l2 2m5 1 2-3M20 10h2M5 4 3 2" />
-                  }
-                </svg>
-              </div>
-              <div class="event-body">
-                <span class="muted">{{ typeLabels[event.eventType] }}</span>
-                @if (event.startDate) {
-                  <span class="event-date muted">{{ formatEventDate(event.startDate, event.startTime) }}</span>
-                }
-                <h3>{{ event.title }}</h3>
-                <p>{{ modalityLabels[event.modality] }}</p>
-                <div class="response-count">
-                  <span class="muted">{{ event.eventType === 'DATE_POLL' ? 'Disponibilidades recibidas' : 'Respuestas recibidas' }}</span>
-                  <strong>{{ event.answered }} / {{ event.totalGuests }}</strong>
+        <gtog-dashboard-filters [(filter)]="filter" />
+        @if (!filteredEvents().length) {
+          <p class="empty" role="status">No hay eventos que coincidan con los filtros.</p>
+        } @else {
+          <div class="events">
+            @for (event of filteredEvents(); track event.id) {
+              <article class="card event">
+                <div class="art">
+                  <span class="pill">{{ statusLabels[event.status] }}</span>
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    @if (event.eventType === 'DATE_POLL') {
+                      <rect x="3" y="5" width="18" height="16" rx="2" />
+                      <path d="M7 3v4m10-4v4M3 10h18" />
+                    } @else {
+                      <path d="m4 20 5-15 10 10-15 5ZM12 3l2 2m5 1 2-3M20 10h2M5 4 3 2" />
+                    }
+                  </svg>
                 </div>
-                <div class="bar" aria-hidden="true"><span [style.width.%]="responsePercent(event.answered, event.totalGuests)"></span></div>
-                <p class="small">
-                  {{ event.pending }} pendientes
-                  @if (event.eventType === 'FIXED_DATE') {
-                    <span> · {{ event.attending }} confirmados</span>
+                <div class="event-body">
+                  <span class="muted">{{ typeLabels[event.eventType] }}</span>
+                  @if (event.startDate) {
+                    <span class="event-date muted">{{ formatEventDate(event.startDate, event.startTime) }}</span>
                   }
-                </p>
-                <a class="button" [routerLink]="['/events', event.id]">
-                  {{ event.status === 'DRAFT' ? 'Ver borrador' : 'Ver evento' }} <span aria-hidden="true">→</span>
-                </a>
-              </div>
-            </article>
-          }
-        </div>
+                  <h3>{{ event.title }}</h3>
+                  <p>{{ modalityLabels[event.modality] }}</p>
+                  <div class="response-count">
+                    <span class="muted">{{ event.eventType === 'DATE_POLL' ? 'Disponibilidades recibidas' : 'Respuestas recibidas' }}</span>
+                    <strong>{{ event.answered }} / {{ event.totalGuests }}</strong>
+                  </div>
+                  <div class="bar" aria-hidden="true"><span [style.width.%]="responsePercent(event.answered, event.totalGuests)"></span></div>
+                  <p class="small">
+                    {{ event.pending }} pendientes
+                    @if (event.eventType === 'FIXED_DATE') {
+                      <span> · {{ event.attending }} confirmados</span>
+                    }
+                  </p>
+                  <a class="button" [routerLink]="['/events', event.id]">
+                    {{ event.status === 'DRAFT' ? 'Ver borrador' : 'Ver evento' }} <span aria-hidden="true">→</span>
+                  </a>
+                </div>
+              </article>
+            }
+          </div>
+        }
       }
     }
   }

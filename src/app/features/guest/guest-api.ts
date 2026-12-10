@@ -2,11 +2,11 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { catchError, map, of, type Observable } from 'rxjs';
 import { apiStatus } from '../../core/http/api-errors';
-import { safeInvitationPath } from '../events/event-invitations';
-import { type PublicInvitation, type PublicJoinPreview } from './guest-model';
+import { isParticipationAnswer, type PublicInvitation, type PublicJoinPreview, type PublicJoinRequest, type ParticipationReceipt, type FixedSelection, type PollSelection } from './guest-model';
 
 const root = '/api/invitations/';
-const read = { cache: 'no-store', referrerPolicy: 'no-referrer' } as const;
+export const guestReadOptions = { cache: 'no-store', referrerPolicy: 'no-referrer', withCredentials: true } as const;
+const read = guestReadOptions;
 
 export type GuestRead<T> = { readonly kind: 'ready'; readonly value: T } | { readonly kind: 'unavailable' | 'error' };
 
@@ -27,21 +27,24 @@ export class GuestApi {
   }
 
   preview(token: string) {
-    return this.http.get<PublicJoinPreview>(root + 'join/' + encodeURIComponent(token), { ...read, withCredentials: true });
+    return this.http.get<PublicJoinPreview>(root + 'join/' + encodeURIComponent(token), read);
   }
 
-  join(token: string, body: { name: string; email: string | null; phone: string | null }) {
-    return this.http.post<{ invitationPath: string }>(root + 'join/' + encodeURIComponent(token), body, {
-      ...read, withCredentials: true, observe: 'response',
-    }).pipe(map(({ status, body }) => status === 201 ? safeInvitationPath(body?.invitationPath) : null));
+  join(token: string, body: PublicJoinRequest) {
+    return this.http.post<ParticipationReceipt>(root + 'join/' + encodeURIComponent(token), body, {
+      ...read, observe: 'response',
+    }).pipe(map(({ status, body }) => {
+      if ((status !== 200 && status !== 201) || !body || !isParticipationAnswer(body.response)) throw new Error('Unexpected public response');
+      return { status, receipt: body };
+    }));
   }
 
-  respond(token: string, body: { responseOptionIds: string[]; scheduleVersion: number; email?: string }) {
-    return this.http.put<PublicInvitation>(root + encodeURIComponent(token) + '/response', body, read);
+  respond(token: string, body: FixedSelection & { readonly email?: string }) {
+    return this.http.put<PublicInvitation | ParticipationReceipt>(root + encodeURIComponent(token) + '/response', body, read);
   }
 
-  availability(token: string, body: { pollRevision: number; candidateDateIds: readonly string[] }) {
-    return this.http.put<PublicInvitation>(root + encodeURIComponent(token) + '/availability', body, read);
+  availability(token: string, body: PollSelection & { readonly email?: string }) {
+    return this.http.put<PublicInvitation | ParticipationReceipt>(root + encodeURIComponent(token) + '/availability', body, read);
   }
 
   calendar(token: string) {

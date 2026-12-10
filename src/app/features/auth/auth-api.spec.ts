@@ -50,7 +50,7 @@ describe('AuthApi and CSRF', () => {
   });
 
   it('passes through a failed bootstrap without writing to the API', async () => {
-    const request = firstValueFrom(api.verify({ token: 'token-de-prueba', newPassword: 'prueba-gtog', timeZone: 'UTC' }));
+    const request = firstValueFrom(api.verify({ token: 'token-de-prueba', name: account.name, newPassword: 'prueba-gtog', timeZone: 'UTC' }));
     http.expectOne('/api/auth/me').flush({}, { status: 500, statusText: 'Internal Server Error' });
     http.expectNone('/api/auth/verify-email');
     await expect(request).rejects.toMatchObject({ status: 500 });
@@ -84,7 +84,7 @@ describe('AuthApi and CSRF', () => {
   it('handles forgot, verify, reset, resend and logout with their documented empty responses', async () => {
     document.cookie = 'XSRF-TOKEN=token; Path=/';
     const forgot = { email: account.email };
-    const verify = { token: 'token-de-verificacion', newPassword: 'nueva-clave', timeZone: account.timeZone };
+    const verify = { token: 'token-de-verificacion', name: account.name, newPassword: 'nueva-clave', timeZone: account.timeZone };
     const reset = { token: 'token-de-recuperacion', newPassword: 'nueva-clave' };
     const operations = [
       ['forgot-password', api.forgot(forgot), forgot, 202, 'Accepted'],
@@ -112,13 +112,29 @@ describe('AuthApi and CSRF', () => {
     await expect(reset).rejects.toThrow('Respuesta de cuenta inesperada');
   });
 
-  it('leaves public invitations and unrelated URLs outside the CSRF policy', async () => {
+  it('allows an anonymous invitation without the cookie but blocks an authenticated write without CSRF', async () => {
+    const client = TestBed.inject(HttpClient);
+    const url = '/api/invitations/join/prueba';
+    const anonymous = firstValueFrom(client.post(url, {}));
+    http.expectOne('/api/auth/me').flush({}, { status: 401, statusText: 'Unauthorized' });
+    const write = http.expectOne(url);
+    expect(write.request.headers.has('X-XSRF-TOKEN')).toBe(false);
+    write.flush({});
+    await anonymous;
+
+    const authenticated = firstValueFrom(client.post(url, {}));
+    http.expectOne('/api/auth/me').flush(account);
+    http.expectNone(url);
+    await expect(authenticated).rejects.toBeInstanceOf(MissingCsrfToken);
+  });
+
+  it('adds CSRF to a same-origin invitation mutation and leaves unrelated URLs alone', async () => {
     document.cookie = 'XSRF-TOKEN=token; Path=/';
     const client = TestBed.inject(HttpClient);
     for (const url of ['/api/invitations/join/prueba', 'https://example.invalid/api/auth/login', '/unrelated']) {
       const result = firstValueFrom(client.post(url, {}));
       const request = http.expectOne(url);
-      expect(request.request.headers.has('X-XSRF-TOKEN')).toBe(false);
+      expect(request.request.headers.get('X-XSRF-TOKEN')).toBe(url.startsWith('/api/invitations/') ? 'token' : null);
       request.flush({});
       await result;
     }

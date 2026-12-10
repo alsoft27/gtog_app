@@ -5,7 +5,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { routes } from '../../app.routes';
 import { provideApiHttp } from '../../core/http/api-xsrf';
-import { AuthSession } from '../auth/auth-session';
+import { type AuthUserResponse } from '../auth/auth-api';
 import { GuestJoin } from './guest-join';
 import { GuestMapProvider } from './guest-map-provider';
 import { type PublicInvitation, type PublicJoinPreview } from './guest-model';
@@ -27,10 +27,14 @@ const datePoll = {
   ],
 };
 const poll: PublicInvitation = { ...fixed, eventType: 'DATE_POLL', startDate: undefined, scheduleVersion: undefined, datePoll };
-const joined = { invitationPath: '/r/test-personal' };
+const fixedSelection = { scheduleVersion: 0, responseOptionIds: ['principal'] };
+const joined = { invitationPath: '/r/test-personal', response: { responseOptionIds: ['principal'] } };
+const account: AuthUserResponse = {
+  id: 'guest', name: 'Sofía', email: 'sofia@example.invalid', timeZone: 'Europe/Madrid', emailVerified: true,
+};
 const join: PublicJoinPreview = {
   title: fixed.title, status: 'PUBLISHED', modality: 'ONLINE', eventType: 'FIXED_DATE', timeZone: 'Europe/Madrid',
-  startDate: fixed.startDate, canJoin: true, alreadyJoined: false, onlineAccessInfo: { platform: 'Zoom' },
+  startDate: fixed.startDate, canJoin: true, acceptsResponses: true, alreadyJoined: false, scheduleVersion: 0, responseOptions: fixed.responseOptions, onlineAccessInfo: { platform: 'Zoom' },
 };
 const answeredAt = '2028-05-11T04:30:00Z';
 
@@ -41,6 +45,7 @@ describe('public guest routes', () => {
   const root = () => harness.routeNativeElement!;
 
   beforeEach(async () => {
+    document.cookie = 'XSRF-TOKEN=guest-test; Path=/';
     loadMap.mockReset().mockResolvedValue({ kind: 'unconfigured' });
     TestBed.configureTestingModule({
       providers: [provideApiHttp(), provideHttpClientTesting(), provideRouter(routes),
@@ -55,6 +60,7 @@ describe('public guest routes', () => {
     for (const request of http.match((req) => req.method === 'GET' && /^\/api\/invitations\/[^/]+\/comments$/.test(req.url))) {
       if (!request.cancelled) request.flush({ items: [], canPost: true, nextCursor: null });
     }
+    document.cookie = 'XSRF-TOKEN=; Max-Age=0; Path=/';
     http.verify();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
@@ -64,10 +70,28 @@ describe('public guest routes', () => {
     return vi.waitFor(() => http.expectOne({ method: 'GET', url }));
   }
 
-  async function open(path: string, url: string, body: object, status = 200) {
+  async function open(path: string, url: string, body: object, status = 200, user?: AuthUserResponse) {
     const navigation = harness.navigateByUrl(path);
     (await get(url)).flush(body, { status, statusText: status === 200 ? 'OK' : 'Not found' });
     await navigation;
+    harness.detectChanges();
+    finishSession(user);
+    await vi.waitFor(() => {
+      harness.detectChanges();
+      expect(root().textContent).not.toContain('Comprobando tu sesión…');
+    });
+  }
+
+  function finishSession(user?: AuthUserResponse) {
+    for (const request of http.match('/api/auth/me')) {
+      if (user) request.flush(user);
+      else request.flush({}, { status: 401, statusText: 'Unauthorized' });
+    }
+    harness.detectChanges();
+  }
+
+  function tick(index = 0) {
+    root().querySelectorAll<HTMLInputElement>('input[type=checkbox]')[index].click();
     harness.detectChanges();
   }
 
@@ -86,7 +110,19 @@ describe('public guest routes', () => {
     });
   }
 
+  function statusBeforeDetails(title: string) {
+    const status = root().querySelector('gtog-guest-response-status')!;
+    const primaryHeading = status.querySelector('h1')!;
+    const details = status.querySelector('gtog-guest-event-header.compact')!;
+    expect(primaryHeading.textContent).toBe(title);
+    expect(details.querySelector('h2')?.textContent).toBe('Detalles del evento');
+    expect(details.textContent).toContain(fixed.title);
+    expect(primaryHeading.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    return { status, details };
+  }
+
   function press(label: string) {
+    harness.detectChanges();
     const button = [...root().querySelectorAll('button')].find((item) => item.textContent?.trim() === label);
     expect(button?.disabled).toBe(false);
     button!.click();
@@ -105,26 +141,21 @@ describe('public guest routes', () => {
     harness.detectChanges();
   }
 
-  it('loads without a session bootstrap even for a signed-in host and paints the public shell', async () => {
-    TestBed.inject(AuthSession).refresh().subscribe();
-    http.expectOne('/api/auth/me').flush({
-      id: 'host', name: 'PRIVATE HOST', email: 'host@example.invalid', timeZone: 'Europe/Madrid', emailVerified: true,
-    });
-    expect(TestBed.inject(AuthSession).user()?.name).toBe('PRIVATE HOST');
-    await invitation();
-    http.expectNone('/api/auth/me');
-    (await get(guestApi + '/comments')).flush({ items: [], canPost: true, nextCursor: null });
-    harness.detectChanges();
+  it('shows the signed-in identity in a public invitation and keeps the public shell', async () => {
+    await open('/r/test-personal', guestApi, fixed, 200, account);
+    const wall = await get(guestApi + '/comments');
+    expect(wall.request.withCredentials).toBe(true);
+    wall.flush({ items: [], canPost: true, nextCursor: null });
+    await see('Participas como Sofía');
+    expect(root().querySelector('#guest-response-email')).toBeNull();
     expect(root().querySelector('gtog-event-wall textarea')).not.toBeNull();
-    expect(root().textContent).toContain('Hola, Sofía');
     expect(root().textContent).toContain('<b>Descripción del evento</b>');
     expect(root().querySelector('b')).toBeNull();
-    expect(root().textContent).not.toContain('PRIVATE HOST');
     expect(root().querySelector('nav')).toBeNull();
     expect(root().querySelector('img[alt^="GTog"]')).not.toBeNull();
     expect(root().querySelector('[aria-label="Tema oscuro"]')).not.toBeNull();
     expect(root().textContent).toContain('domingo, 21 de mayo de 2028');
-    expect(root().textContent).not.toMatch(/00:00|\bFin\b/);
+    expect(root().textContent).not.toMatch(/00:00|Fin/);
   });
 
   it.each([
@@ -140,93 +171,297 @@ describe('public guest routes', () => {
   it('does not request the API for a malformed route token', async () => {
     await harness.navigateByUrl('/r/test%2Fprivate');
     await see('Invitación no disponible');
-    http.expectNone(() => true);
+    finishSession();
+    http.expectNone((req) => req.url.startsWith('/api/invitations/'));
   });
 
-  it('joins once with credentials, validates the path and opens the returned invitation', async () => {
+  it('joins and responds once with credentials, then offers the authorized individual link', async () => {
     await registration();
-    expect(root().querySelector<HTMLSelectElement>('#guest-join-phone-country')?.value).toBe('ES');
+    expect(root().querySelector('#guest-join-phone')).toBeNull();
     enter('#guest-join-name', '  Sofía  ');
-    enter('#guest-join-phone', '+33 612345678');
+    tick();
     submit();
     submit();
     const write = http.expectOne({ method: 'POST', url: joinApi });
     expect(write.request.withCredentials).toBe(true);
-    expect(write.request.headers.has('X-XSRF-TOKEN')).toBe(false);
-    expect(write.request.body).toEqual({ name: 'Sofía', email: null, phone: '+33612345678' });
-    expect(root().textContent).not.toContain('Inscripción realizada');
+    expect(write.request.headers.get('X-XSRF-TOKEN')).toBe('guest-test');
+    expect(write.request.body).toEqual({ name: 'Sofía', response: fixedSelection });
+    expect(root().textContent).not.toContain('Respuesta registrada');
     write.flush(joined, { status: 201, statusText: 'Created' });
-    (await get(guestApi)).flush(fixed);
-    await see('Inscripción realizada');
-    expect(TestBed.inject(Router).url).toBe('/r/test-personal');
+    await see('Respuesta registrada');
+    expect(root().querySelector('#guest-activation-title')).toBeNull();
+    expect(root().querySelector('a[href="/r/test-personal"]')).not.toBeNull();
+    expect(TestBed.inject(Router).url).toBe('/j/test-public');
   });
 
-  it('does not offer another form when the server recognizes the cookie', async () => {
-    const navigation = harness.navigateByUrl('/j/test-public');
-    const request = await get(joinApi);
-    expect(request.request.withCredentials).toBe(true);
-    expect(request.request.cache).toBe('no-store');
-    request.flush({ ...join, canJoin: false, alreadyJoined: true, ...joined });
-    await navigation;
-    await see('Ver mi invitación');
-    expect(root().querySelector('form')).toBeNull();
+  it('allows an update by cookie even when the cup is full and accepts a 200 with a link', async () => {
+    await registration({ ...join, canJoin: false, alreadyJoined: true, ...joined });
+    await see('El cupo está completo');
+    expect(root().querySelector('a[href="/r/test-personal"]')).not.toBeNull();
+    tick();
+    submit();
+    const write = http.expectOne({ method: 'POST', url: joinApi });
+    expect(write.request.body).toEqual({ response: fixedSelection });
+    write.flush(joined);
+    await see('Respuesta registrada');
     expect(root().querySelector('a[href="/r/test-personal"]')).not.toBeNull();
   });
 
-  it('honors canJoin=false with a neutral message until the server provides the reason', async () => {
-    await registration({ ...join, canJoin: false });
+  it('gates the form by acceptsResponses rather than the availability of places', async () => {
+    await registration({ ...join, canJoin: false, acceptsResponses: false });
     expect(root().querySelector('form')).toBeNull();
-    expect(root().textContent).toContain('no se admiten nuevas inscripciones');
-    expect(root().textContent).not.toContain('plazas');
+    await see('El evento ya no admite respuestas.');
   });
 
-  it('lists public candidate dates without inventing hours and preserves explicit midnight', async () => {
-    await registration({ ...join, eventType: 'DATE_POLL', startDate: undefined, datePoll });
-    const candidates = root().querySelectorAll('.date-list li');
-    expect(candidates).toHaveLength(2);
-    expect(candidates[0].textContent).toContain('lunes, 22 de mayo de 2028 · 00:00:00');
-    expect(candidates[1].textContent?.trim()).toBe('martes, 23 de mayo de 2028');
-    expect(root().querySelector('input[type="time"]')).toBeNull();
+  it('sends an explicit empty poll selection with optional email and accepts a 200 without a link', async () => {
+    await registration({
+      ...join, canJoin: false, eventType: 'DATE_POLL', startDate: undefined, datePoll, modality: 'IN_PERSON',
+      venue: { placeName: 'Biblioteca', address: 'Calle Mayor 10' },
+    });
+    const checkboxes = root().querySelectorAll<HTMLInputElement>('input[type=checkbox]');
+    expect(checkboxes).toHaveLength(3);
+    expect(checkboxes[0].parentElement?.textContent).toContain('00:00:00');
+    expect(checkboxes[1].parentElement?.textContent).not.toContain('00:00');
+    expect(checkboxes[2].checked).toBe(false);
+    submit();
+    http.expectNone({ method: 'POST', url: joinApi });
+    enter('#guest-join-email', account.email);
+    tick(2);
+    submit();
+    const write = http.expectOne({ method: 'POST', url: joinApi });
+    expect(write.request.body).toEqual({ email: account.email, response: { pollRevision: 7, candidateDateIds: [] } });
+    write.flush({ response: { pollRevision: 7, candidateDateIds: [] } });
+    await see('Respuesta registrada');
+    const { status, details } = statusBeforeDetails('¡Respuesta registrada!');
+    const activation = status.querySelector('#guest-activation-title')!;
+    expect(activation.textContent).toBe('¡Ya casi tienes tu cuenta GTog!');
+    expect(activation.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(details.textContent).toContain('Calle Mayor 10');
+    expect(details.querySelector('gtog-guest-venue-map')?.textContent).toContain('Ver mapa');
+    expect(status.textContent).toContain('No necesitas hacer nada más para confirmarla');
+    expect(status.textContent).toContain('Si no encuentras el correo, revisa la carpeta de spam');
+    expect(status.querySelectorAll('.benefits li')).toHaveLength(4);
+    expect(status.querySelector('a[href="/resend-verification"]')?.textContent).toBe('Solicitar correo de activación');
+    expect(status.textContent).not.toContain('correo enviado');
+    expect(root().querySelector('a[href^="/r/"]')).toBeNull();
   });
 
-  it('refreshes after a full-capacity conflict and shows the recognized error code', async () => {
+  async function loginAs(user: AuthUserResponse) {
+    await vi.waitFor(() => {
+      harness.detectChanges();
+      expect(root().querySelector('#password')).not.toBeNull();
+    });
+    enter('#email', user.email);
+    enter('#password', 'clave-de-prueba');
+    submit();
+    http.expectOne({ method: 'POST', url: '/api/auth/login' }).flush(user);
+  }
+
+  it('checks the account, preserves the selection and waits for explicit continuation after login', async () => {
     await registration();
     enter('#guest-join-name', 'Sofía');
+    enter('#guest-join-email', 'SOFIA@example.invalid');
+    tick();
+    submit();
+    http.expectOne({ method: 'POST', url: joinApi }).flush({ code: 'PARTICIPANT_AUTHENTICATION_REQUIRED' }, {
+      status: 401, statusText: 'Unauthorized',
+    });
+    await see('Tu respuesta todavía no se ha registrado');
+    const { status } = statusBeforeDetails('Debes iniciar sesión para responder');
+    expect(status.textContent).toContain('El correo electrónico indicado está asociado a una cuenta de GTog');
+    expect(status.textContent).toContain('Conservaremos tu selección');
+    expect(root().textContent).not.toContain('¡Respuesta registrada!');
+    expect(root().querySelector('form')).toBeNull();
+    press('Iniciar sesión para responder');
+    await loginAs({ ...account, id: 'other', email: 'otra@example.invalid' });
+    await see('Has iniciado sesión con otra cuenta');
+    expect(TestBed.inject(Router).url).toBe('/login');
+    http.expectNone(joinApi);
+    await loginAs(account);
+    (await get(joinApi)).flush(join);
+    (await get('/api/auth/me')).flush(account);
+    await see('Continuar respuesta');
+    expect(root().querySelector<HTMLInputElement>('input[type=checkbox]')?.checked).toBe(true);
+    http.expectNone({ method: 'POST', url: joinApi });
+    press('Continuar respuesta');
+    const write = http.expectOne({ method: 'POST', url: joinApi });
+    expect(write.request.body).toEqual({ response: fixedSelection });
+    write.flush({ response: joined.response });
+    await see('Respuesta registrada');
+  });
+
+  it('discards the saved selection if the schedule changed during login', async () => {
+    await registration();
+    enter('#guest-join-name', 'Sofía');
+    enter('#guest-join-email', account.email);
+    tick();
+    submit();
+    http.expectOne({ method: 'POST', url: joinApi }).flush({ code: 'PARTICIPANT_AUTHENTICATION_REQUIRED' }, {
+      status: 401, statusText: 'Unauthorized',
+    });
+    press('Iniciar sesión para responder');
+    await loginAs(account);
+    (await get(joinApi)).flush({ ...join, scheduleVersion: 1 });
+    (await get('/api/auth/me')).flush(account);
+    await see('La planificación ha cambiado');
+    await see('Participas como Sofía');
+    expect(root().querySelector<HTMLInputElement>('input[type=checkbox]')?.checked).toBe(false);
+    expect(root().querySelector<HTMLButtonElement>('button[type=submit]')?.disabled).toBe(true);
+    http.expectNone({ method: 'POST', url: joinApi });
+  });
+
+  it('continues a no-email public response through the authorized individual link and lets the backend verify ownership', async () => {
+    await registration({ ...join, canJoin: false, alreadyJoined: true, ...joined });
+    tick();
+    submit();
+    http.expectOne({ method: 'POST', url: joinApi }).flush({ code: 'PARTICIPANT_AUTHENTICATION_REQUIRED' }, {
+      status: 401, statusText: 'Unauthorized',
+    });
+    (await get(joinApi)).flush({ ...join, canJoin: false, alreadyJoined: true, ...joined });
+    await see('Tu respuesta todavía no se ha registrado');
+    expect(statusBeforeDetails('Debes iniciar sesión para responder').status.textContent)
+      .toContain('Tu participación está asociada a una cuenta de GTog');
+    expect(root().textContent).not.toContain('El correo electrónico indicado');
+    press('Iniciar sesión para responder');
+    const other = { ...account, id: 'other', email: 'otra@example.invalid' };
+    await loginAs(other);
+    (await get(guestApi)).flush(fixed);
+    (await get('/api/auth/me')).flush(other);
+    await see('Continuar respuesta');
+    expect(TestBed.inject(Router).url).toBe('/r/test-personal');
+    http.expectNone({ method: 'PUT', url: guestApi + '/response' });
+    press('Continuar respuesta');
+    const write = http.expectOne({ method: 'PUT', url: guestApi + '/response' });
+    expect(write.request.body).toEqual(fixedSelection);
+    write.flush({ code: 'PARTICIPANT_IDENTITY_CONFLICT' }, { status: 409, statusText: 'Conflict' });
+    await see('Esta cuenta no puede responder con esta invitación.');
+    press('Cambiar de cuenta');
+    await loginAs(account);
+    (await get(guestApi)).flush(fixed);
+    (await get('/api/auth/me')).flush(account);
+    await see('Continuar respuesta');
+    press('Continuar respuesta');
+    http.expectOne({ method: 'PUT', url: guestApi + '/response' }).flush({
+      ...fixed, myResponse: { responseOptionIds: ['principal'], answeredAt },
+    });
+    await see('Respuesta guardada.');
+    expect(root().querySelector('#guest-activation-title')).toBeNull();
+    http.expectNone({ method: 'POST', url: joinApi });
+  });
+
+  it('blocks continuation without an authorized individual link or an expected email', async () => {
+    await registration();
+    enter('#guest-join-name', 'Sofía');
+    tick();
+    submit();
+    http.expectOne({ method: 'POST', url: joinApi }).flush({ code: 'PARTICIPANT_AUTHENTICATION_REQUIRED' }, {
+      status: 401, statusText: 'Unauthorized',
+    });
+    (await get(joinApi)).flush(join);
+    await see('se necesita un enlace individual autorizado');
+    expect(root().querySelector('a[href="/events?tab=participo"]')).not.toBeNull();
+    expect(root().querySelector('form')).toBeNull();
+    http.expectNone({ method: 'POST', url: joinApi });
+  });
+
+  it('accepts an individual availability receipt with email without showing the previous private projection', async () => {
+    await invitation({ ...poll, onlineAccess: { url: 'https://meet.example.invalid/private' } });
+    enter('#guest-response-email', account.email);
+    tick(2);
+    press('Guardar disponibilidad');
+    const write = http.expectOne({ method: 'PUT', url: guestApi + '/availability' });
+    expect(write.request.body).toEqual({ pollRevision: 7, candidateDateIds: [], email: account.email });
+    write.flush({ response: { pollRevision: 7, candidateDateIds: [] } });
+    await see('Respuesta registrada');
+    const { status } = statusBeforeDetails('¡Respuesta registrada!');
+    expect(status.querySelector('#guest-activation-title')).not.toBeNull();
+    expect(root().querySelector('gtog-event-wall, a[href^="/r/"], a[href*="example.invalid/private"]')).toBeNull();
+    expect(status.textContent).not.toContain('Sofía');
+  });
+
+  it('uses the existing activation resend page, CSRF and uniform acknowledgement', async () => {
+    await registration();
+    enter('#guest-join-name', 'Sofía');
+    enter('#guest-join-email', account.email);
+    tick();
+    submit();
+    http.expectOne({ method: 'POST', url: joinApi }).flush(joined, { status: 201, statusText: 'Created' });
+    await see('¡Ya casi tienes tu cuenta GTog!');
+    expect(root().querySelector('a[href="/r/test-personal"]')).not.toBeNull();
+    root().querySelector<HTMLAnchorElement>('a[href="/resend-verification"]')!.click();
+    await see('Solicita un enlace de activación');
+    http.expectNone('/api/auth/resend-verification');
+    enter('#email', account.email);
+    submit();
+    const resend = http.expectOne({ method: 'POST', url: '/api/auth/resend-verification' });
+    expect(resend.request.body).toEqual({ email: account.email });
+    expect(resend.request.headers.get('X-XSRF-TOKEN')).toBe('guest-test');
+    resend.flush(null, { status: 204, statusText: 'No Content' });
+    await see('Si corresponde, recibirás un enlace');
+  });
+
+  it('promotes individual login and keeps only compact event details until the user signs in', async () => {
+    await invitation({ ...fixed, onlineAccess: { url: 'https://meet.example.invalid/private' } });
+    tick();
+    submit();
+    http.expectOne({ method: 'PUT', url: guestApi + '/response' }).flush(
+      { code: 'PARTICIPANT_AUTHENTICATION_REQUIRED' }, { status: 401, statusText: 'Unauthorized' },
+    );
+    await see('Tu respuesta todavía no se ha registrado');
+    expect(statusBeforeDetails('Debes iniciar sesión para responder').status.textContent)
+      .toContain('Tu participación está asociada a una cuenta de GTog');
+    expect(root().querySelector('a[href*="example.invalid/private"], gtog-event-wall')).toBeNull();
+    press('Iniciar sesión para responder');
+    await loginAs(account);
+    (await get(guestApi)).flush(fixed);
+    (await get('/api/auth/me')).flush(account);
+    await see('Continuar respuesta');
+    expect(root().querySelector<HTMLInputElement>('input[type=checkbox]')?.checked).toBe(true);
+    http.expectNone({ method: 'PUT', url: guestApi + '/response' });
+  });
+
+  it('uses the session without redundant identity fields', async () => {
+    await open('/j/test-public', joinApi, join, 200, account);
+    await see('Participas como Sofía');
+    expect(root().querySelector('#guest-join-name, #guest-join-email')).toBeNull();
+    tick();
+    submit();
+    const write = http.expectOne({ method: 'POST', url: joinApi });
+    expect(write.request.body).toEqual({ response: fixedSelection });
+    expect(write.request.headers.get('X-XSRF-TOKEN')).toBe('guest-test');
+    write.flush({ response: joined.response });
+    await see('Ir a Mis eventos');
+    expect(root().querySelector('#guest-activation-title')).toBeNull();
+  });
+
+  it('refreshes after a full-capacity conflict and keeps the update path available when open', async () => {
+    await registration();
+    enter('#guest-join-name', 'Sofía');
+    tick();
     submit();
     http.expectOne({ method: 'POST', url: joinApi }).flush({ code: 'PUBLIC_LINK_FULL' }, { status: 409, statusText: 'Conflict' });
     (await get(joinApi)).flush({ ...join, canJoin: false });
     await see('Ya no quedan plazas disponibles.');
-    expect(root().querySelector('form')).toBeNull();
+    expect(root().querySelector('form')).not.toBeNull();
   });
 
-  it('rechecks after an uncertain registration and prevents a repeated POST in the same visit', async () => {
+  it.each([0, 408])('rechecks after an uncertain registration (%s) and prevents a repeated POST in the same visit', async (status) => {
     await registration();
     enter('#guest-join-name', 'Sofía');
+    enter('#guest-join-email', account.email);
+    tick();
     submit();
-    http.expectOne({ method: 'POST', url: joinApi }).error(new ProgressEvent('error'));
+    const write = http.expectOne({ method: 'POST', url: joinApi });
+    if (status) write.flush({}, { status, statusText: 'Request Timeout' });
+    else write.error(new ProgressEvent('error'));
     (await get(joinApi)).flush(join);
-    await see('No se pudo confirmar la inscripción.');
+    await see('No se pudo confirmar el envío.');
     expect(root().querySelector('form')).toBeNull();
-    await see('contacta con quien te envió el enlace');
+    const component: GuestJoin = harness.routeDebugElement!.componentInstance;
+    expect(component['form'].getRawValue()).toEqual({ name: 'Sofía', email: account.email });
     press('Volver a consultar');
     (await get(joinApi)).flush({ ...join, canJoin: false, alreadyJoined: true, ...joined });
     await see('Ver mi invitación');
-    http.expectNone({ method: 'POST', url: joinApi });
-  });
-
-  it('distinguishes closed admission from an unconfirmed registration and retains entered details', async () => {
-    await registration();
-    enter('#guest-join-name', 'Sofía');
-    enter('#guest-join-email', 'sofia@example.invalid');
-    submit();
-    http.expectOne({ method: 'POST', url: joinApi }).flush({}, { status: 408, statusText: 'Request Timeout' });
-    (await get(joinApi)).flush({ ...join, canJoin: false });
-    await see('En este momento no se admiten nuevas inscripciones.');
-    await see('No se pudo confirmar la inscripción.');
-    expect(root().querySelector('form')).toBeNull();
-    expect(root().textContent).not.toContain('Volver a consultar');
-    const component: GuestJoin = harness.routeDebugElement!.componentInstance;
-    expect(component['form'].getRawValue()).toEqual({ name: 'Sofía', email: 'sofia@example.invalid', phone: '' });
     http.expectNone({ method: 'POST', url: joinApi });
   });
 
@@ -242,12 +477,13 @@ describe('public guest routes', () => {
   it('rejects a cross-origin invitation path after registration', async () => {
     await registration();
     enter('#guest-join-name', 'Sofía');
+    tick();
     submit();
     http.expectOne({ method: 'POST', url: joinApi }).flush(
-      { invitationPath: '//example.invalid/r/test' }, { status: 201, statusText: 'Created' },
+      { invitationPath: '//example.invalid/r/test', response: joined.response }, { status: 201, statusText: 'Created' },
     );
-    (await get(joinApi)).flush(join);
-    await see('No se pudo confirmar la inscripción.');
+    await see('Respuesta registrada');
+    expect(root().querySelector('a[href*="example.invalid"]')).toBeNull();
     expect(TestBed.inject(Router).url).toBe('/j/test-public');
   });
 
@@ -264,10 +500,13 @@ describe('public guest routes', () => {
     submit();
     submit();
     const request = http.expectOne({ method: 'PUT', url: guestApi + '/response' });
-    expect(request.request.headers.has('X-XSRF-TOKEN')).toBe(false);
+    expect(request.request.headers.get('X-XSRF-TOKEN')).toBe('guest-test');
     expect(request.request.body).toEqual({ responseOptionIds: ['tarde'], scheduleVersion: 0, email: 'sofia@example.invalid' });
     expect(root().textContent).not.toContain('Respuesta guardada.');
     request.flush({ ...fixed, canChangeResponse: true, myResponse: { responseOptionIds: ['tarde'], answeredAt } });
+    await see('¡Ya casi tienes tu cuenta GTog!');
+    statusBeforeDetails('¡Respuesta registrada!');
+    press('Ver mi invitación');
     await see('Respuesta guardada.');
     expect(root().querySelector('.summary')?.textContent).toContain('Solo al coloquio');
     expect(root().textContent).not.toContain('sofia@example.invalid');
@@ -340,8 +579,8 @@ describe('public guest routes', () => {
   });
 
   it.each([
-    [400, 'No se pudo guardar la selección'],
-    [422, 'La respuesta no es válida'],
+    [400, 'Revisa la selección'],
+    [422, 'Revisa la selección'],
   ] as const)('shows a fixed-response HTTP %s without losing the selection or reporting success', async (status, message) => {
     await invitation();
     const options = root().querySelectorAll<HTMLInputElement>('input[type=checkbox]');
@@ -350,7 +589,6 @@ describe('public guest routes', () => {
     harness.detectChanges();
     press('Enviar respuesta');
     http.expectOne({ method: 'PUT', url: guestApi + '/response' }).flush({}, { status, statusText: 'Invalid selection' });
-    if (status === 422) (await get(guestApi)).flush(fixed);
     await see(message);
     expect([...root().querySelectorAll<HTMLInputElement>('input[type=checkbox]')].map(({ checked }) => checked))
       .toEqual([true, true]);
@@ -451,7 +689,7 @@ describe('public guest routes', () => {
     await invitation(poll);
     root().querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
     press('Guardar disponibilidad');
-    http.expectOne({ method: 'PUT', url: guestApi + '/availability' }).flush({}, { status: 409, statusText: 'Conflict' });
+    http.expectOne({ method: 'PUT', url: guestApi + '/availability' }).flush({ code: 'STALE_POLL_REVISION' }, { status: 409, statusText: 'Conflict' });
     (await get(guestApi)).flush({ ...poll, datePoll: { ...datePoll, pollRevision: 8 } });
     await see('Las fechas propuestas han cambiado.');
     expect(root().querySelector<HTMLInputElement>('input[type=checkbox]')?.checked).toBe(false);

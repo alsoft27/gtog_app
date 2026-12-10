@@ -1,63 +1,75 @@
 import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
-import { type Observable } from 'rxjs';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { of } from 'rxjs';
 import { apiProblem, apiStatus, authErrorMessage } from '../../core/http/api-errors';
+import { hostLinks } from '../../layouts/host-navigation';
 import { PageLayout } from '../../layouts/page-layout';
-import { calendarParts } from '../events/event-list';
+import { CopyButton } from '../../shared/clipboard/copy-button';
+import { AuthSession } from '../auth/auth-session';
+import { safeInvitationPath } from '../events/event-invitations';
 import { EventWall } from '../events/wall/event-wall';
-import { GuestApi, readGuest } from './guest-api';
 import { GuestEventHeader } from './guest-event-header';
-import { civilLabel, safeMeetingUrl, type PublicInvitation } from './guest-model';
+import { GuestInvitationAccess, type InvitationAccess, type InvitationView } from './guest-invitation-access';
+import { civilLabel, isParticipationAnswer, safeMeetingUrl, type ResponseSelection } from './guest-model';
 import { GuestPollResults } from './guest-poll-results';
+import { GuestLoginHandoff, type GuestResponseDraft, sameGuestEmail, takeGuestResponse } from './guest-response-continuation';
+import { GuestResponseStatus } from './guest-response-status';
+import { GuestResponseSelection, selectionIsCurrent } from './guest-response-selection';
 
 @Component({
-  imports: [PageLayout, GuestEventHeader, GuestPollResults, EventWall, ReactiveFormsModule],
+  imports: [PageLayout, GuestResponseStatus, GuestEventHeader, GuestPollResults, EventWall, ReactiveFormsModule, GuestResponseSelection, RouterLink, CopyButton],
   templateUrl: './guest-invitation.html',
   styleUrl: './guest.css',
 })
 export class GuestInvitation {
-  private readonly api = inject(GuestApi);
+  private readonly api = inject(GuestInvitationAccess);
   private readonly destroy = inject(DestroyRef);
-  private readonly params = toSignal(inject(ActivatedRoute).paramMap, { requireSync: true });
-  protected readonly token = computed(() => this.params().get('token') || '');
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly session = inject(AuthSession);
+  private readonly params = toSignal(this.route.paramMap, { requireSync: true });
+  private incoming = takeGuestResponse(this.router);
+  protected readonly participant = this.route.snapshot.data['participation'] === true;
+  protected readonly navigation = this.participant ? hostLinks : [];
+  protected readonly access = computed((): InvitationAccess => this.participant
+    ? { kind: 'participant', id: this.params().get('eventId') || '' }
+    : { kind: 'guest', id: this.params().get('token') || '' });
+  protected readonly identity = rxResource({ stream: () => this.participant ? of(this.session.user()) : this.session.refresh() });
+  protected readonly user = this.session.user;
   protected readonly invitation = rxResource({
-    params: this.token,
-    stream: ({ params }) => readGuest(params, () => this.api.invitation(params)),
+    params: this.access,
+    stream: ({ params }) => this.api.read(params),
   });
-  private readonly confirmed = signal<{ source: PublicInvitation; response: PublicInvitation } | null>(null);
-  protected readonly event = computed(() => {
+  private readonly confirmed = signal<{ source: InvitationView; response: InvitationView } | null>(null);
+  protected readonly view = computed(() => {
     const current = this.invitation.value();
     if (current?.kind !== 'ready') return null;
     const confirmed = this.confirmed();
     return confirmed?.source === current.value ? confirmed.response : current.value;
   });
-  // GET owns the projection of other guests' votes.
+  protected readonly event = computed(() => this.view()?.invitation ?? null);
+  // Only a detail GET supplies the projection of other guests' votes.
   protected readonly results = computed(() => {
     const current = this.invitation.value();
-    if (current?.kind !== 'ready' || current.value.eventType !== 'DATE_POLL' ||
-      this.confirmed()?.source === current.value) return null;
-    const { datePoll, pollResults } = current.value;
+    if (current?.kind !== 'ready' || this.confirmed()?.source === current.value) return null;
+    const { datePoll, pollResults } = current.value.invitation;
     return datePoll && pollResults?.pollRevision === datePoll.pollRevision ? pollResults : null;
   });
-  protected readonly form = inject(NonNullableFormBuilder).group({
-    email: ['', Validators.email],
-  });
-  protected readonly selection = signal<readonly string[]>([]);
-  private readonly optionSelection = signal<ReadonlySet<string>>(new Set());
-  private readonly optionVersion = signal<number | undefined>(undefined);
-  protected readonly none = signal(false);
+  protected readonly email = inject(NonNullableFormBuilder).control('', Validators.email);
+  protected readonly selection = signal<ResponseSelection | null>(null);
+  protected readonly continuation = signal<GuestResponseDraft | null>(null);
+  protected readonly login = signal<GuestResponseDraft | null>(null);
   protected readonly editing = signal(false);
   protected readonly sending = signal(false);
   protected readonly downloading = signal(false);
   protected readonly issue = signal('');
   protected readonly calendarIssue = signal('');
   protected readonly feedback = signal('');
-  protected readonly joined = signal(inject(Router).currentNavigation()?.extras.info === 'guest-joined');
-  protected readonly dates = computed(() => (this.event()?.datePoll?.candidateDates ?? []).map(
-    (date) => ({ ...date, ...calendarParts(date.date) }),
-  ));
+  protected readonly activationPrompt = signal(false);
+  protected readonly receipt = signal<{ path: string | null; email: boolean } | null>(null);
+  protected readonly origin = globalThis.location.origin;
   protected readonly priorDates = computed(() => {
     const event = this.event();
     if (!event?.datePoll || event.myAvailability?.pollRevision !== event.datePoll.pollRevision) return null;
@@ -73,18 +85,12 @@ export class GuestInvitation {
   protected readonly priorOptions = computed(() => {
     const event = this.event();
     const savedIds = event?.myResponse?.responseOptionIds ?? [];
-    const catalogue = new Map(event?.responseOptions.map((option) => [option.id, option]));
+    const catalogue = new Map((event?.responseOptions ?? []).map((option) => [option.id, option]));
     const known = savedIds.flatMap((id) => {
       const option = catalogue.get(id);
       return option ? [option] : [];
     });
     return { known, hasUnavailable: known.length < savedIds.length };
-  });
-  protected readonly selectedOptionIds = computed(() => {
-    const event = this.event();
-    if (event?.scheduleVersion === undefined || event.scheduleVersion !== this.optionVersion()) return [];
-    const validIds = new Set(event.responseOptions.map(({ id }) => id));
-    return [...this.optionSelection()].filter((id) => validIds.has(id));
   });
   protected readonly meeting = computed(() => {
     const event = this.event();
@@ -92,41 +98,38 @@ export class GuestInvitation {
   });
   protected readonly meetingUrl = computed(() => safeMeetingUrl(this.meeting()?.url));
   protected readonly civilLabel = civilLabel;
-  private reviewedRevision: number | undefined;
   private downloadUrl: string | null = null;
   private downloadTimer?: ReturnType<typeof setTimeout>;
 
   constructor() {
     effect(() => {
-      this.token();
+      const access = this.access();
       untracked(() => {
+        const draft = access.kind === 'guest' && this.incoming?.kind === 'invitation' &&
+          this.incoming.token === access.id ? this.incoming : null;
+        this.incoming = null;
         this.confirmed.set(null);
-        this.editing.set(false);
+        this.selection.set(draft?.selection ?? null);
+        this.continuation.set(draft);
+        this.login.set(null);
+        this.editing.set(!!draft);
         this.sending.set(false);
         this.downloading.set(false);
         this.issue.set('');
         this.calendarIssue.set('');
         this.feedback.set('');
-        this.form.reset();
-        this.optionSelection.set(new Set());
-        this.optionVersion.set(undefined);
-        this.selection.set([]);
-        this.none.set(false);
-        this.reviewedRevision = undefined;
+        this.receipt.set(null);
+        this.activationPrompt.set(false);
+        this.email.reset();
         this.releaseDownload();
       });
     });
     effect(() => {
-      const current = this.event();
-      if (!current) return;
+      const event = this.event();
+      if (!event || this.invitation.isLoading()) return;
       untracked(() => {
-        const revision = current.datePoll?.pollRevision;
-        if (this.reviewedRevision !== undefined && revision !== this.reviewedRevision) {
-          this.selection.set([]);
-          this.none.set(false);
-          this.issue.set('Las fechas propuestas han cambiado. Revisa las nuevas opciones.');
-        }
-        this.reviewedRevision = revision;
+        const selection = this.selection();
+        if (selection && !selectionIsCurrent(event, selection)) this.reviewPlanning();
       });
     });
     this.destroy.onDestroy(() => this.releaseDownload());
@@ -137,138 +140,129 @@ export class GuestInvitation {
     if (!event || !this.canEdit()) return;
     this.issue.set('');
     this.feedback.set('');
-    this.form.reset();
-    this.optionSelection.set(new Set(this.priorOptions().known.map(({ id }) => id)));
-    this.optionVersion.set(event.scheduleVersion);
+    this.email.reset();
     const dates = this.priorDates();
-    this.selection.set(dates ?? []);
-    this.none.set(dates?.length === 0);
+    const options = this.priorOptions().known;
+    this.selection.set(dates !== null && event.datePoll
+      ? { pollRevision: event.datePoll.pollRevision, candidateDateIds: dates }
+      : options.length && event.scheduleVersion !== undefined
+        ? { scheduleVersion: event.scheduleVersion, responseOptionIds: options.map(({ id }) => id) }
+        : null);
     this.editing.set(true);
-    this.joined.set(false);
   }
 
   protected cancelEdit(): void {
     this.editing.set(false);
     this.issue.set('');
+    this.login.set(null);
+    this.continuation.set(null);
+    this.selection.set(null);
   }
 
-  protected selectOption(id: string, selected: boolean, version: number | undefined): void {
-    this.optionSelection.update((current) => {
-      const options = new Set(version === this.optionVersion() ? current : []);
-      if (selected) options.add(id);
-      else options.delete(id);
-      return options;
-    });
-    this.optionVersion.set(version);
-  }
-
-  protected selectDate(id: string, selected: boolean): void {
-    this.selection.update((current) => selected ? [...new Set([...current, id])] : current.filter((value) => value !== id));
-    if (selected) this.none.set(false);
-  }
-
-  protected chooseNone(selected: boolean): void {
-    this.none.set(selected);
-    if (selected) this.selection.set([]);
+  protected startLogin(): void {
+    const draft = this.login();
+    if (draft) void this.router.navigate(['/login'], { info: new GuestLoginHandoff(draft) });
   }
 
   protected submit(): void {
-    const current = this.invitation.value();
+    const loaded = this.invitation.value();
     const event = this.event();
-    if (!event || current?.kind !== 'ready' || !this.editForm() ||
-      this.sending() || this.downloading() || this.invitation.isLoading()) return;
-    const token = this.token();
-    let request: Observable<PublicInvitation>;
-
-    if (event.eventType === 'DATE_POLL') {
-      const poll = event.datePoll;
-      if (!poll) return;
-      if (poll.pollRevision !== this.reviewedRevision) {
-        this.issue.set('Las fechas propuestas han cambiado. Revisa las nuevas opciones.');
-        return;
-      }
-      const selected = this.selection();
-      const candidateDateIds = poll.candidateDates.filter(({ id }) => selected.includes(id)).map(({ id }) => id);
-      if (!candidateDateIds.length && !this.none()) {
-        this.issue.set('Selecciona alguna fecha o marca que ninguna te viene bien.');
-        return;
-      }
-      request = this.api.availability(token, { pollRevision: poll.pollRevision, candidateDateIds });
-    } else {
-      const scheduleVersion = event.scheduleVersion;
-      if (typeof scheduleVersion !== 'number' || !Number.isSafeInteger(scheduleVersion) || scheduleVersion < 0) {
-        this.issue.set('No se pudo comprobar el horario. Actualiza la invitación antes de responder.');
-        return;
-      }
-      this.form.markAllAsTouched();
-      const { email } = this.form.getRawValue();
-      const responseOptionIds = this.selectedOptionIds();
-      if (this.form.invalid || !responseOptionIds.length) {
-        this.issue.set('Selecciona al menos una opción y revisa el correo si lo has indicado.');
-        return;
-      }
-      request = this.api.respond(token, {
-        responseOptionIds, scheduleVersion,
-        ...(email.trim() ? { email: email.trim() } : {}),
-      });
+    const selection = this.selection();
+    if (!event || loaded?.kind !== 'ready' || !this.editForm() || this.login() ||
+      this.sending() || this.downloading() || this.invitation.isLoading() || this.identity.isLoading() || this.identity.error()) return;
+    if (!selection) {
+      this.issue.set('Selecciona alguna fecha o marca que ninguna te viene bien.');
+      return;
+    }
+    if (!selectionIsCurrent(event, selection)) {
+      this.reviewPlanning();
+      return;
+    }
+    const access = this.access();
+    const account = this.user();
+    const draft = this.continuation();
+    const email = !account && !this.participant ? this.email.value.trim() : '';
+    if (draft && (!account || (draft.email && !sameGuestEmail(account.email, draft.email)))) {
+      this.login.set({ ...draft, selection });
+      this.issue.set('Inicia sesión con la cuenta correspondiente para continuar.');
+      return;
+    }
+    if (email && this.email.invalid) {
+      this.email.markAsTouched();
+      this.issue.set('Introduce un correo válido.');
+      return;
     }
 
     this.issue.set('');
     this.feedback.set('');
     this.sending.set(true);
-    request.pipe(takeUntilDestroyed(this.destroy)).subscribe({
-      next: (response) => {
-        if (token !== this.token()) return;
+    this.api.respond(access, selection, email || undefined).pipe(takeUntilDestroyed(this.destroy)).subscribe({
+      next: (result) => {
+        if (access !== this.access()) return;
         this.sending.set(false);
-        const saved = response?.eventType === 'DATE_POLL'
-          ? response.myAvailability && response.myAvailability.pollRevision === response.datePoll?.pollRevision
-          : response?.myResponse?.responseOptionIds?.length;
-        if (!saved) {
+        this.editing.set(false);
+        this.selection.set(null);
+        this.continuation.set(null);
+        this.email.reset();
+        if (result && 'response' in result && isParticipationAnswer(result.response)) {
+          this.receipt.set({ path: safeInvitationPath(result.invitationPath), email: !!email });
+          return;
+        }
+        const saved = result && 'invitation' in result && result.invitation?.guest &&
+          (result.invitation.eventType === 'DATE_POLL'
+            ? result.invitation.myAvailability?.pollRevision === result.invitation.datePoll?.pollRevision &&
+              Array.isArray(result.invitation.myAvailability?.candidateDateIds)
+            : !!result.invitation.myResponse?.responseOptionIds?.length);
+        if (!saved || !('invitation' in result)) {
           this.issue.set('No se pudo confirmar la respuesta. Consulta su estado.');
           this.invitation.reload();
           return;
         }
-        this.confirmed.set({ source: current.value, response });
-        this.editing.set(false);
-        this.joined.set(false);
-        this.form.reset();
-        this.optionSelection.set(new Set());
-        this.optionVersion.set(undefined);
-        this.selection.set([]);
-        this.none.set(false);
-        this.feedback.set(response.eventType === 'DATE_POLL' ? 'Disponibilidad guardada.' : 'Respuesta guardada.');
+        this.confirmed.set({ source: loaded.value, response: result });
+        this.feedback.set(event.eventType === 'DATE_POLL' ? 'Disponibilidad guardada.' : 'Respuesta guardada.');
+        this.activationPrompt.set(!!email);
       },
       error: (error: unknown) => {
-        if (token !== this.token()) return;
+        if (access !== this.access()) return;
         this.sending.set(false);
         const status = apiStatus(error);
-        if (status === 409 && event.eventType === 'FIXED_DATE' && apiProblem(error).code === 'STALE_SCHEDULE') {
-          this.issue.set('El anfitrión ha cambiado la fecha o el horario del evento. Revisa los nuevos datos antes de enviar tu respuesta.');
-          this.optionSelection.set(new Set());
-          this.optionVersion.set(undefined);
-          this.editing.set(false);
-          this.invitation.reload();
+        const { code } = apiProblem(error);
+        if (!this.participant && status === 401 && code === 'PARTICIPANT_AUTHENTICATION_REQUIRED') {
+          this.login.set({ kind: 'invitation', token: access.id, selection, email: draft?.email || email || undefined });
           return;
         }
-        this.issue.set(status === 409 ? 'El evento ha cambiado o ya no admite esta respuesta. Hemos vuelto a consultar la invitación.' :
-          status === 400 && event.eventType === 'FIXED_DATE' ? 'No se pudo guardar la selección. Revisa las opciones y vuelve a intentarlo.' :
-          status === 422 ? 'La respuesta no es válida. Revisa las opciones disponibles.' : authErrorMessage(error));
-        if (status === 404 || status === 409 || status === 422 || !status || status >= 500) this.invitation.reload();
+        if (!this.participant && status === 409 && code === 'PARTICIPANT_IDENTITY_CONFLICT') {
+          this.issue.set('Esta cuenta no puede responder con esta invitación.');
+          if (account) this.login.set({ kind: 'invitation', token: access.id, selection, email: draft?.email });
+          return;
+        }
+        if (code === 'STALE_SCHEDULE' || code === 'STALE_POLL_REVISION') this.reviewPlanning();
+        else if (status === 409) this.issue.set('El evento ha cambiado o ya no admite esta respuesta.');
+        else if (status === 401 && !this.participant) this.issue.set('No se pudo validar tu sesión. Comprueba con qué cuenta vas a responder.');
+        else if (status === 400 || status === 422) this.issue.set('Revisa la selección y el correo si lo has indicado.');
+        else this.issue.set(authErrorMessage(error));
+        if (status === 401 && !this.participant) this.identity.reload();
+        if (status === 404 || status === 409 || !status || status === 408 || status >= 500) this.invitation.reload();
       },
     });
   }
 
+  private reviewPlanning(): void {
+    this.selection.set(null);
+    this.continuation.set(null);
+    this.issue.set(this.event()?.eventType === 'DATE_POLL'
+      ? 'Las fechas propuestas han cambiado. Revisa las nuevas opciones.'
+      : 'El anfitrión ha cambiado la fecha o el horario del evento. Revisa los nuevos datos antes de enviar tu respuesta.');
+  }
+
   protected downloadCalendar(): void {
-    const event = this.event();
-    if (!event || event.eventType !== 'FIXED_DATE' ||
-      (event.status !== 'PUBLISHED' && event.status !== 'FINISHED') ||
-      this.downloading() || this.sending() || this.invitation.isLoading()) return;
-    const token = this.token();
+    if (!this.view()?.canDownloadCalendar || this.downloading() || this.sending() || this.invitation.isLoading()) return;
+    const access = this.access();
     this.downloading.set(true);
     this.calendarIssue.set('');
-    this.api.calendar(token).pipe(takeUntilDestroyed(this.destroy)).subscribe({
+    this.api.calendar(access).pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: (file) => {
-        if (token !== this.token()) return;
+        if (access !== this.access()) return;
         this.downloading.set(false);
         if (!file?.size || file.type.split(';')[0] !== 'text/calendar') {
           this.calendarIssue.set('No se pudo descargar el calendario del evento.');
@@ -283,7 +277,7 @@ export class GuestInvitation {
         this.downloadTimer = setTimeout(() => this.releaseDownload(), 1000);
       },
       error: (error: unknown) => {
-        if (token !== this.token()) return;
+        if (access !== this.access()) return;
         this.downloading.set(false);
         const status = apiStatus(error);
         this.calendarIssue.set('No se pudo descargar el calendario del evento.');

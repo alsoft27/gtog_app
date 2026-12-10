@@ -6,8 +6,8 @@
 .description { white-space: pre-wrap; }
 .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-block-start: 12px; }
 .facts { display: grid; gap: 14px; align-items: start; }
-.facts h2 { display: flex; align-items: center; gap: 8px; }
-.facts h2 svg { inline-size: 19px; block-size: 19px; flex: none; fill: none; stroke: var(--primary); stroke-width: 1.7; }
+.facts :is(h2, h3) { display: flex; align-items: center; gap: 8px; }
+.facts :is(h2, h3) svg { inline-size: 19px; block-size: 19px; flex: none; fill: none; stroke: var(--primary); stroke-width: 1.7; }
 .facts p { margin-block: 6px; }
 .date-list { padding-inline-start: 18px; }
 .date-list li { margin-block: 5px; }

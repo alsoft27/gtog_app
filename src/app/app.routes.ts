@@ -12,6 +12,12 @@ export const routes: Routes = [
   { path: 'verify-email', data: { view: 'verify' }, loadComponent: publicAccount },
   { path: 'reset-password', data: { view: 'reset' }, loadComponent: publicAccount },
   { path: 'r/:token', loadComponent: () => import('./features/guest/guest-invitation').then(({ GuestInvitation }) => GuestInvitation) },
+  {
+    path: 'participations/:eventId',
+    canActivate: [requireSession],
+    data: { participation: true },
+    loadComponent: () => import('./features/guest/guest-invitation').then(({ GuestInvitation }) => GuestInvitation),
+  },
   { path: 'j/:joinToken', loadComponent: () => import('./features/guest/guest-join').then(({ GuestJoin }) => GuestJoin) },
   { path: 'events', loadChildren: () => import('./features/events/events.routes').then(({ eventRoutes }) => eventRoutes) },
   {

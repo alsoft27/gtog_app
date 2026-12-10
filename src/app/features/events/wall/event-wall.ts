@@ -1,9 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, computed, effect, inject, input, signal, untracked, viewChild, type ElementRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Router } from '@angular/router';
 import { Subject, takeUntil } from 'rxjs';
 import { apiProblem, apiStatus } from '../../../core/http/api-errors';
 import { AuthSession } from '../../auth/auth-session';
+import { GuestLoginHandoff } from '../../guest/guest-response-continuation';
 import { type EventStatus } from '../event-model';
 import { EventComment } from './event-comment';
 import { EventWallApi } from './event-wall-api';
@@ -25,6 +27,7 @@ export class EventWall {
   private readonly access = computed((): WallAccess => ({ kind: this.accessKind(), id: this.accessId() }));
   private readonly api = inject(EventWallApi);
   private readonly session = inject(AuthSession);
+  private readonly router = inject(Router);
   private readonly destroy = inject(DestroyRef);
   private readonly contextEnded = new Subject<void>();
   private readonly confirmation = viewChild.required<ElementRef<HTMLDialogElement>>('confirmation');
@@ -40,12 +43,16 @@ export class EventWall {
   protected readonly rawText = signal('');
   protected readonly draft = computed(() => commentDraft(this.rawText()));
   protected readonly limit = commentLimit;
-  protected readonly wallReadOnly = signal(false);
+  protected readonly lockedByServer = signal(false);
   protected readonly coolingDown = signal(false);
   protected readonly blockedText = signal<string | null>(null);
   protected readonly pendingDelete = signal<{ comment: EventCommentData; opener: HTMLButtonElement } | null>(null);
   private attempt: { text: string; key: string } | null = null;
   private cooldownTimer: ReturnType<typeof setTimeout> | undefined;
+
+  protected readonly loginAvailable = computed(() => this.accessKind() === 'guest' && this.hasPage() && !this.canPost() && !this.lockedByServer()
+    && (this.status() === 'PUBLISHED' || this.status() === 'FINISHED'));
+  protected readonly user = this.session.user;
 
   protected readonly canSubmit = computed(() => {
     const { text, length, hasInvalidCharacters } = this.draft();
@@ -59,6 +66,11 @@ export class EventWall {
       untracked(() => this.open(access));
     });
     this.destroy.onDestroy(() => this.stopCooldown());
+  }
+
+  protected login(): void {
+    if (!this.loginAvailable()) return;
+    void this.router.navigate(['/login'], { info: new GuestLoginHandoff({ kind: 'wall', token: this.accessId() }) });
   }
 
   protected refresh(): void {
@@ -147,11 +159,15 @@ export class EventWall {
         const status = apiStatus(error);
         const code = apiProblem(error).code;
         this.busy.set(null);
-        if (this.expireHostSession(access, status)) return;
+        if (this.expirePrivateSession(access, status)) return;
         if (status === 404 || status === 401 || status === 403 || code === 'WALL_READ_ONLY') {
           if (status === 401 || status === 403) this.hideContents();
-          else this.suspendWrites(code === 'WALL_READ_ONLY');
-          this.load(access, null, status === 404 ? 'El comentario ya no está disponible.' : 'Ya no puedes eliminar este comentario.');
+          else {
+            if (code === 'WALL_READ_ONLY') this.lockedByServer.set(true);
+            this.suspendWrites();
+          }
+          this.load(access, null, code === 'PARTICIPANT_AUTHENTICATION_REQUIRED' ? 'Inicia sesión con tu cuenta para eliminar el comentario.' :
+            status === 404 ? 'El comentario ya no está disponible.' : 'Ya no puedes eliminar este comentario.');
         } else {
           this.issue.set('No se pudo eliminar el comentario. Actualiza el muro antes de volver a intentarlo.');
         }
@@ -166,8 +182,8 @@ export class EventWall {
     this.attempt = null;
     this.blockedText.set(null);
     this.rawText.set('');
+    this.lockedByServer.set(false);
     this.hideContents();
-    this.wallReadOnly.set(false);
     this.notice.set('');
     this.load(access, null);
   }
@@ -182,14 +198,14 @@ export class EventWall {
         this.items.update((items) => mergeComments(cursor === null ? [] : items, page.items));
         this.cursor.set(page.nextCursor);
         this.canPost.set(page.canPost);
-        this.wallReadOnly.set(!page.canPost);
+        if (page.canPost) this.lockedByServer.set(false);
         this.hasPage.set(true);
         this.busy.set(null);
       },
       error: (error: unknown) => {
         const status = apiStatus(error);
         this.busy.set(null);
-        if (this.expireHostSession(access, status)) return;
+        if (this.expirePrivateSession(access, status)) return;
         if (status === 401 || status === 403 || status === 404) {
           this.hideContents();
           this.issue.set('Ya no tienes acceso al muro del evento.');
@@ -205,7 +221,7 @@ export class EventWall {
     this.busy.set(null);
     const status = apiStatus(error);
     const code = apiProblem(error).code;
-    if (this.expireHostSession(access, status)) return;
+    if (this.expirePrivateSession(access, status)) return;
     if (status === 429 && error instanceof HttpErrorResponse) {
       this.issue.set(rateMessage);
       this.startCooldown(error.headers.get('Retry-After'));
@@ -214,17 +230,21 @@ export class EventWall {
       this.issue.set(code === 'COMMENT_DELETED' ? 'El comentario de este intento ya se eliminó. Cambia el texto para hacer una nueva publicación.'
         : 'No se pudo repetir esta publicación. Actualiza el muro y modifica el texto antes de hacer otra publicación.');
     } else if (code === 'WALL_READ_ONLY' || status === 401 || status === 403 || status === 404) {
-      if (code === 'WALL_READ_ONLY') this.suspendWrites(true);
+      if (code === 'WALL_READ_ONLY') {
+        this.lockedByServer.set(true);
+        this.suspendWrites();
+      }
       else this.hideContents();
-      this.load(access, null, code === 'WALL_READ_ONLY' ? '' : 'Ya no tienes permiso para publicar en este muro.');
+      this.load(access, null, code === 'WALL_READ_ONLY' ? '' : code === 'PARTICIPANT_AUTHENTICATION_REQUIRED'
+        ? 'Inicia sesión con tu cuenta para publicar en este muro.' : 'Ya no tienes permiso para publicar en este muro.');
     } else {
       this.issue.set(status === 422 ? 'Revisa el texto del comentario. Debe contener entre 1 y 500 caracteres admitidos.'
         : 'No se pudo confirmar la publicación. Puedes reintentar sin volver a escribir el comentario.');
     }
   }
 
-  private expireHostSession(access: WallAccess, status: number | undefined): boolean {
-    if (access.kind !== 'host' || status !== 401) return false;
+  private expirePrivateSession(access: WallAccess, status: number | undefined): boolean {
+    if (access.kind === 'guest' || status !== 401) return false;
     this.hideContents();
     this.session.expire();
     return true;
@@ -237,8 +257,7 @@ export class EventWall {
     this.cursor.set(null);
   }
 
-  private suspendWrites(readOnly: boolean): void {
-    if (readOnly) this.wallReadOnly.set(true);
+  private suspendWrites(): void {
     this.canPost.set(false);
     this.items.update((items) => items.map((item) => item.canDelete ? { ...item, canDelete: false } : item));
   }

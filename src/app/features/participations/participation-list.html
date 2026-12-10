@@ -1,0 +1,49 @@
+<h2>Tus participaciones</h2>
+@let load = state();
+@switch (load.kind) {
+  @case ('loading') { <p class="notice" role="status">Cargando participaciones…</p> }
+  @case ('error') {
+    <p class="notice error" role="alert">No se pudieron cargar tus participaciones.</p>
+    <button type="button" (click)="reload.next()">Reintentar</button>
+  }
+  @case ('loaded') {
+    @if (!load.value.length) {
+      <p class="empty" role="status">Todavía no tienes participaciones.</p>
+    } @else {
+      <gtog-dashboard-filters [(filter)]="filter" [includeDrafts]="false" />
+      @if (!events().length) {
+        <p class="empty" role="status">No hay participaciones que coincidan con los filtros.</p>
+      } @else {
+        <div class="events">
+          @for (event of events(); track event.eventId) {
+            <article class="card event">
+              <div class="art"><span class="pill">{{ statuses[event.status] }}</span></div>
+              <div class="event-body">
+                <span class="muted">{{ types[event.eventType] }} · {{ modalities[event.modality] }}</span>
+                <h3>{{ event.title }}</h3>
+                @if (event.hostName) { <p>Anfitrión: {{ event.hostName }}</p> }
+                <p>{{ date(event.startDate, event.startTime, event.startsAtInstant) || 'Planificación pendiente' }}</p>
+                @if (event.responseStatus === 'PENDING') {
+                  <p><strong>Pendiente de responder</strong></p>
+                  @if (!event.canRespond) { <p class="small">El evento ya no admite tu respuesta.</p> }
+                } @else {
+                  @let labels = answers(event);
+                  <p><strong>{{ event.eventType === 'DATE_POLL' ? 'Tu disponibilidad' : 'Tu respuesta' }}</strong></p>
+                  @if (labels.length) {
+                    <ul>@for (label of labels; track $index) { <li>{{ label }}</li> }</ul>
+                  } @else {
+                    <p>Respuesta registrada</p>
+                  }
+                  @if (event.canRespond && event.canChangeResponse) {
+                    <p class="small">Puedes cambiar tu respuesta.</p>
+                  }
+                }
+                <a class="button" [routerLink]="['/participations', event.eventId]">Ver evento <span aria-hidden="true">→</span></a>
+              </div>
+            </article>
+          }
+        </div>
+      }
+    }
+  }
+}
