@@ -1,7 +1,7 @@
 <div class="heading">
   <div>
     <span class="muted">TU ESPACIO</span>
-    <h1>Momentos que reúnen.</h1>
+    <h1 #heading tabindex="-1">Momentos que reúnen.</h1>
     <p>{{ participating() ? 'Consulta los eventos en los que participas.' : 'Organiza tus eventos y mantén cada respuesta bajo control.' }}</p>
   </div>
   <a class="button primary" routerLink="/events/new">＋ Crear evento</a>
@@ -16,6 +16,9 @@
   <gtog-participation-list />
 } @else {
   @let load = state();
+  <gtog-event-delete-dialog #deletion (settled)="applyDeletion($event)" />
+  @if (feedback() === 'deleted') { <p class="notice success" role="status">{{ deletedMessage }}</p> }
+  @if (feedback() === 'unavailable') { <p class="notice error" role="alert">El evento ya no está disponible.</p> }
   @switch (load.kind) {
     @case ('loading') {
       <p class="notice" role="status">Cargando eventos…</p>
@@ -73,9 +76,15 @@
                       <span> · {{ event.attending }} confirmados</span>
                     }
                   </p>
-                  <a class="button" [routerLink]="['/events', event.id]">
-                    {{ event.status === 'DRAFT' ? 'Ver borrador' : 'Ver evento' }} <span aria-hidden="true">→</span>
-                  </a>
+                  <div class="event-card-actions">
+                    <a class="button" [routerLink]="['/events', event.id]">
+                      {{ event.status === 'DRAFT' ? 'Ver borrador' : 'Ver evento' }} <span aria-hidden="true">→</span>
+                    </a>
+                    <button #remove type="button" class="event-delete-action" aria-label="Eliminar evento" title="Eliminar evento"
+                      (click)="deletion.open(event, remove)">
+                      <svg aria-hidden="true"><use href="brand/event-preview.svg#trash" /></svg>
+                    </button>
+                  </div>
                 </div>
               </article>
             }

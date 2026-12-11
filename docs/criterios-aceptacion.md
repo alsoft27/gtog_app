@@ -61,6 +61,8 @@ Registrar por separado la evidencia técnica automatizada y la revisión manual.
 | A55 | Muro de Participo y sesión individual | Autorización del servidor en los tres accesos, autoría histórica, borrado autorizado, idempotencia, paginación y límite compartido. Lectura en cancelados y escritura en finalizados cuando el servidor la permite. |
 | A56 | Prioridad del aviso de autenticación | El aviso antecede a los detalles compactos. Explica el origen por correo o vínculo, indica que la respuesta aún no está registrada y ofrece el login mediante la continuidad existente. |
 | A57 | Confirmación y activación opcional | Tras la escritura confirmada con correo y sin sesión, mostrar confirmación y activación en tarjetas separadas. Acceso al reenvío público existente y a enlaces autorizados cuando corresponda. Para invitado sin correo o con sesión, conservar la confirmación sin tarjeta de activación. |
+| A58 | Eliminación definitiva de eventos propios | Papelera en Organizo y Gestión para los cuatro estados, confirmación única y DELETE con sesión y CSRF. Solo un 204 muestra éxito. Conservar filtros y métricas en Organizo y volver desde Gestión. |
+| A59 | Errores de eliminación | Distinguir sesión, CSRF, indisponibilidad, conflicto y resultado incierto. Verificar con GET cuando corresponda y pedir confirmación explícita de nuevo. |
 
 ## Cierre
 
@@ -70,4 +72,4 @@ Registrar por separado la evidencia técnica automatizada y la revisión manual.
 
 ### Aprobación del bloque 8.4
 
-El 11 de diciembre de 2026, el titular aprobó definitivamente las etapas 8.4.4, 8.4.5 y 8.4.6 tras la validación funcional y visual, incluidos A56 y A57. El alcance funcional del MVP queda congelado para la primera publicación. Los requisitos de infraestructura, seguridad y publicación siguen en el bloque 8.3, pendiente de autorización. [Evidencia de cierre](seguimiento-implementacion.md#cierre-definitivo-del-bloque-84)
+El 11 de diciembre de 2026, el titular aprobó definitivamente las etapas 8.4.4, 8.4.5 y 8.4.6 tras la validación funcional y visual, incluidos A56 y A57. El titular aprobó también 8.4.8 tras la validación funcional y visual de A58 y A59, sin ajustes adicionales. Con esta aprobación se cierra definitivamente el bloque 8.4 y se mantiene congelado el alcance funcional del MVP para la primera publicación. Los requisitos de infraestructura, seguridad y publicación siguen en el bloque 8.3, pendiente de autorización. [Evidencia de cierre](seguimiento-implementacion.md#cierre-definitivo-tras-848)

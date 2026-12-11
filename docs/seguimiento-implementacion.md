@@ -22,7 +22,9 @@ El titular aprobó y cerró el alcance funcional del primer MVP el 2 de diciembr
 | 8.3 · Preparación del despliegue | Pendiente | La protección de enlaces con token en el alojamiento es un requisito bloqueante para publicar. |
 | 8.4.4 · Experiencia del invitado | Cerrada y aprobada por el titular | Inscripción con respuesta, invitación, continuación y activación. Validación funcional y visual satisfactoria. |
 | 8.4.5 · Dashboard de participaciones | Cerrada y aprobada por el titular | Organizo y Participo, detalle, calendario y muro con sesión. Validación funcional y visual satisfactoria. |
-| 8.4.6 · Validación integral | Cerrada y aprobada por el titular | Los dos ajustes finales se validaron manualmente. [Cierre definitivo del bloque 8.4](#cierre-definitivo-del-bloque-84). |
+| 8.4.6 · Validación integral | Cerrada y aprobada por el titular | Los dos ajustes finales se validaron manualmente. [Cierre de 8.4.6](#cierre-de-846). |
+| 8.4.7 · Eliminación definitiva en backend | Cerrada y aprobada | Backend `d9185ca`. El servidor elimina el evento y sus dependencias. |
+| 8.4.8 · Eliminación definitiva en frontend | Cerrada y aprobada por el titular | Validación funcional y visual satisfactoria. [Cierre definitivo de 8.4](#cierre-definitivo-tras-848). |
 
 ## Decisiones vigentes
 
@@ -536,10 +538,44 @@ Ambos estados reutilizan `GuestResponseStatus` y la variante compacta de `GuestE
 Verificación técnica del 11 de diciembre de 2026. Compilaciones de producción, desarrollo y configuración visual correctas. Las tres comprobaciones de TypeScript finalizaron correctamente. Vitest ejecutó 210 pruebas en 21 archivos sin navegador, todas correctas. Las pruebas nuevas y actualizadas cubren la jerarquía de ambos estados, la recuperación tras el login, la privacidad de los acuses y el reenvío existente con CSRF. Las 25 entradas del manifiesto se verificaron y `git diff --check` pasó.
 
 
-### Cierre definitivo del bloque 8.4
+### Cierre de 8.4.6
 
-El 11 de diciembre de 2026, el titular aprobó definitivamente 8.4.4, 8.4.5 y la validación funcional y visual de 8.4.6. Confirmó el funcionamiento de los dos ajustes sobre el aviso de inicio de sesión y la confirmación con invitación a activar la cuenta. Con esta aprobación se cierra el bloque 8.4 en el frontend y se congela el alcance funcional del MVP para la primera publicación.
+El 11 de diciembre de 2026, el titular aprobó definitivamente 8.4.4, 8.4.5 y la validación funcional y visual de 8.4.6. Confirmó el funcionamiento de los dos ajustes sobre el aviso de inicio de sesión y la confirmación con invitación a activar la cuenta. Ese cierre congeló el alcance funcional de la entrega antes de la ampliación autorizada de eliminación definitiva.
 
 El cierre conserva como evidencia las 210 pruebas superadas, las tres compilaciones y las tres comprobaciones de TypeScript de 8.4.6. La revisión de cierre actualiza la documentación, contrasta ambas copias de OpenAPI y las nueve referencias con el backend `5e75040f6c2c7ad6b6a5d2cbb19f31e544eab62d` y verifica el manifiesto SHA-256 y el diff de Git.
 
 Siguen vigentes las limitaciones funcionales documentadas y las [mejoras futuras](#mejoras-futuras). La continuidad de la respuesta es efímera y el acuse por sí solo no concede acceso privado ni confirma la entrega del correo. El bloque 8.3 queda pendiente de autorización. Incluye la configuración de origen, TLS y cookies, la protección de los enlaces con token en el alojamiento, los límites de abuso y los demás requisitos de infraestructura, seguridad y publicación del [plan del backend](backend-reference/plan-iteracion-1.md#bloque-83--requisitos-previos-a-publicar).
+
+## Bloque 8.4.8 · Eliminación definitiva de eventos
+
+Punto de partida del frontend `971eea5132573434d7726fa5ebdf41f5ed00b1e5`. Backend de referencia `d9185cace9618c0310408f9dde798aa19030bbed`. Se sincronizaron siete referencias modificadas, se actualizó la segunda copia de OpenAPI y se verificaron las nueve referencias del backend.
+
+Organizo y Gestión ofrecen la papelera para los cuatro estados. Los detalles de eventos finalizados y cancelados dan acceso a Gestión para esta acción. Cancelar un evento sigue su recorrido propio. El diálogo compartido conserva la confirmación única y el botón Cancelar recibe el foco al abrir. La papelera se incorporó al sprite de iconos existente.
+
+Solo el 204 confirma la eliminación. En Organizo se actualizan las métricas y se mantienen los filtros y el orden activos. Desde Gestión se vuelve a Organizo. El 401 sigue el flujo de sesión caducada. Ante 403 se comprueba la sesión y se muestra el aviso de seguridad. Un 404 indica indisponibilidad. Un 409 o un resultado técnico incierto provoca una lectura autorizada. Un fallo de lectura mantiene el estado sin confirmar. Cualquier otro intento de borrado requiere confirmación explícita.
+
+| Verificación ejecutada | Resultado |
+|---|---|
+| `npm test` | 225 pruebas superadas en 22 archivos, sin navegador y con HTTP simulado |
+| Compilaciones de producción, desarrollo y configuración visual | Correctas |
+| `tsc --noEmit` para aplicación, visual y pruebas | Las tres correctas |
+| OpenAPI 3.1.0 | 41 rutas, 51 operaciones y 448 referencias internas verificadas. Ambas copias idénticas a la del backend. |
+| Integridad documental y Git | Nueve referencias verificadas contra el commit del backend, 25 entradas del manifiesto SHA-256 correctas y `git diff --check` correcto. |
+
+### Recorrido manual de 8.4.8
+
+Usar dobles HTTP o un entorno desechable autorizado. Preparar eventos propios que se puedan descartar, con los cuatro estados distribuidos entre las pruebas.
+
+1. En Organizo, comprobar la papelera y su etiqueta en las tarjetas. Aplicar un filtro y un orden. Abrir la papelera con teclado y verificar que el diálogo enfoca Cancelar, nombra el evento y advierte que la acción es irreversible. Cerrar con Escape y comprobar que el foco vuelve a la papelera, el evento permanece y no hay escritura.
+2. Abrir otra vez y confirmar. Comprobar un único DELETE sin cuerpo, con la sesión y la cabecera CSRF. Mientras se procesa, el evento sigue en la vista. Tras el 204, comprobar el mensaje, las métricas, el filtro y el orden. Revisar la diferencia entre el listado vacío y el filtro sin coincidencias.
+3. Abrir Gestión desde un evento cancelado o finalizado y repetir con otro evento. Confirmar que el 204 devuelve a Organizo. En un evento publicado, comprobar que el botón «Cancelar evento» conserva su confirmación independiente. Verificar que la papelera no aparece en Participo ni en los enlaces públicos.
+4. Si el entorno permite simular respuestas, comprobar sesión caducada y 403 de CSRF, 404 sin mensaje de éxito, y 409 o error de red con GET posterior. Si también falla el GET, comprobar que el estado sigue sin confirmar y que la acción disponible vuelve a consultar. Revisar el diálogo en móvil y escritorio, tema claro y oscuro.
+
+
+### Cierre definitivo tras 8.4.8
+
+El titular aprobó íntegramente la eliminación definitiva de eventos en el frontend. Las pruebas manuales y la validación funcional y visual fueron satisfactorias y no requirieron ajustes adicionales. Quedan cerrados 8.4.8 y el bloque 8.4. El alcance funcional del MVP permanece congelado para la primera publicación.
+
+Se conserva la evidencia técnica de 225 pruebas superadas en 22 archivos, tres compilaciones y tres comprobaciones de TypeScript. El cierre documental verifica ambas copias de OpenAPI y las nueve referencias contra el backend `d9185cace9618c0310408f9dde798aa19030bbed`, junto con el manifiesto SHA-256 y el diff de Git.
+
+Siguen vigentes las [mejoras futuras](#mejoras-futuras) y los requisitos de infraestructura, seguridad y publicación del [bloque 8.3](backend-reference/plan-iteracion-1.md#bloque-83--requisitos-previos-a-publicar), pendiente de autorización.

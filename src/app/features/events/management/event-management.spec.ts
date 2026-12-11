@@ -326,12 +326,14 @@ describe('host event management', () => {
     await click('Confirmar cancelación');
     const cancel = http.expectOne({ method: 'POST', url: url + '/cancel' });
     expect(cancel.request.body).toEqual({ reason: 'Cambio de planes' });
+    http.expectNone((request) => request.method === 'DELETE');
     const cancelled = { ...fixed, status: 'CANCELLED' as const, cancellationReason: 'Cambio de planes' };
     cancel.flush(cancelled);
     await refresh(cancelled);
     await see('Cancelado');
     expect(root().textContent).toContain('Cambio de planes');
     expect(root().textContent).not.toContain('Cancelar evento');
+    expect(root().querySelector('[aria-label="Eliminar evento"]')).not.toBeNull();
     await click('Invitados');
     expect(root().textContent).not.toContain('Incorporar invitado');
     expect(root().querySelector('[aria-label="Eliminar a Ángela Pérez"]')).toBeNull();

@@ -19,8 +19,10 @@ Alcance funcional del primer MVP cerrado el 2 de diciembre de 2026. El titular a
 | 8.4.4 Experiencia del invitado | Alta con respuesta, invitación individual, continuidad segura y activación con vista previa | A06–A08, A28–A38, A40–A42, A51 y A52. Cerrada y aprobada tras la validación de 8.4.6. |
 | 8.4.5 Dashboard de participaciones | Organizo y Participo, detalle, respuesta, calendario y muro con sesión | A09, A41, A49–A50 y A53–A55. Cerrada y aprobada tras la validación de 8.4.6. |
 | 8.4.6 Validación integral | Recorridos y ajustes finales de autenticación, confirmación y activación | Cerrada y aprobada el 11 de diciembre de 2026, incluidos los ajustes A56–A57. [Ajustes](seguimiento-implementacion.md#ajustes-finales-de-846) |
+| 8.4.7 Eliminación definitiva en backend | Operación de borrado y sus dependencias | Cerrada y aprobada en backend `d9185ca`. |
+| 8.4.8 Eliminación definitiva en frontend | Organizo, Gestión, confirmación y recuperación ante errores | A58 y A59. Cerrada y aprobada tras la validación funcional y visual del titular. |
 
-El cierre de 8.4 congela el alcance funcional del frontend para la primera publicación. Las mejoras evolutivas siguen en el backlog y la preparación del despliegue (8.3) sigue pendiente de autorización.
+La ampliación autorizada de eliminación definitiva queda consolidada con el cierre de 8.4.8. El bloque 8.4 queda cerrado definitivamente y el alcance funcional del MVP permanece congelado para la primera publicación. Las mejoras evolutivas siguen en el backlog y la preparación del despliegue (8.3) sigue pendiente de autorización.
 
 La implementación conjunta de 8.4.4 y 8.4.5 siguió este orden.
 

@@ -7,6 +7,7 @@
 </nav>
 
 <h1>Gestionar evento</h1>
+<gtog-event-delete-dialog #deleteDialog (settled)="applyDeletion($event)" />
 @if (loading() || busy()) { <p role="status">{{ busy() ? 'Procesando cambios…' : 'Cargando datos del evento…' }}</p> }
 @if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
 @if (feedback()) { <p class="notice success" role="status">{{ feedback() }}</p> }
@@ -14,7 +15,7 @@
   <button type="button" (click)="reload()">Recargar datos del evento</button>
 }
 @if (notFound()) {
-  <section class="card"><h2>Evento no disponible</h2><p>Comprueba el enlace o vuelve a Mis eventos.</p></section>
+  <section class="card"><h2 id="event-unavailable" tabindex="-1">Evento no disponible</h2><p>Comprueba el enlace o vuelve a Mis eventos.</p></section>
 }
 
 @if (event(); as current) {
@@ -30,6 +31,10 @@
         <a class="button" [routerLink]="['/events', current.id, 'edit']">Editar evento</a>
         <button type="button" class="danger" (click)="askCancel()" [disabled]="locked()">Cancelar evento</button>
       }
+      <button #remove type="button" class="event-delete-action" aria-label="Eliminar evento" title="Eliminar evento"
+        [disabled]="locked()" (click)="deleteDialog.open(current, remove)">
+        <svg aria-hidden="true"><use href="brand/event-preview.svg#trash" /></svg>
+      </button>
     </div>
 
     @if (confirmation(); as request) {

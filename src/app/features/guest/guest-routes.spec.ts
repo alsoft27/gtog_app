@@ -175,6 +175,13 @@ describe('public guest routes', () => {
     http.expectNone((req) => req.url.startsWith('/api/invitations/'));
   });
 
+  it('keeps event deletion outside both guest routes', async () => {
+    await registration();
+    expect(root().querySelector('[aria-label="Eliminar evento"], gtog-event-delete-dialog')).toBeNull();
+    await invitation();
+    expect(root().querySelector('[aria-label="Eliminar evento"], gtog-event-delete-dialog')).toBeNull();
+  });
+
   it('joins and responds once with credentials, then offers the authorized individual link', async () => {
     await registration();
     expect(root().querySelector('#guest-join-phone')).toBeNull();

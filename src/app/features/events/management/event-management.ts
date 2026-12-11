@@ -1,7 +1,7 @@
-import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom, forkJoin, map, type Observable } from 'rxjs';
 import { apiProblem, apiStatus, authErrorMessage, MissingCsrfToken } from '../../../core/http/api-errors';
 import { CopyButton } from '../../../shared/clipboard/copy-button';
@@ -11,6 +11,7 @@ import {
   candidatePayload, changesPollRound, guestPayload, maxBatch, optionPayload, unconfirmedGuests, validateDeadline,
   type DraftPayload, type GuestInput,
 } from '../creation/draft-model';
+import { EventDeleteDialog, type EventDeletion } from '../event-delete-dialog';
 import { EventGuestListState } from '../event-guest-list-controls';
 import { EventGuestRow } from '../event-guest-row';
 import { EventGuestSearch, guestSearch } from '../event-guest-search';
@@ -40,7 +41,7 @@ const guestFields: Readonly<Record<string, string>> = {
 };
 
 @Component({
-  imports: [RouterLink, ReactiveFormsModule, EventPreview, ScheduleFields, InternationalPhoneField, EventGuestRow, EventGuestListState, EventGuestSearch, CopyButton],
+  imports: [RouterLink, ReactiveFormsModule, EventPreview, ScheduleFields, InternationalPhoneField, EventGuestRow, EventGuestListState, EventGuestSearch, CopyButton, EventDeleteDialog],
   templateUrl: './event-management.html',
   styleUrls: ['../event-styles.css', './event-management.css'],
   host: { '(window:beforeunload)': 'warnOnUnload($event)' },
@@ -52,6 +53,9 @@ export class EventManagement {
   private readonly session = inject(AuthSession);
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly router = inject(Router);
+  protected readonly deletion = viewChild(EventDeleteDialog);
+  private readonly removed = signal(false);
   private readonly fb = inject(FormBuilder).nonNullable;
   protected readonly id = toSignal(inject(ActivatedRoute).paramMap.pipe(map((params) => params.get('id') ?? '')), {
     requireSync: true,
@@ -87,7 +91,7 @@ export class EventManagement {
     const status = this.event()?.status;
     return status === 'DRAFT' || status === 'PUBLISHED';
   });
-  protected readonly locked = computed(() => this.busy() || this.loading() || this.needsReload());
+  protected readonly locked = computed(() => this.busy() || this.loading() || this.needsReload() || !!this.deletion()?.processing());
   protected readonly visibleGuests = computed(() => {
     const matches = guestSearch(this.search());
     const source = this.guestFilter();
@@ -103,6 +107,7 @@ export class EventManagement {
     effect(() => {
       const id = this.id();
       untracked(() => {
+        this.removed.set(false);
         this.lastLoadedEvent = null;
         this.event.set(null);
         this.data.set(null);
@@ -123,15 +128,30 @@ export class EventManagement {
   }
 
   canLeave(): boolean {
-    if (this.session.user() === null) return true;
-    return !this.busy() && (!this.hasPendingChanges() ||
+    if (this.session.user() === null || this.removed()) return true;
+    return !this.busy() && !this.deletion()?.processing() && (!this.hasPendingChanges() ||
       this.element.nativeElement.ownerDocument.defaultView?.confirm('Tienes cambios sin guardar. ¿Quieres salir y descartarlos?') === true);
   }
 
   protected warnOnUnload(event: BeforeUnloadEvent): void {
-    if (this.busy() || this.hasPendingChanges()) {
+    if (!this.removed() && (this.busy() || this.deletion()?.processing() || this.hasPendingChanges())) {
       event.preventDefault();
       event.returnValue = true;
+    }
+  }
+
+  protected applyDeletion({ id, kind }: EventDeletion): void {
+    if (id !== this.id()) return;
+    this.removed.set(true);
+    this.event.set(null);
+    this.data.set(null);
+    this.confirmation.set(null);
+    this.feedback.set('');
+    if (kind === 'deleted') {
+      void this.router.navigate(['/events'], { replaceUrl: true, info: 'event-deleted' });
+    } else {
+      this.notFound.set(true);
+      this.focus('#event-unavailable');
     }
   }
 

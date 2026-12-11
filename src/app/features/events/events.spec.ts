@@ -242,7 +242,7 @@ describe('host event routes', () => {
     expect(current().textContent).toContain('Cancelado');
     expect(current().textContent).toContain('Cambio de planes');
     expect(current().textContent).toContain('Inscripción pública cerrada');
-    expect(current().querySelector('a[href="/events/consulta/manage"]')).toBeNull();
+    expect(current().querySelector('a[href="/events/consulta/manage"]')?.textContent).toContain('Gestionar evento');
     http.expectNone('/api/events/consulta/public-invitation');
   });
 

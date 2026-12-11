@@ -37,6 +37,8 @@
           <a class="button detail-action" [routerLink]="['/events', event.id, 'edit']">Editar evento</a>
           <a class="button primary detail-action" [routerLink]="['/events', event.id, 'manage']">Gestionar evento</a>
           <a class="button detail-action" [routerLink]="['/events', event.id, 'invitations']">Enviar invitaciones</a>
+        } @else {
+          <a class="button detail-action" [routerLink]="['/events', event.id, 'manage']">Gestionar evento</a>
         }
         <a class="button detail-action" [routerLink]="['/events', event.id, 'tracking']">Ver seguimiento</a>
       </gtog-event-preview>

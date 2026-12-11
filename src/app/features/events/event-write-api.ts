@@ -57,6 +57,10 @@ export class EventWriteApi {
     return this.write('PUT', this.guestUrl(id, guestId), guestBody(guest), 200, isSavedGuest);
   }
 
+  deleteEvent(id: string) {
+    return this.write('DELETE', this.url(id), null, 204, (body): body is null => body === null);
+  }
+
   deleteGuest(id: string, guestId: string, confirmResponse: boolean) {
     const suffix = confirmResponse ? '?confirmDeleteResponse=true' : '';
     return this.write('DELETE', this.guestUrl(id, guestId) + suffix, null, 204, (body): body is null => body === null);

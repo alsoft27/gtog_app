@@ -97,6 +97,7 @@ describe('authenticated participation routes', () => {
     await see('Pendiente de responder');
     expect(root().querySelectorAll('article')).toHaveLength(3);
     expect(root().textContent).not.toContain('null');
+    expect(root().querySelector('[aria-label="Eliminar evento"], gtog-event-delete-dialog')).toBeNull();
     expect(root().querySelector('a[href="/participations/fixed"]')).not.toBeNull();
     press('Finalizados');
     await see('Consulta de fechas');
@@ -116,6 +117,7 @@ describe('authenticated participation routes', () => {
     (await get(detail)).flush({ eventId: 'fixed', hostName: 'Elena', invitation, canDownloadCalendar: true });
     (await get(detail + '/comments')).flush({ items: [], nextCursor: null, canPost: true });
     await see('No puedo asistir');
+    expect(root().querySelector('[aria-label="Eliminar evento"], gtog-event-delete-dialog')).toBeNull();
     press('Cambiar mi respuesta');
     expect(root().querySelector('#guest-response-email')).toBeNull();
     root().querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
