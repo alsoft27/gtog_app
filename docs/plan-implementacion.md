@@ -11,7 +11,7 @@ Alcance funcional del primer MVP cerrado el 2 de diciembre de 2026. El titular a
 | 4 Creación | Asistente FIXED_DATE/DATE_POLL, ubicación textual, selector de plataformas, teléfono internacional, lote, borrador y publicación | A10–A15, A21, A38 con fechas parciales y ubicación textual verificadas contra el contrato sincronizado |
 | 5 Gestión | Datos, opciones/candidatas, plazos, invitados, cancelación, enlace público | A16–A23, A30 |
 | 6 Convocatoria y seguimiento | Email y WhatsApp asistido, copia, cuotas y comparativas previas al detalle para ambos tipos de evento | A24–A27, A39 |
-| 7 Invitación y alta pública | Alta por cookie, respuesta múltiple FIXED_DATE, DATE_POLL, resultados, calendario ICS, sala y mapa bajo demanda. Mapbox Geocoding v6 temporal y Static Images mediante adaptador, con token público opcional | A28–A38, A04, A44 y A46. Disponibilidad basada en los indicadores de la API |
+| 7 Invitación y alta pública | Alta por cookie, respuesta múltiple FIXED_DATE, DATE_POLL, resultados, calendario ICS, sala y mapa bajo demanda. Mapbox mediante adaptador con token público opcional | A28–A38, A04, A44 y A46. Disponibilidad basada en los indicadores de la API |
 | Ampliaciones previas al bloque 8 | Edición de eventos publicados y muro de texto | A47–A50. Validación funcional y visual aprobada |
 | 8.1 Revisión final del frontend | Protección de cambios locales, recuperación del alta pública, sesión del muro, avisos de reunión y contraste de campos | Cerrado y aprobado. Validación técnica, funcional y visual satisfactoria. [Evidencia y recorridos manuales](seguimiento-implementacion.md#bloque-81--revisión-final-del-frontend) |
 | 8.2 Seguridad de cuenta | Adaptar registro, activación, reenvío público y recuperación al contrato actualizado | Cerrado y aprobado. A05–A08 y A41 con verificación técnica y validación funcional y visual satisfactorias. [Evidencia](seguimiento-implementacion.md#bloque-82--seguridad-de-cuenta) |
@@ -21,8 +21,10 @@ Alcance funcional del primer MVP cerrado el 2 de diciembre de 2026. El titular a
 | 8.4.6 Validación integral | Recorridos y ajustes finales de autenticación, confirmación y activación | Cerrada y aprobada el 11 de diciembre de 2026, incluidos los ajustes A56–A57. [Ajustes](seguimiento-implementacion.md#ajustes-finales-de-846) |
 | 8.4.7 Eliminación definitiva en backend | Operación de borrado y sus dependencias | Cerrada y aprobada en backend `d9185ca`. |
 | 8.4.8 Eliminación definitiva en frontend | Organizo, Gestión, confirmación y recuperación ante errores | A58 y A59. Cerrada y aprobada tras la validación funcional y visual del titular. |
+| 8.4.9 Correcciones previas a la publicación | Reenvío acotado a la activación y migración del mapa a Search Box | A07 y A44. Cerrada y aprobada tras la validación funcional y visual del titular. |
+| 8.4.10 Adaptación del frontend | Sincronización de referencias y adaptación al backend de la etapa | Pendiente. |
 
-La ampliación autorizada de eliminación definitiva queda consolidada con el cierre de 8.4.8. El bloque 8.4 queda cerrado definitivamente y el alcance funcional del MVP permanece congelado para la primera publicación. Las mejoras evolutivas siguen en el backlog y la preparación del despliegue (8.3) sigue pendiente de autorización.
+La ampliación autorizada de eliminación definitiva queda consolidada con el cierre de 8.4.8. Ese cierre mantiene congelado el alcance funcional del MVP para la primera publicación. 8.4.9 corrige dos recorridos ya existentes. Las mejoras evolutivas siguen en el backlog y la preparación del despliegue (8.3) sigue pendiente de autorización.
 
 La implementación conjunta de 8.4.4 y 8.4.5 siguió este orden.
 

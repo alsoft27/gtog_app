@@ -67,7 +67,6 @@
           'Ir a Mis eventos' : 'Abandonar esta respuesta e ir a Mis eventos' }}</a></div>
       }
       <div class="bottom">¿Todavía no tienes cuenta? <a class="text-link" routerLink="/register">Crear cuenta</a></div>
-      <div class="bottom"><ng-container [ngTemplateOutlet]="resendLink" /></div>
     }
     @case ('register') {
       <form novalidate [attr.aria-busy]="pending()" (submit)="$event.preventDefault(); submit()">

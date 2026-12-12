@@ -13,21 +13,18 @@ import { type GuestVenue } from './guest-model';
       @let result = map.value();
       @switch (result.kind) {
         @case ('found') {
-          @if (result.precision === 'approximate') {
-            <p role="status"><strong>Ubicación aproximada.</strong> Para llegar, consulta la dirección y las indicaciones del anfitrión.</p>
-          }
           @if (imageUrl() && !imageFailed()) {
             <img [src]="imageUrl()" [alt]="result.precision === 'reliable' ? 'Mapa del lugar del evento' : 'Mapa aproximado de la zona del evento'"
                  width="640" height="340"
                  (error)="imageFailed.set(true)">
+            <p>La ubicación mostrada en el mapa es orientativa. Consulta la dirección y las indicaciones facilitadas por el anfitrión</p>
           } @else { <p role="status">El mapa no está disponible en este momento.</p> }
           @if (result.directions; as directions) {
             <a class="button" [href]="directions" target="_blank" rel="noopener noreferrer"
                referrerpolicy="no-referrer">Cómo llegar</a>
           }
         }
-        @case ('ambiguous') { <p role="status">No hay una coincidencia fiable para esta dirección.</p> }
-        @case ('not-found') { <p role="status">No se ha localizado esta dirección en el mapa.</p> }
+        @case ('not-found') { <p role="status">No hemos podido localizar este lugar en el mapa. Consulta la dirección facilitada por el anfitrión</p> }
         @case ('unconfigured') { <p role="status">El mapa no está configurado.</p> }
         @case ('error') { <p role="status">El mapa no está disponible en este momento.</p> }
       }
@@ -59,7 +56,9 @@ export class GuestVenueMap {
   }
 
   protected show(): void {
+    const venue = this.venue();
+    if (this.requested() === venue) return;
     this.imageFailed.set(false);
-    this.requested.set(this.venue());
+    this.requested.set(venue);
   }
 }

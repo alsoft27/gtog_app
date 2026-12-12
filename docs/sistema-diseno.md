@@ -52,6 +52,8 @@ Shell host/public/auth, logo, luna, botones, tarjeta, etiqueta/field/error, sele
 
 ### Invitación e inscripción pública
 
+El mapa conserva el marcador violeta y presenta el aviso de ubicación orientativa debajo de la imagen. La dirección y las indicaciones del anfitrión siguen visibles y «Cómo llegar» se reserva a las coordenadas válidas de la proyección del servidor.
+
 La inscripción reúne evento, identidad y selección en una página, con una única acción principal. La cuenta activa aparece mediante su nombre y el correo opcional tiene una explicación breve. Invitación individual y Participo comparten las tarjetas, los controles de respuesta y la presentación del muro. La confirmación de un acuse usa la tarjeta de estado y ofrece acciones acordes a sus credenciales.
 
 El aviso de inicio de sesión abre con el candado, el título y el estado de respuesta pendiente de registrar. La confirmación con correo y sin sesión abre con la tarjeta de confirmación y su icono verde, seguida por la tarjeta de activación en violeta suave con beneficios, aviso de spam y acceso secundario al reenvío. El foco pasa al título del nuevo estado. Ambos usan «Detalles del evento» al final, con fondo neutro, espaciado compacto y el acceso al mapa cuando corresponde.

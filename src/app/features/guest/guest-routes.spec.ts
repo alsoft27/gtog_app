@@ -774,6 +774,16 @@ describe('public guest routes', () => {
     expect(root().querySelector('img[alt="Mapa del lugar del evento"]')).toBeNull();
   });
 
+  it('keeps the original address visible when no place can be located', async () => {
+    loadMap.mockResolvedValue({ kind: 'not-found' });
+    await invitation({ ...fixed, modality: 'IN_PERSON', venue: { placeName: 'Biblioteca', address: 'Calle Mayor 10' } });
+    expect(loadMap).not.toHaveBeenCalled();
+    press('Ver mapa');
+    await see('No hemos podido localizar este lugar en el mapa. Consulta la dirección facilitada por el anfitrión');
+    expect(root().textContent).toContain('Calle Mayor 10');
+    expect(root().textContent).not.toContain('Cómo llegar');
+  });
+
   it('loads the map only on request, presents a private directions link and releases the image on exit', async () => {
     const image = new Blob(['map'], { type: 'image/png' });
     const create = vi.fn().mockReturnValue('blob:map-fixture');
@@ -785,8 +795,13 @@ describe('public guest routes', () => {
     loadMap.mockResolvedValue({ kind: 'found', precision: 'reliable', image, directions: 'https://maps.apple.com/directions?destination=40,-3' });
     await invitation({ ...fixed, modality: 'IN_PERSON', venue: { placeName: 'Biblioteca', address: 'Calle Mayor 10' } });
     expect(loadMap).not.toHaveBeenCalled();
-    press('Ver mapa');
+    const button = root().querySelector<HTMLButtonElement>('gtog-guest-venue-map button')!;
+    button.click();
+    button.click();
+    harness.detectChanges();
     await see('Cómo llegar');
+    await see('La ubicación mostrada en el mapa es orientativa. Consulta la dirección y las indicaciones facilitadas por el anfitrión');
+    expect(loadMap).toHaveBeenCalledOnce();
     expect(create).toHaveBeenCalledWith(image);
     expect(root().querySelector('img[alt="Mapa del lugar del evento"]')?.getAttribute('src')).toBe('blob:map-fixture');
     expect(root().querySelector('a[href^="https://maps.apple.com"]')?.getAttribute('referrerpolicy')).toBe('no-referrer');
@@ -804,7 +819,7 @@ describe('public guest routes', () => {
       placeName: 'Biblioteca', address: 'Calle Mayor 10', directions: 'Puerta lateral',
     } });
     press('Ver mapa');
-    await see('Ubicación aproximada.');
+    await see('La ubicación mostrada en el mapa es orientativa. Consulta la dirección y las indicaciones facilitadas por el anfitrión');
     expect(root().textContent).toContain('Calle Mayor 10');
     expect(root().textContent).toContain('Puerta lateral');
     expect(root().textContent).not.toContain('Cómo llegar');

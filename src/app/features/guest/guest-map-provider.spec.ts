@@ -1,56 +1,15 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { GuestMapProvider, coordinates, postalMatch } from './guest-map-provider';
+import { GuestMapProvider, coordinates } from './guest-map-provider';
 import { guestDate } from './guest-model';
 
 const venue = { placeName: 'Biblioteca', address: 'Calle Mayor 10, 28013 Madrid', directions: 'Puerta lateral' };
 const point = { latitude: 40.41, longitude: -3.70 };
-const match = {
-  confidence: 'exact', address_number: 'matched', street: 'matched', postcode: 'matched', place: 'matched', country: 'inferred',
+const poi = {
+  type: 'Feature',
+  geometry: { type: 'Point', coordinates: [-0.48, 38.34] },
+  properties: { feature_type: 'poi', name: 'Puerto de Alicante' },
 };
-const low = { ...match, confidence: 'low', address_number: 'plausible', postcode: 'unmatched', region: 'unmatched' };
-
-function feature(location = point, matchCode = match, accuracy = 'rooftop') {
-  return {
-    geometry: { coordinates: [location.longitude, location.latitude] },
-    properties: { feature_type: 'address', match_code: matchCode, coordinates: { accuracy } },
-  };
-}
-
-describe('postal match precision', () => {
-  it.each([
-    ['exact', 'rooftop', 'reliable'],
-    ['high', 'parcel', 'reliable'],
-    ['high', 'point', 'reliable'],
-    ['high', 'interpolated', 'approximate'],
-    ['medium', 'point', 'approximate'],
-  ])('classifies confidence %s with precision %s as %s', (confidence, accuracy, precision) => {
-    expect(postalMatch([feature(point, { ...match, confidence }, accuracy)])).toEqual({ point, precision });
-  });
-
-  it('accepts a low-confidence interpolated number only when the street, city and country support it', () => {
-    expect(postalMatch([feature(point, low, 'interpolated')])).toEqual({ point, precision: 'approximate' });
-    expect(postalMatch([feature(point, { ...low, country: 'matched' }, 'interpolated')])).toEqual({ point, precision: 'approximate' });
-    for (const conflict of [{ street: 'unmatched' }, { address_number: 'unmatched' },
-      { place: 'unmatched' }, { country: 'unmatched' }, { country: 'not_applicable' }]) {
-      expect(postalMatch([feature(point, { ...low, ...conflict }, 'interpolated')])).toBe('ambiguous');
-    }
-    expect(postalMatch([feature(point, low, 'rooftop')])).toBe('ambiguous');
-  });
-
-  it('uses a matching postal code for a strong match supplied without a city', () => {
-    const postal = { ...match, confidence: 'high', address_number: 'plausible', place: 'not_applicable' };
-    expect(postalMatch([feature(point, postal, 'interpolated')])).toEqual({ point, precision: 'approximate' });
-    expect(postalMatch([feature(point, { ...postal, confidence: 'medium' }, 'interpolated')])).toBe('ambiguous');
-  });
-
-  it('rejects postal centroids, missing precision and distinct eligible points', () => {
-    expect(postalMatch([feature(point, match, 'approximate')])).toBe('ambiguous');
-    expect(postalMatch([feature(point, match, '')])).toBe('ambiguous');
-    expect(postalMatch([feature(), feature({ ...point, longitude: -4 }, low, 'interpolated')])).toBe('ambiguous');
-    expect(postalMatch([feature(point, low, 'interpolated'), feature()])).toEqual({ point, precision: 'reliable' });
-  });
-});
 
 describe('Mapbox guest map', () => {
   const request = vi.fn<typeof fetch>();
@@ -87,46 +46,76 @@ describe('Mapbox guest map', () => {
     expect(options).toEqual({ signal, referrerPolicy: 'origin', cache: 'no-store', credentials: 'omit' });
     expect(coordinates(0, 0)).toEqual({ latitude: 0, longitude: 0 });
     expect(coordinates(40, null)).toBeNull();
-    expect(coordinates(91, 20)).toBeNull();
+    expect(coordinates(85.0511, 180)).toEqual({ latitude: 85.0511, longitude: 180 });
+    expect(coordinates(86, 20)).toBeNull();
   });
 
-  it('geocodes only the full postal address and requests a static map when there is a reliable match', async () => {
-    request.mockResolvedValueOnce(config()).mockResolvedValueOnce(Response.json({ features: [feature()] })).mockResolvedValueOnce(image());
-    const result = await TestBed.inject(GuestMapProvider).load(venue, signal);
-    expect(result).toMatchObject({ kind: 'found', precision: 'reliable' });
-    const url = new URL(String(request.mock.calls[1][0]));
-    expect(url.searchParams.get('q')).toBe(venue.address);
-    expect(url.searchParams.get('types')).toBe('address');
-    expect(url.searchParams.get('autocomplete')).toBe('false');
-    expect(url.searchParams.get('permanent')).toBe('false');
-    expect(request.mock.calls[1][1]).toMatchObject({ referrerPolicy: 'origin', cache: 'no-store', credentials: 'omit' });
-    expect(request).toHaveBeenCalledTimes(3);
-    expect(String(request.mock.calls[2][0])).toContain('/static/pin-l+6554e8(-3.7,40.41)/-3.7,40.41,16/');
-  });
+  function searchUrls() {
+    return request.mock.calls.flatMap(([value]) => value instanceof URL && value.pathname === '/search/searchbox/v1/forward' ? [value] : []);
+  }
 
-  it('does not retry the geocoding with the place name when the postal search returns no candidates', async () => {
-    request.mockResolvedValueOnce(config()).mockResolvedValueOnce(Response.json({ features: [] }));
-    await expect(TestBed.inject(GuestMapProvider).load(venue, signal)).resolves.toEqual({ kind: 'not-found' });
-    expect(request).toHaveBeenCalledTimes(2);
-  });
-
-  it('centers a zoom-15 map on the interpolated pin without enabling directions', async () => {
-    request.mockResolvedValueOnce(config()).mockResolvedValueOnce(Response.json({ features: [feature(point, low, 'interpolated')] }))
-      .mockResolvedValueOnce(image());
-    const result = await TestBed.inject(GuestMapProvider).load(venue, signal);
-    expect(result).toMatchObject({ kind: 'found', precision: 'approximate', directions: null });
-    const mapUrl = new URL(String(request.mock.calls[2][0]));
-    expect(mapUrl.pathname).toContain('/static/pin-l+6554e8(-3.7,40.41)/-3.7,40.41,15/640x340');
-    expect(mapUrl.searchParams.get('attribution')).toBe('true');
-    expect(request).toHaveBeenCalledTimes(3);
-  });
-
-  it('does not request an image for conflicting points', async () => {
+  it('searches with name and address and uses the first valid POI in provider order', async () => {
     request.mockResolvedValueOnce(config()).mockResolvedValueOnce(Response.json({
-      features: [feature(), feature({ ...point, longitude: -4 })],
-    }));
-    await expect(TestBed.inject(GuestMapProvider).load(venue, signal)).resolves.toEqual({ kind: 'ambiguous' });
-    expect(request).toHaveBeenCalledTimes(2);
+      type: 'FeatureCollection',
+      features: [null, { geometry: { coordinates: [181, 38] } }, { geometry: { coordinates: [0, 86] } },
+        { geometry: { coordinates: ['-0.4', 38] } },
+        poi, { geometry: { coordinates: [-0.44, 38.35] } }],
+    })).mockResolvedValueOnce(image());
+    const location = { placeName: 'Puerto de Alicante', address: 'Alicante, España' };
+    const result = await TestBed.inject(GuestMapProvider).load(location, signal);
+    expect(result).toMatchObject({ kind: 'found', precision: 'approximate', directions: null, image: expect.any(Blob) });
+    expect(searchUrls().map((url) => url.searchParams.get('q'))).toEqual(['Puerto de Alicante, Alicante, España']);
+    expect(searchUrls()[0].searchParams.has('types')).toBe(false);
+    expect(request.mock.calls[1][1]).toMatchObject({ referrerPolicy: 'origin', cache: 'no-store', credentials: 'omit', signal });
+    const mapUrl = new URL(String(request.mock.calls[2][0]));
+    expect(mapUrl.pathname).toContain('/static/pin-l+6554e8(-0.48,38.34)/-0.48,38.34,15/640x340');
+    expect(mapUrl.searchParams.get('attribution')).toBe('true');
+  });
+
+  it('uses the address fallback and accepts valid coordinates with low confidence', async () => {
+    request.mockResolvedValueOnce(config()).mockResolvedValueOnce(Response.json({ features: [] }))
+      .mockResolvedValueOnce(Response.json({ features: [{
+        geometry: { coordinates: [-0.48, 38.34] },
+        properties: { feature_type: 'address', match_code: { confidence: 'low' }, coordinates: { accuracy: 'rooftop' } },
+      }] })).mockResolvedValueOnce(image());
+    const address = 'Plaza del Ayuntamiento, 1, Alicante, España';
+    await expect(TestBed.inject(GuestMapProvider).load({ ...venue, address }, signal))
+      .resolves.toMatchObject({ kind: 'found', directions: null });
+    expect(searchUrls().map((url) => url.searchParams.get('q'))).toEqual(['Biblioteca, ' + address, address]);
+  });
+
+  it.each([false, true])('uses all three queries in order and handles a name-only result (%s)', async (found) => {
+    request.mockResolvedValueOnce(config()).mockResolvedValueOnce(Response.json({ features: [] }))
+      .mockResolvedValueOnce(Response.json({ features: [{ geometry: { coordinates: [0, -91] } }] }))
+      .mockResolvedValueOnce(Response.json({ features: found ? [poi] : [] }));
+    if (found) request.mockResolvedValueOnce(image());
+    await expect(TestBed.inject(GuestMapProvider).load(venue, signal))
+      .resolves.toMatchObject({ kind: found ? 'found' : 'not-found' });
+    expect(searchUrls().map((url) => url.searchParams.get('q'))).toEqual([
+      venue.placeName + ', ' + venue.address, venue.address, venue.placeName,
+    ]);
+    expect(request).toHaveBeenCalledTimes(found ? 5 : 4);
+  });
+
+  it.each([
+    [{ placeName: '  Puerto   de Alicante ', address: 'puerto de Alicante' }, ['puerto de Alicante']],
+    [{ placeName: 'Puerto de Alicante', address: '  ' }, ['Puerto de Alicante']],
+    [{ placeName: '', address: 'Alicante' }, ['Alicante']],
+    [{ placeName: '', address: '  ' }, []],
+  ] as const)('avoids repeated and blank queries for %o', async (location, queries) => {
+    request.mockResolvedValueOnce(config());
+    for (const _query of queries) request.mockResolvedValueOnce(Response.json({ features: [] }));
+    await expect(TestBed.inject(GuestMapProvider).load(location, signal)).resolves.toEqual({ kind: 'not-found' });
+    expect(searchUrls().map((url) => url.searchParams.get('q'))).toEqual(queries);
+    expect(request).toHaveBeenCalledTimes(1 + queries.length);
+  });
+
+  it('limits long queries to the Search Box character limit', async () => {
+    request.mockResolvedValueOnce(config());
+    request.mockResolvedValueOnce(Response.json({ features: [] }));
+    const address = 'á'.repeat(270);
+    await expect(TestBed.inject(GuestMapProvider).load({ placeName: '', address }, signal)).resolves.toEqual({ kind: 'not-found' });
+    expect(searchUrls().map((url) => url.searchParams.get('q'))).toEqual(['á'.repeat(256)]);
   });
 
   it.each([
@@ -140,10 +129,32 @@ describe('Mapbox guest map', () => {
     expect(request).toHaveBeenCalledTimes(1);
   });
 
-  it('handles a provider failure without persisting a match', async () => {
-    request.mockResolvedValueOnce(config()).mockResolvedValueOnce(new Response(null, { status: 503 }));
+  it.each([401, 403, 429, 503])('stops at a Search Box HTTP %s, including during fallback', async (status) => {
+    request.mockResolvedValueOnce(config()).mockResolvedValueOnce(Response.json({ features: [] }))
+      .mockResolvedValueOnce(new Response(null, { status }));
     await expect(TestBed.inject(GuestMapProvider).load(venue, signal)).resolves.toEqual({ kind: 'error' });
+    expect(searchUrls()).toHaveLength(2);
+    expect(request).toHaveBeenCalledTimes(3);
   });
+
+  it('does not continue on a connection or response structure error', async () => {
+    const provider = TestBed.inject(GuestMapProvider);
+    request.mockResolvedValueOnce(config()).mockRejectedValueOnce(new TypeError('Connection failed'));
+    await expect(provider.load(venue, signal)).resolves.toEqual({ kind: 'error' });
+    request.mockClear().mockResolvedValueOnce(config()).mockResolvedValueOnce(Response.json({ features: null }));
+    await expect(provider.load(venue, signal)).resolves.toEqual({ kind: 'error' });
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it('reports an unavailable image without trying another search', async () => {
+    request.mockResolvedValueOnce(config()).mockResolvedValueOnce(Response.json({ features: [poi] }))
+      .mockResolvedValueOnce(new Response(null, { status: 503 }));
+    await expect(TestBed.inject(GuestMapProvider).load(venue, signal)).resolves.toMatchObject({
+      kind: 'found', precision: 'approximate', directions: null, image: null,
+    });
+    expect(request).toHaveBeenCalledTimes(3);
+  });
+
 });
 
 describe('guest temporal precision', () => {

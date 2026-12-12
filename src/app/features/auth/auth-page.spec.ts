@@ -47,6 +47,7 @@ describe('Account screens', () => {
 
   it('blocks simultaneous login writes and clears only the password after invalid credentials', async () => {
     await harness.navigateByUrl('/login');
+    expect(harness.routeNativeElement!.querySelector('a[href="/resend-verification"]')).toBeNull();
     fill('email', 'ana@example.invalid');
     fill('password', 'clave-de-prueba');
     submit();
@@ -56,6 +57,7 @@ describe('Account screens', () => {
     request.flush({}, { status: 401, statusText: 'Unauthorized' });
     harness.detectChanges();
     expect(harness.routeNativeElement!.textContent).toContain('Correo o contraseña incorrectos.');
+    expect(harness.routeNativeElement!.querySelector('a[href="/resend-verification"]')).toBeNull();
     expect(field('email').value).toBe('ana@example.invalid');
     expect(field('password').value).toBe('');
   });
@@ -81,8 +83,6 @@ describe('Account screens', () => {
 
   it('resends activation publicly with CSRF from an anonymous bootstrap and handles the empty 204', async () => {
     document.cookie = 'XSRF-TOKEN=; Max-Age=0; Path=/';
-    await harness.navigateByUrl('/login');
-    expect(harness.routeNativeElement!.querySelector('a[href="/resend-verification"]')).not.toBeNull();
     await harness.navigateByUrl('/resend-verification');
     http.expectNone('/api/auth/me');
     fill('email', 'ana@example.invalid');

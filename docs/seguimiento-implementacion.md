@@ -25,6 +25,8 @@ El titular aprobó y cerró el alcance funcional del primer MVP el 2 de diciembr
 | 8.4.6 · Validación integral | Cerrada y aprobada por el titular | Los dos ajustes finales se validaron manualmente. [Cierre de 8.4.6](#cierre-de-846). |
 | 8.4.7 · Eliminación definitiva en backend | Cerrada y aprobada | Backend `d9185ca`. El servidor elimina el evento y sus dependencias. |
 | 8.4.8 · Eliminación definitiva en frontend | Cerrada y aprobada por el titular | Validación funcional y visual satisfactoria. [Cierre definitivo de 8.4](#cierre-definitivo-tras-848). |
+| 8.4.9 · Correcciones previas a la publicación | Cerrada y aprobada por el titular | Pruebas manuales satisfactorias. [Detalle](#bloque-849--correcciones-previas-a-la-publicación). |
+| 8.4.10 · Adaptación del frontend | Pendiente | La sincronización con el backend de la etapa se hará al iniciar la adaptación. |
 
 ## Decisiones vigentes
 
@@ -447,6 +449,7 @@ El titular completó la validación funcional y visual y aprobó definitivamente
 | Incorporar logotipos oficiales de plataformas online | Frontend. Usar recursos autorizados mediante el mecanismo centralizado existente. |
 | Transición automática de eventos a `FINISHED` | Backend. El frontend sigue mostrando el estado que recibe. |
 | Limitar el tiempo máximo de espera de las peticiones | Frontend. Acotar la espera y tratar el vencimiento de una escritura como resultado incierto. Mejora no bloqueante. |
+| Identificar al invitado a partir del correo asociado a la invitación individual | Evolución fuera del MVP. Resolver el correo en el backend mediante el token individual, sin datos personales en la URL. Para una cuenta activa, exigir su propia sesión antes de registrar la respuesta. Si la cuenta no existe o está pendiente, facilitar la creación o activación. Tras el vínculo, mostrar la participación en Mis eventos, pestaña Participo. Queda por definir el tratamiento de invitaciones reenviadas, la validación de titularidad y los conflictos de identidad. |
 
 ## Bloque 8.1 · Revisión final del frontend
 
@@ -492,7 +495,7 @@ Pasaron las compilaciones de producción, desarrollo y configuración visual, lo
 El titular confirmó el resultado satisfactorio de las pruebas funcionales y visuales con el backend actualizado y aprobó definitivamente el bloque 8.2. Los recorridos se conservan como referencia. El [bloque 8.3](backend-reference/plan-iteracion-1.md#bloque-83--requisitos-previos-a-publicar) queda pendiente de autorización y las [mejoras evolutivas](#mejoras-futuras) siguen en el backlog.
 
 1. Con el backend actualizado y un transporte que capture los mensajes, registra un correo nuevo sin sesión. Comprueba en Red el cuerpo con nombre y correo, la cabecera CSRF y el 202 vacío. Repite con una dirección pendiente y una activa y compara el mensaje. Intenta iniciar sesión con la cuenta pendiente y comprueba el mismo aviso que con credenciales incorrectas.
-2. Desde login y registro, abre «Solicitar otro enlace de activación». Comprueba que el POST lleva correo y CSRF, que devuelve 204 vacío y que el mensaje es uniforme para direcciones pendientes, activas e inexistentes.
+2. Desde el registro, abre «Solicitar otro enlace de activación». Comprueba que el POST lleva correo y CSRF, que devuelve 204 vacío y que el mensaje es uniforme para direcciones pendientes, activas e inexistentes.
 3. Abre en otra sesión el enlace capturado. Comprueba que el fragmento desaparece y que abrir la pantalla no emite el POST de activación. Prueba contraseñas distintas y el límite de 72 bytes. Confirma la activación, verifica la zona enviada y el 200 vacío, e inicia sesión expresamente. Reabre el enlace usado y comprueba las salidas a reenvío y login.
 4. Solicita recuperación en la cuenta activa y abre el enlace capturado. Comprueba que 72 bytes son válidos y 73 se rechazan. Tras guardar, la contraseña nueva permite iniciar sesión y la anterior devuelve el 401 genérico. Comprueba que una segunda sesión anterior caduca al acceder a una ruta protegida. Revisa los formularios en claro y oscuro, en móvil y escritorio.
 
@@ -579,3 +582,25 @@ El titular aprobó íntegramente la eliminación definitiva de eventos en el fro
 Se conserva la evidencia técnica de 225 pruebas superadas en 22 archivos, tres compilaciones y tres comprobaciones de TypeScript. El cierre documental verifica ambas copias de OpenAPI y las nueve referencias contra el backend `d9185cace9618c0310408f9dde798aa19030bbed`, junto con el manifiesto SHA-256 y el diff de Git.
 
 Siguen vigentes las [mejoras futuras](#mejoras-futuras) y los requisitos de infraestructura, seguridad y publicación del [bloque 8.3](backend-reference/plan-iteracion-1.md#bloque-83--requisitos-previos-a-publicar), pendiente de autorización.
+
+
+## Bloque 8.4.9 · Correcciones previas a la publicación
+
+- Se retiró «Solicitar otro enlace de activación» del login habitual. El registro, los estados explícitos de activación y la confirmación de respuesta con invitación a activar mantienen el reenvío y su respuesta uniforme.
+- El mapa usa Search Box `/forward` en lugar de Geocoding v6. Al pulsar «Ver mapa» y cuando faltan coordenadas válidas del servidor, prueba nombre y dirección, dirección y nombre por separado. Utiliza el primer punto con coordenadas válidas. Los resultados solo se usan en la vista. Se mantienen Static Images, el marcador, el aviso orientativo y las restricciones para abrir indicaciones externas. [Contrato de Search Box](https://docs.mapbox.com/api/search/search-box/#text-search).
+- La identificación automática por correo de invitación se registró en el [backlog](#mejoras-futuras).
+
+| Verificación ejecutada | Resultado |
+|---|---|
+| `npm test` | 228 pruebas superadas en 22 archivos. HTTP simulado y sin llamadas reales a Mapbox. |
+| Compilaciones de producción, desarrollo y configuración visual | Correctas. |
+| TypeScript de aplicación, visual y pruebas | Las tres comprobaciones correctas. |
+| Integridad documental y revisión de Git | 25 entradas SHA-256 correctas, referencias y copias de OpenAPI coincidentes con el backend de referencia, y `git diff --check` correcto. |
+
+El titular aprobó funcional y visualmente 8.4.9. Las pruebas manuales fueron satisfactorias y no requirieron ajustes adicionales. Se conserva la evidencia técnica registrada arriba y la referencia documental `d9185cace9618c0310408f9dde798aa19030bbed`. La adaptación del frontend de 8.4.10 y su sincronización documental quedan pendientes.
+
+### Recorrido manual de 8.4.9
+
+1. Abrir el login y comprobar que el enlace de reenvío no aparece al entrar ni tras un error de credenciales. Comprobar el acceso desde registro, confirmación con cuenta pendiente y enlace de activación inválido.
+2. En un evento de prueba con Puerto de Alicante y en otro con Plaza del Ayuntamiento, 1, Alicante, España, comprobar que el mapa se solicita al pulsar «Ver mapa». Revisar el marcador, el aviso orientativo y la ausencia de «Cómo llegar» para resultados de búsqueda. Con coordenadas válidas del servidor, comprobar que se mantiene «Cómo llegar» y el aviso.
+3. Revisar la presentación en los dos temas y comprobar que dirección e indicaciones permanecen visibles si el lugar no se encuentra o la imagen falla.

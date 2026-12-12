@@ -134,11 +134,11 @@ La [revisión integral de 8.4.6](docs/seguimiento-implementacion.md#recorrido-ma
 
 ## Mapbox opcional
 
-El mapa usa Geocoding v6 y Static Images directamente. Se carga al pulsar «Ver mapa» y funciona sin instalar paquetes. La página puede mostrar la dirección y las indicaciones y completar sus operaciones aunque el mapa esté desactivado.
+El mapa usa [Search Box API](https://docs.mapbox.com/api/search/search-box/#text-search) para la búsqueda temporal y Static Images para la imagen. Se carga al pulsar «Ver mapa» y funciona sin instalar paquetes. La página puede mostrar la dirección y las indicaciones y completar sus operaciones aunque el mapa esté desactivado.
 
 1. Crea un token público `pk.` dedicado, con `styles:tiles` para la imagen estática y sin permisos de escritura ni ámbitos secretos. Limítalo al origen frontend exacto de cada entorno. Para desarrollo, autoriza el origen que realmente usarás, por ejemplo `http://localhost:4200`, y usa un token distinto al de producción. [Gestión de tokens](https://docs.mapbox.com/accounts/guides/tokens/) · [Static Images](https://docs.mapbox.com/api/maps/static-images/)
 2. Si el fichero aún no existe, copia `public/config/mapbox.example.json` a `public/config/mapbox.json`. Introduce tu token en `publicToken`. Git ignora ese fichero.
-3. Ejecuta `npm start` y abre un enlace de invitación presencial en `http://localhost:4200`. Pulsa «Ver mapa». Comprueba el marcador violeta grande, el centro y la atribución. Una ubicación fiable usa zoom 16 y ofrece «Cómo llegar». Una ubicación aproximada usa zoom 15 y remite a la dirección e indicaciones del anfitrión.
+3. Ejecuta `npm start` y abre un enlace de invitación presencial en `http://localhost:4200`. Pulsa «Ver mapa». Comprueba el marcador violeta grande, el centro y la atribución. Comprueba el aviso de ubicación orientativa debajo de la imagen. Las coordenadas válidas del servidor usan zoom 16 y ofrecen «Cómo llegar». Las obtenidas por búsqueda usan zoom 15 y permiten consultar la imagen.
 
 Ejemplo con un token ficticio
 
@@ -152,4 +152,4 @@ En producción, sirve el mismo JSON en `/config/mapbox.json` desde el origen del
 
 Si el despliegue aplica CSP, permite el origen propio y `https://api.mapbox.com` en `connect-src` y `blob:` en `img-src`. Mapbox recibe un referente de solo origen para comprobar la restricción del token. Los enlaces de reunión y de indicaciones usan `no-referrer`. [Referente y restricción de tokens](https://docs.mapbox.com/mapbox-gl-js/guides/security-and-testing/)
 
-El [seguimiento](docs/seguimiento-implementacion.md#bloque-7--experiencia-del-invitado) recoge los casos manuales y el comportamiento de recuperación ante errores.
+El [seguimiento de 8.4.9](docs/seguimiento-implementacion.md#bloque-849--correcciones-previas-a-la-publicación) recoge los casos manuales de búsqueda y el comportamiento ante errores.
