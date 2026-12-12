@@ -6,7 +6,7 @@ Fuente contractual OpenAPI 3.1 sincronizado y modelos de backend incluidos. Las 
 
 - API relativa `/api` y JSON salvo calendario. Usar la cookie JSESSIONID HttpOnly. Las mutaciones con sesión y los POST de autenticación requieren `X-XSRF-TOKEN` con el valor de la cookie `XSRF-TOKEN`. El GET de `/api/auth/me` obtiene la cookie también con un 401 anónimo. Las escrituras de invitación se eximen de CSRF únicamente cuando el backend las recibe sin sesión. Las peticiones de invitación incluyen credenciales del mismo origen.
 - Registro con nombre, correo y 202 uniforme. Reenvío público con correo y 204 uniforme. La activación retira el fragmento y consulta `POST /api/auth/verify-email/preview` con el token para obtener nombre y correo sin consumirlo. El POST de activación envía el nombre definitivo, la contraseña, la zona IANA o UTC y el token. Activa tras un 200 vacío y ofrece un login independiente. Ante 422, conserva el token. Activación y recuperación validan un mínimo de 8 unidades UTF-16 y un máximo de 72 bytes UTF-8. Recuperación conserva 202 uniforme, restablecimiento 200 vacío y logout 204.
-- Crear: POST events una vez, guardar id/DTO; actualizar borrador con PUT general y operaciones específicas de opciones/candidatas si cambian. POST guests/batch una vez para filas nuevas (todo o nada). Si falla, mantener borrador y corregir filas; si respuesta se pierde, GET guests antes de repetir. Si ya hay invitados, PUT/DELETE por id, no recrear. Public intent via create o PUT public-invitation según etapa. POST publish solo tras revisar, después send; nunca envío automático.
+- Crear: POST events una vez, guardar id/DTO; actualizar borrador con PUT general y operaciones específicas de opciones/candidatas si cambian. POST guests/batch una vez para filas nuevas (todo o nada). Si falla, mantener borrador y corregir filas; si respuesta se pierde, GET guests antes de repetir. Si ya hay invitados, PUT/DELETE por id, no recrear. Public intent via create o PUT public-invitation según etapa. POST publish solo tras revisar. El backend programa los correos elegibles después de confirmar la publicación.
 - Editar: GET event, GET guests/dashboard según vista. PUT general en DRAFT o PUBLISHED; no envía responseOptions ni datePoll (operaciones separadas). Reemplazo opciones lista completa con IDs existentes; candidatas lista completa con pollRevision e IDs. 409 recargar y pedir revisión, no sobrescribir. Plazo específico y venue/online-access conforme tipo/estado. DELETE guest con query confirmDeleteResponse=true solo tras confirmación necesaria.
 - Envíos: seleccionar guestIds explícitos para evitar enviar a todos por omisión. Email resultados SENT/FAILED/SKIPPED, `recorded=false` señala aceptado por proveedor pero registro fallido; no reenviar automáticamente. Mostrar dailyLimit.limit/remaining/resetsAt. WhatsApp generate no escribe, READY/SKIPPED y motivo, abrir individualmente y confirmar con whatsapp-sent tras gesto; si 409 en lote puede haber cambios parciales, recargar. Copiar invitationPath no envía. No prometer entrega.
 - El panel privado aporta resultados, estado de invitación y origen. El listado de invitados aporta `sentAt`, necesario para distinguir un enlace abierto sin envío registrado de uno abierto después de un envío. La cuota de correo procede de la respuesta de `POST …/invitations/send`. Los límites de selección usan los valores por defecto documentados. El servidor aplica su propia configuración, los intervalos de reenvío y la elegibilidad final.
@@ -20,6 +20,10 @@ Fuente contractual OpenAPI 3.1 sincronizado y modelos de backend incluidos. Las 
 - Tiempo: enviar fechas y horas locales por separado con zona IANA. El plazo sigue siendo LocalDateTime sin Z ni offset. Crear y reemplazar candidatas sin hora envía `startTime: null`. El valor `00:00` enviado explícitamente conserva su significado y las candidatas carecen de campos de fin. Convertir de zona únicamente cuando la proyección del invitado aporte el instante UTC correspondiente.
 
 El PUT de fecha definida sustituye la selección completa con una lista no vacía de IDs distintos. Angular usa únicamente el campo plural. La proyección personal usa `myResponse.responseOptionIds` y el dashboard de Organizo devuelve `totals.totalSelections`, `byOption[].percentage` en la escala 0–100 y `guests[].response.selectedOptions` con `optionId`, `label` anulable y `known`. El total incluye selecciones históricas. Las selecciones de opciones vigentes componen el desglose. La vista del invitado excluye las opciones históricas del próximo PUT.
+
+## Invitaciones automáticas y manuales
+
+La publicación y las altas del anfitrión en eventos publicados programan las invitaciones automáticas desde el backend tras confirmar la escritura. Solo se consideran los invitados elegibles con correo y, en un alta, exclusivamente los nuevos. Los códigos 200 y 201 confirman la publicación o el alta. El correo se procesa en segundo plano y es de mejor esfuerzo. El panel de seguimiento se actualiza a petición del usuario. Tras una escritura confirmada con invitados con correo, la pantalla de confirmación consulta temporalmente el dashboard. Solo cuenta las filas de la operación con canal EMAIL y estado SENT u OPENED. Una apertura sin ese canal, una respuesta o un fallo de lectura dejan el envío sin confirmar. `NOT_SENT` se presenta como «Sin envío registrado» y por sí solo no distingue un envío pendiente, omitido, fallido o sin registro. El envío y el reenvío manual siguen disponibles con las cuotas y reglas vigentes. `SENT` por correo significa aceptación por el proveedor. [Contrato y operaciones](backend-reference/correos-transaccionales.md#programación-automática-de-invitaciones).
 
 ## Correos transaccionales
 
@@ -315,7 +319,7 @@ DRAFT o PUBLISHED, con sesión y CSRF. Un cambio real incrementa pollRevision y 
 
 ### 17. `GET /api/events/{id}/dashboard`
 Consulta el panel del anfitrion
-Solo el propietario, en cualquier estado. Contadores derivados de invitados vivos y filas en orden de alta. DATE_POLL desglosa disponibilidad por candidata de la ronda vigente. Conserva invitationPath como GET /guests; no expone el email de respuesta. No escribe ni cambia version. Solo el 200 fija Cache-Control: no-store exacto.
+Solo el propietario, en cualquier estado. Contadores derivados de invitados vivos y filas en orden de alta. DATE_POLL desglosa disponibilidad por candidata de la ronda vigente. Conserva invitationPath como GET /guests; no expone el email de respuesta. No escribe ni cambia version. Solo el 200 fija Cache-Control: no-store exacto. NOT_SENT significa que no consta un envío ni una apertura; no distingue entre un correo pendiente, omitido o fallido.
 **operationId:** `get_3`
 **Petición:** sin cuerpo documentado
 **Parámetros:** `id` (path, obligatorio): 
@@ -345,7 +349,7 @@ Solo para el propietario. Incluye invitationPath para copiar enlaces, tambien tr
 
 ### 19. `POST /api/events/{id}/guests`
 Anade un invitado
-Permitido en DRAFT y PUBLISHED. Genera el token y devuelve invitationPath para copiar el enlace. Requiere CSRF.
+Permitido en DRAFT y PUBLISHED. Genera el token y devuelve invitationPath para copiar el enlace. Requiere CSRF. En PUBLISHED, tras confirmar el alta se programa el envío automático solo al nuevo invitado elegible con correo. El 201 confirma el alta aunque el correo no se envíe.
 **operationId:** `add`
 **Petición:** application/json → GuestRequest
 **Parámetros:** `id` (path, obligatorio): 
@@ -365,7 +369,7 @@ Permitido en DRAFT y PUBLISHED. Genera el token y devuelve invitationPath para c
 
 ### 20. `POST /api/events/{id}/guests/batch`
 Añade invitados en una sola operación
-Todo o nada, en DRAFT y PUBLISHED. JSON ilegible → 400 antes de comprobar propiedad. Con JSON válido: propiedad, estado, tamaño, validación completa y finalmente duplicados/capacidad. No exige correo verificado. No envía invitaciones.
+Todo o nada, en DRAFT y PUBLISHED. JSON ilegible → 400 antes de comprobar propiedad. Con JSON válido: propiedad, estado, tamaño, validación completa y finalmente duplicados/capacidad. No exige correo verificado. En PUBLISHED, tras confirmar el lote se programa el envío automático solo a los nuevos invitados elegibles con correo. El 201 confirma el lote aunque algún correo no se envíe.
 **operationId:** `add_1`
 **Petición:** application/json → GuestBatchRequest
 **Parámetros:** `id` (path, obligatorio): 
@@ -422,7 +426,7 @@ Permitido en DRAFT y PUBLISHED. Una respuesta existente requiere confirmDeleteRe
 
 ### 23. `POST /api/events/{id}/invitations/send`
 Envía invitaciones por correo
-Síncrono, solo PUBLISHED, autenticado y con CSRF. Omitir guestIds selecciona todos. Resultado individual, sin reintentos; SENT significa aceptado por el proveedor, no entregado. Corte tras tres fallos consecutivos de proveedor o al agotar cuota diaria. Quien ya respondió no recibe correo.
+Síncrono, solo PUBLISHED, autenticado y con CSRF. Omitir guestIds selecciona todos. Resultado individual, sin reintentos; SENT significa aceptado por el proveedor, no entregado. Corte tras tres fallos consecutivos de proveedor o al agotar cuota diaria. Quien ya respondió no recibe correo. El envío y reenvío manual siguen disponibles y comparten reservas y cuotas con el envío automático.
 **operationId:** `send`
 **Petición:** application/json → SendInvitationsRequest
 **Parámetros:** `id` (path, obligatorio): 
@@ -536,7 +540,7 @@ Cambia la intención en borrador o activa/revoca el enlace publicado
 
 ### 29. `POST /api/events/{id}/publish`
 Publica un evento
-Transicion DRAFT → PUBLISHED. Precondiciones: venue u onlineAccess segun modalidad, y al menos dos opciones de respuesta en FIXED_DATE. DATE_POLL publica las candidatas y su plazo, sin fecha definitiva.
+Transicion DRAFT → PUBLISHED. Precondiciones: venue u onlineAccess segun modalidad, y al menos dos opciones de respuesta en FIXED_DATE. DATE_POLL publica las candidatas y su plazo, sin fecha definitiva. Tras confirmar la escritura se programa el envío automático a los invitados elegibles con correo. El 200 confirma la publicación; el correo se procesa en segundo plano y puede no enviarse.
 **operationId:** `publishEvent`
 **Petición:** sin cuerpo documentado
 **Parámetros:** `id` (path, obligatorio): 

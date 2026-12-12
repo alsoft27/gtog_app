@@ -9,6 +9,7 @@ import { EventGuestInvitationStatus } from '../event-guest-invitation-status';
 import { EventGuestListState, EventGuestListToggle } from '../event-guest-list-controls';
 import { EventGuestRow } from '../event-guest-row';
 import { EventGuestSearch, guestSearch } from '../event-guest-search';
+import { invitationStatuses } from '../event-invitations';
 import { eventStatuses, eventTypes, type EventResponse } from '../event-model';
 import { EventsApi } from '../events-api';
 import {
@@ -27,7 +28,7 @@ const invitationFilters: readonly { id: InvitationFilter; label: string }[] = [
   { id: 'all', label: 'Todos' },
   { id: 'email', label: 'Con correo disponible' },
   { id: 'whatsapp', label: 'Con WhatsApp disponible' },
-  { id: 'pending', label: 'Pendientes de envío' },
+  { id: 'pending', label: invitationStatuses.NOT_SENT },
   { id: 'sent', label: 'Enviados' },
 ];
 
@@ -85,6 +86,7 @@ export class EventFollowUp {
   protected readonly showAll = signal(false);
 
   protected readonly statuses = eventStatuses;
+  protected readonly invitationStatuses = invitationStatuses;
   protected readonly types = eventTypes;
   protected readonly blocked = computed(() => this.loading() || this.busy() || this.stale());
   protected readonly canSend = computed(() =>

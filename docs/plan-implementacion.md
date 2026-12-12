@@ -22,9 +22,9 @@ Alcance funcional del primer MVP cerrado el 2 de diciembre de 2026. El titular a
 | 8.4.7 Eliminación definitiva en backend | Operación de borrado y sus dependencias | Cerrada y aprobada en backend `d9185ca`. |
 | 8.4.8 Eliminación definitiva en frontend | Organizo, Gestión, confirmación y recuperación ante errores | A58 y A59. Cerrada y aprobada tras la validación funcional y visual del titular. |
 | 8.4.9 Correcciones previas a la publicación | Reenvío acotado a la activación y migración del mapa a Search Box | A07 y A44. Cerrada y aprobada tras la validación funcional y visual del titular. |
-| 8.4.10 Adaptación del frontend | Sincronización de referencias y adaptación al backend de la etapa | Pendiente. |
+| 8.4.10 Invitaciones automáticas | Avisos de publicación y altas, comprobación temporal en confirmación y actualización manual de Seguimiento | A60–A62. Cerrada y aprobada tras validar los envíos con Mailjet y la comprobación temporal. |
 
-La ampliación autorizada de eliminación definitiva queda consolidada con el cierre de 8.4.8. Ese cierre mantiene congelado el alcance funcional del MVP para la primera publicación. 8.4.9 corrige dos recorridos ya existentes. Las mejoras evolutivas siguen en el backlog y la preparación del despliegue (8.3) sigue pendiente de autorización.
+La ampliación autorizada de eliminación definitiva queda consolidada con el cierre de 8.4.8. 8.4.9 corrigió dos recorridos existentes. Con la aprobación de 8.4.10 se cierra definitivamente el bloque 8.4 y se congela el alcance funcional del MVP para la primera publicación. Las mejoras evolutivas siguen en el backlog y la preparación del despliegue (8.3) sigue pendiente de autorización.
 
 La implementación conjunta de 8.4.4 y 8.4.5 siguió este orden.
 

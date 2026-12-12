@@ -9,6 +9,9 @@ import { PlatformField } from '../../../shared/platform/platform-field';
 import { AuthSession } from '../../auth/auth-session';
 import { EventGuestListState } from '../event-guest-list-controls';
 import { EventGuestRow } from '../event-guest-row';
+import { EventInvitationCheckStatus } from '../event-invitation-check-status';
+import { EventInvitationCheck } from '../event-invitation-check';
+import { EventInvitationNotice } from '../event-invitation-notice';
 import { type SavedGuest } from '../event-invitations';
 import { formatEventDate } from '../event-list';
 import { type EventResponse } from '../event-model';
@@ -42,7 +45,8 @@ const guestErrors: Readonly<Record<string, string>> = {
 };
 
 @Component({
-  imports: [ReactiveFormsModule, RouterLink, InternationalPhoneField, PlatformField, EventPreview, ScheduleFields, EventGuestRow, EventGuestListState],
+  imports: [ReactiveFormsModule, RouterLink, InternationalPhoneField, PlatformField, EventPreview, ScheduleFields, EventGuestRow, EventGuestListState, EventInvitationNotice, EventInvitationCheckStatus],
+  providers: [EventInvitationCheck],
   templateUrl: './event-creation.html',
   styleUrls: ['../event-styles.css', './event-creation.css'],
   host: { '(window:beforeunload)': 'warnOnUnload($event)' },
@@ -74,9 +78,11 @@ export class EventCreation {
     initialValue: this.setup.getRawValue(),
   });
   protected readonly invitee = this.fb.nonNullable.group(emptyGuest);
+  protected readonly invitationCheck = inject(EventInvitationCheck);
   protected readonly draft = signal<EventResponse | null>(null);
   protected readonly queued = signal<GuestInput[]>([]);
   protected readonly guests = signal<SavedGuest[]>([]);
+  protected readonly hasGuestsWithEmail = computed(() => this.guests().some((guest) => !!guest.email?.trim()));
   protected readonly step = signal<1 | 2 | 3 | 4>(1);
   private readonly publicReviewId = computed(() => {
     const event = this.draft();
@@ -119,13 +125,13 @@ export class EventCreation {
   }
 
   canLeave(): boolean {
-    if (this.session.user() === null) return true;
+    if (this.session.user() === null || this.step() === 4) return true;
     return !this.busy() && (!this.hasPendingChanges() ||
       this.element.nativeElement.ownerDocument.defaultView?.confirm('Tienes cambios sin guardar. ¿Quieres salir y descartarlos?') === true);
   }
 
   protected warnOnUnload(event: BeforeUnloadEvent): void {
-    if (this.busy() || this.hasPendingChanges()) {
+    if (this.step() !== 4 && (this.busy() || this.hasPendingChanges())) {
       event.preventDefault();
       event.returnValue = true;
     }
@@ -507,6 +513,7 @@ export class EventCreation {
   private async showPublished(event: EventResponse): Promise<void> {
     this.applyDraft(event);
     this.advance(4);
+    this.invitationCheck.start(event.id, this.guests());
     await this.readPublicLinkAfterPublish(event);
   }
 

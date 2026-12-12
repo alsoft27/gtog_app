@@ -26,7 +26,7 @@ El titular aprobó y cerró el alcance funcional del primer MVP el 2 de diciembr
 | 8.4.7 · Eliminación definitiva en backend | Cerrada y aprobada | Backend `d9185ca`. El servidor elimina el evento y sus dependencias. |
 | 8.4.8 · Eliminación definitiva en frontend | Cerrada y aprobada por el titular | Validación funcional y visual satisfactoria. [Cierre definitivo de 8.4](#cierre-definitivo-tras-848). |
 | 8.4.9 · Correcciones previas a la publicación | Cerrada y aprobada por el titular | Pruebas manuales satisfactorias. [Detalle](#bloque-849--correcciones-previas-a-la-publicación). |
-| 8.4.10 · Adaptación del frontend | Pendiente | La sincronización con el backend de la etapa se hará al iniciar la adaptación. |
+| 8.4.10 · Invitaciones automáticas | Cerrada y aprobada por el titular | Envío real con Mailjet y confirmación temporal validados. [Cierre definitivo de 8.4](#cierre-definitivo-tras-8410). |
 
 ## Decisiones vigentes
 
@@ -597,10 +597,62 @@ Siguen vigentes las [mejoras futuras](#mejoras-futuras) y los requisitos de infr
 | TypeScript de aplicación, visual y pruebas | Las tres comprobaciones correctas. |
 | Integridad documental y revisión de Git | 25 entradas SHA-256 correctas, referencias y copias de OpenAPI coincidentes con el backend de referencia, y `git diff --check` correcto. |
 
-El titular aprobó funcional y visualmente 8.4.9. Las pruebas manuales fueron satisfactorias y no requirieron ajustes adicionales. Se conserva la evidencia técnica registrada arriba y la referencia documental `d9185cace9618c0310408f9dde798aa19030bbed`. La adaptación del frontend de 8.4.10 y su sincronización documental quedan pendientes.
+El titular aprobó funcional y visualmente 8.4.9. Las pruebas manuales fueron satisfactorias y no requirieron ajustes adicionales. Se conserva la evidencia técnica registrada arriba y la referencia documental `d9185cace9618c0310408f9dde798aa19030bbed`. La adaptación del frontend y la sincronización se documentaron posteriormente en 8.4.10.
 
 ### Recorrido manual de 8.4.9
 
 1. Abrir el login y comprobar que el enlace de reenvío no aparece al entrar ni tras un error de credenciales. Comprobar el acceso desde registro, confirmación con cuenta pendiente y enlace de activación inválido.
 2. En un evento de prueba con Puerto de Alicante y en otro con Plaza del Ayuntamiento, 1, Alicante, España, comprobar que el mapa se solicita al pulsar «Ver mapa». Revisar el marcador, el aviso orientativo y la ausencia de «Cómo llegar» para resultados de búsqueda. Con coordenadas válidas del servidor, comprobar que se mantiene «Cómo llegar» y el aviso.
 3. Revisar la presentación en los dos temas y comprobar que dirección e indicaciones permanecen visibles si el lugar no se encuentra o la imagen falla.
+
+
+## Bloque 8.4.10 · Adaptación al envío automático de invitaciones
+
+El frontend partió de `fd54c8fdd96455670dfcf0b77b6e31a94bc65086` y conserva el cierre de 8.4.9. El backend de referencia es `b164710142c0f75613b891773cb002bf76faa367`, con 1.392 pruebas registradas en su plan. Se sincronizaron siete referencias y la segunda copia de OpenAPI. La revisión de ambas copias confirmó que solo cambiaron cinco descripciones de operaciones. [Plan del backend](backend-reference/plan-iteracion-1.md#envío-automático-de-invitaciones-8410).
+
+- El asistente muestra un aviso antes y después de publicar cuando existen invitados con correo. La confirmación prioriza Gestionar evento y conserva la información sobre el enlace público. Las acciones de convocatoria y de compartir enlaces siguen disponibles en sus pantallas.
+- Gestión reutiliza el aviso para el alta individual y por lotes de un evento publicado. El texto se ajusta al número de nuevos invitados con correo. La confirmación del alta conserva los mensajes y la recuperación tras escrituras inciertas.
+- Seguimiento y Convocatoria reutilizan la lectura bajo demanda con «Actualizar seguimiento». «Sin envío registrado» distingue la ausencia de registro de los estados posteriores sin deducir el resultado del trabajo automático. Las acciones manuales conservan cuotas, restricciones y resultados.
+- El backend programa los intentos después de confirmar la publicación o el alta y opera en segundo plano de mejor esfuerzo. El 200 o 201 acredita la escritura. El envío manual permite recuperar casos cuando se cumplen las reglas de elegibilidad y cuota. Las plantillas, los enlaces y la [mejora futura de identificación por correo](#mejoras-futuras) conservan su alcance.
+
+| Verificación ejecutada | Resultado |
+|---|---|
+| `npm test` | 232 pruebas superadas en 22 archivos con HTTP simulado. |
+| Compilaciones de producción, desarrollo y configuración visual | Correctas. |
+| TypeScript de aplicación, visual y pruebas | Las tres correctas. |
+| Contrato HTTP | OpenAPI 3.1, 41 rutas, 51 operaciones y 448 referencias internas. Ambas copias idénticas a la del backend. |
+| Integridad documental y revisión de Git | Nueve referencias y 25 entradas del manifiesto SHA-256 verificadas. `git diff --check` correcto. |
+
+### Recorrido manual de 8.4.10
+
+Con un entorno de pruebas y un buzón controlado que esté autorizado a recibir correos, revisar estos casos.
+
+1. Preparar un borrador con un invitado con correo y otro con teléfono. Comprobar «Invitaciones automáticas» en el último paso. Publicar y revisar «¡Evento publicado!», el aviso de correo, el acceso a Gestión y el enlace público si estaba habilitado. Confirmar que Angular solo envía la petición de publicación para esta operación. Repetir con un borrador sin invitados con correo y comprobar que el aviso no aparece.
+2. En Gestión, incorporar un invitado con correo y guardar un lote con nuevos invitados. Revisar el aviso, el 201 y la confirmación del alta. Comprobar en el buzón que los intentos nuevos corresponden a los invitados elegibles recién añadidos. Revisar que un alta en borrador o sin correo carece del aviso y que Angular no solicita un envío manual al guardar.
+3. En Seguimiento, actualizar a demanda y comprobar «Sin envío registrado» y el estado eventual. Abrir la convocatoria manual y verificar que se pueden seleccionar invitados elegibles, confirmar un envío o reenvío dentro de cuota y consultar su resultado. Comprobar que la vista no realiza consultas periódicas.
+
+
+### Comprobación temporal tras publicar o incorporar invitados
+
+El titular comunicó que las pruebas manuales del flujo base de 8.4.10 fueron satisfactorias y confirmó los envíos en el entorno de pruebas. Aprobó añadir la comprobación temporal a la confirmación de publicación y de alta individual o por lotes en publicados.
+
+La comprobación usa `GET /api/events/{id}/dashboard` solo para los IDs y correos de la operación confirmada. La primera consulta se programa a los dos segundos. Se repite a ese intervalo mientras quede tiempo dentro de la ventana de diez segundos y no haya una consulta en curso. La ventana cancela las lecturas pendientes al llegar al límite. El flujo termina antes si se registran todos los correos o se abandona la pantalla. Cambiar de sección en Gestión o iniciar otra escritura cierra la comprobación anterior. El panel de Seguimiento conserva la actualización manual.
+
+La combinación de canal `EMAIL` con `SENT` u `OPENED` acredita un envío registrado. El dashboard no vincula el envío con un trabajo concreto de la cola ni confirma la entrega en el buzón. Si no consta el canal o falla el registro, la interfaz conserva el resultado parcial o sin confirmar.
+
+Para revisar el ajuste, publicar con un invitado con correo y repetir desde Gestión con un alta individual y un lote. Comprobar el aviso de comprobación, el resultado y la navegación mientras se consulta. En un entorno con HTTP simulado, comprobar también un resultado parcial, la expiración y un invitado con teléfono como único contacto.
+
+Verificación técnica del ajuste. Pasaron 240 pruebas en 23 archivos con HTTP y temporizadores simulados, las compilaciones de producción, desarrollo y configuración visual y las tres comprobaciones de TypeScript. Las pruebas cubren la detención anticipada, el límite de diez segundos, los errores de lectura, la exclusión de invitados anteriores y la cancelación al navegar. Se verificaron las dos copias de OpenAPI, las nueve referencias contra el backend y las 25 entradas del manifiesto SHA-256. `git diff --check` pasó.
+
+
+### Cierre definitivo tras 8.4.10
+
+El titular aprobó el frontend tras validar funcional y visualmente los envíos automáticos con Mailjet al publicar eventos y al confirmar altas de invitados en eventos publicados. También confirmó la comprobación temporal y la presentación de los envíos registrados. La revisión no requirió ajustes adicionales.
+
+El backend programa los intentos después de confirmar la publicación o el alta y los procesa en segundo plano de mejor esfuerzo. Los códigos 200 y 201 acreditan la escritura. Un envío registrado por correo acredita aceptación del proveedor. El estado sin confirmar sigue siendo posible cuando el registro no aparece en el plazo de consulta. La recuperación manual se mantiene sujeta a las reglas de elegibilidad y cuota.
+
+Se conservan las evidencias de 240 pruebas superadas en 23 archivos, las tres compilaciones y las tres comprobaciones de TypeScript. Las referencias documentales coinciden con el backend `b164710142c0f75613b891773cb002bf76faa367`. Ambas copias de OpenAPI conservan 41 rutas, 51 operaciones y 448 referencias internas. El manifiesto SHA-256 y el diff de Git se verifican para la consolidación.
+
+Quedan cerrados 8.4.10 y el bloque 8.4. Se congela el alcance funcional del MVP y se conserva el [backlog evolutivo](#mejoras-futuras), incluida la identificación automática de invitados a partir de invitaciones por correo.
+
+El [bloque 8.3](backend-reference/plan-iteracion-1.md#bloque-83--requisitos-previos-a-publicar) queda pendiente de autorización. Antes de publicar quedan por verificar la protección frente al abuso y los límites de petición, HTTPS, cookies, CORS y CSRF, la protección de tokens en referentes y registros, y la configuración de URL pública, MongoDB, SMTP y secretos. También quedan pendientes en el entorno de publicación la validación del remitente y DNS, la gestión de rebotes y quejas, la configuración de instancia única y las métricas y recuperación de la cola de correo.

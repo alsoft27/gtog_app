@@ -336,14 +336,67 @@ describe('event creation route', () => {
     http.expectNone('/api/events/id-1/publish');
     http.expectNone({ method: 'GET', url: '/api/events/id-1/public-invitation' });
 
-    await clickWhenEnabled('Publicar evento');
-    http.expectOne({ method: 'POST', url: '/api/events/id-1/publish' })
-      .flush({ ...poll, publicInvitationEnabled: true, status: 'PUBLISHED' });
-    await vi.waitFor(() => http.expectOne({ method: 'GET', url: '/api/events/id-1/public-invitation' })
-      .flush({ enabled: true, path: '/j/prueba-1' }));
-    await sees('¡Tu evento está publicado!');
-    await sees('/j/prueba-1');
-    http.expectNone((request) => /send|whatsapp/.test(request.url));
+    await sees('Invitaciones automáticas');
+    expect(root().querySelector('gtog-event-invitation-notice')?.textContent)
+      .toContain('Al publicar el evento, GTog intentará enviar automáticamente las invitaciones a los invitados con correo electrónico');
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      await clickWhenEnabled('Publicar evento');
+      http.expectOne({ method: 'POST', url: '/api/events/id-1/publish' })
+        .flush({ ...poll, publicInvitationEnabled: true, status: 'PUBLISHED' });
+      await vi.waitFor(() => http.expectOne({ method: 'GET', url: '/api/events/id-1/public-invitation' })
+        .flush({ enabled: true, path: '/j/prueba-1' }));
+      await sees('¡Evento publicado!');
+      await sees('/j/prueba-1');
+      await sees('Tu evento ya está disponible para los invitados');
+      await sees('Invitaciones por correo');
+      expect(root().querySelector('gtog-event-invitation-notice')?.textContent)
+        .toContain('GTog intentará enviar las invitaciones automáticamente. Puedes consultar su estado desde la gestión del evento');
+      expect(root().querySelector('a.primary[href="/events/id-1/manage"]')?.textContent).toBe('Gestionar evento');
+      expect(root().querySelector('a[href="/events/id-1/invitations"]')).toBeNull();
+      http.expectNone((request) => /send|whatsapp/.test(request.url));
+      await sees('Comprobando el envío de las invitaciones por correo…');
+      vi.advanceTimersByTime(2_000);
+      http.expectOne({ method: 'GET', url: '/api/events/id-1/dashboard' }).flush({ guests: [
+        { id: 'guest-1', email: 'eva@example.invalid', invitationStatus: 'SENT', deliveryChannel: 'EMAIL' },
+      ] });
+      await sees('Se ha enviado correctamente la invitación por correo electrónico');
+      vi.advanceTimersByTime(10_000);
+      http.expectNone((request) => /dashboard|invitations\/send/.test(request.url));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('allows the host to leave publication confirmation while checking email status', async () => {
+    await open('/events/id-2/edit-draft');
+    http.expectOne('/api/events/id-2').flush(fixed);
+    http.expectOne('/api/events/id-2/guests').flush([
+      { id: 'guest-1', name: 'Eva', email: 'eva@example.invalid', phoneE164: null },
+    ]);
+    await sees('Añade a tus invitados');
+    await clickWhenEnabled('Continuar a publicación');
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      await clickWhenEnabled('Publicar evento');
+      http.expectOne({ method: 'POST', url: '/api/events/id-2/publish' }).flush({ ...fixed, status: 'PUBLISHED' });
+      await sees('Comprobando el envío de las invitaciones por correo…');
+      vi.advanceTimersByTime(2_000);
+      const pending = http.expectOne({ method: 'GET', url: '/api/events/id-2/dashboard' });
+      const manage = root().querySelector<HTMLAnchorElement>('a.primary[href="/events/id-2/manage"]')!;
+      manage.click();
+      await vi.waitFor(() => http.expectOne('/api/auth/me').flush(account));
+      await vi.waitFor(() => http.expectOne('/api/events/id-2').flush({ ...fixed, status: 'PUBLISHED' }));
+      http.expectOne('/api/events/id-2/dashboard').flush({
+        guests: [], byOption: [], publicInvitation: { enabled: false, joined: 0, limit: 27, open: false },
+      });
+      await sees('Gestionar evento');
+      expect(pending.cancelled).toBe(true);
+      vi.advanceTimersByTime(12_000);
+      http.expectNone((request) => request.url.endsWith('/dashboard') || request.url.endsWith('/invitations/send'));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('preserves option IDs when editing a fixed draft and keeps the general PUT separate', async () => {
@@ -638,6 +691,7 @@ describe('event creation route', () => {
     await sees('Añade a tus invitados');
     click('Continuar a publicación');
     await sees('Revisa y publica');
+    expect(root().querySelector('gtog-event-invitation-notice')).toBeNull();
     await clickWhenEnabled('Publicar evento');
     const rejected = http.expectOne({ method: 'POST', url: '/api/events/id-2/publish' });
     expect(root().querySelector<HTMLButtonElement>('.review-actions .primary')?.disabled).toBe(true);
@@ -646,7 +700,9 @@ describe('event creation route', () => {
     expect(root().querySelector('gtog-event-preview')?.textContent).toContain('Entrada lateral');
     await clickWhenEnabled('Publicar evento');
     http.expectOne({ method: 'POST', url: '/api/events/id-2/publish' }).flush({ ...edited, status: 'PUBLISHED' });
-    await sees('¡Tu evento está publicado!');
+    await sees('¡Evento publicado!');
+    expect(root().querySelector('gtog-event-invitation-notice')).toBeNull();
+    http.expectNone((request) => request.url.endsWith('/invitations/send'));
   });
 
   it('clears the end time when the end date is removed and discards metadata only for a changed place', async () => {

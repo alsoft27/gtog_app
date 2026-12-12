@@ -264,6 +264,9 @@
           @if (saved) {
             <gtog-event-preview [event]="saved" [guestState]="{ kind: 'loaded', value: guests() }"
                                 [publicLimit]="publicLimit()" />
+            @if (hasGuestsWithEmail()) {
+              <gtog-event-invitation-notice heading="Invitaciones automáticas">Al publicar el evento, GTog intentará enviar automáticamente las invitaciones a los invitados con correo electrónico</gtog-event-invitation-notice>
+            }
             <div class="footer review-actions">
               <div class="actions">
                 <button type="button" (click)="advance(2)" [disabled]="busy() || needsReload()">Editar invitados</button>
@@ -275,11 +278,13 @@
         }
         @case (4) {
           <div class="success-icon" aria-hidden="true">✓</div>
-          <h2 id="stage-heading" tabindex="-1">¡Tu evento está publicado!</h2>
-          <p>Ya tienes todo preparado. Es hora de invitar a tus invitados.</p>
+          <h2 id="stage-heading" tabindex="-1">¡Evento publicado!</h2>
+          <p>Tu evento ya está disponible para los invitados</p>
+          @if (hasGuestsWithEmail()) {
+            <gtog-event-invitation-notice heading="Invitaciones por correo">GTog intentará enviar las invitaciones automáticamente. Puedes consultar su estado desde la gestión del evento</gtog-event-invitation-notice>
+          }
+          <gtog-event-invitation-check-status [state]="invitationCheck.state()" />
           <section class="section">
-            <h3>Enviar invitaciones</h3>
-            <p>Correo, WhatsApp asistido o enlace individual.</p>
             @if (publicUrl(); as url) {
               <p class="notice success">Enlace público de inscripción<br>{{ url }}</p>
             } @else if (publicLinkUnavailable()) {
@@ -287,7 +292,7 @@
               <button type="button" [disabled]="busy()" (click)="readPublicLink()">Volver a consultar</button>
             }
             <div class="actions">
-              <a class="button primary" [routerLink]="['/events', saved?.id, 'invitations']">Enviar invitaciones</a>
+              <a class="button primary" [routerLink]="['/events', saved?.id, 'manage']">Gestionar evento</a>
               <a class="button" [routerLink]="['/events', saved?.id]">Ir al evento</a>
             </div>
           </section>

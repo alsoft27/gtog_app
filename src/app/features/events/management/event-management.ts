@@ -15,6 +15,9 @@ import { EventDeleteDialog, type EventDeletion } from '../event-delete-dialog';
 import { EventGuestListState } from '../event-guest-list-controls';
 import { EventGuestRow } from '../event-guest-row';
 import { EventGuestSearch, guestSearch } from '../event-guest-search';
+import { EventInvitationCheckStatus } from '../event-invitation-check-status';
+import { EventInvitationCheck } from '../event-invitation-check';
+import { EventInvitationNotice } from '../event-invitation-notice';
 import { eventStatuses, type EventResponse } from '../event-model';
 import { EventPreview } from '../event-preview';
 import { EventWriteApi } from '../event-write-api';
@@ -41,7 +44,8 @@ const guestFields: Readonly<Record<string, string>> = {
 };
 
 @Component({
-  imports: [RouterLink, ReactiveFormsModule, EventPreview, ScheduleFields, InternationalPhoneField, EventGuestRow, EventGuestListState, EventGuestSearch, CopyButton, EventDeleteDialog],
+  imports: [RouterLink, ReactiveFormsModule, EventPreview, ScheduleFields, InternationalPhoneField, EventGuestRow, EventGuestListState, EventGuestSearch, CopyButton, EventDeleteDialog, EventInvitationNotice, EventInvitationCheckStatus],
+  providers: [EventInvitationCheck],
   templateUrl: './event-management.html',
   styleUrls: ['../event-styles.css', './event-management.css'],
   host: { '(window:beforeunload)': 'warnOnUnload($event)' },
@@ -54,6 +58,7 @@ export class EventManagement {
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly router = inject(Router);
+  protected readonly invitationCheck = inject(EventInvitationCheck);
   protected readonly deletion = viewChild(EventDeleteDialog);
   private readonly removed = signal(false);
   private readonly fb = inject(FormBuilder).nonNullable;
@@ -83,6 +88,11 @@ export class EventManagement {
   protected readonly guestForm = this.fb.group(emptyGuest);
   protected readonly editingGuest = signal<ManagedGuest | null>(null);
   protected readonly queuedGuests = signal<GuestInput[]>([]);
+  private readonly guestEmail = toSignal(this.guestForm.controls.email.valueChanges, { initialValue: '' });
+  protected readonly showGuestInvitationNotice = computed(() =>
+    this.event()?.status === 'PUBLISHED' && !this.editingGuest() && !!this.guestEmail().trim());
+  protected readonly batchGuestsWithEmail = computed(() =>
+    this.event()?.status === 'PUBLISHED' ? this.queuedGuests().filter((guest) => !!guest.email).length : 0);
   protected readonly batchErrors = signal<ReadonlyMap<number, string>>(new Map());
   protected readonly search = signal('');
   protected readonly guestFilter = signal('all');
@@ -107,6 +117,7 @@ export class EventManagement {
     effect(() => {
       const id = this.id();
       untracked(() => {
+        this.invitationCheck.clear();
         this.removed.set(false);
         this.lastLoadedEvent = null;
         this.event.set(null);
@@ -142,6 +153,7 @@ export class EventManagement {
 
   protected applyDeletion({ id, kind }: EventDeletion): void {
     if (id !== this.id()) return;
+    this.invitationCheck.clear();
     this.removed.set(true);
     this.event.set(null);
     this.data.set(null);
@@ -192,6 +204,7 @@ export class EventManagement {
     if (this.busy()) return;
     this.cancelConfirmation();
     this.section.set(section);
+    if (section !== 'guests') this.invitationCheck.clear();
     if (!this.needsReload()) this.error.set('');
     this.feedback.set('');
   }
@@ -263,7 +276,12 @@ export class EventManagement {
     const request = existing
       ? this.writes.updateGuest(event.id, existing.id, guest)
       : this.writes.addGuest(event.id, guest);
-    void this.write(request, existing ? 'Invitado actualizado.' : 'Invitado incorporado.', () => this.clearGuest());
+    void this.write(request, existing ? 'Invitado actualizado.' : 'Invitado incorporado.', (saved) => {
+      this.clearGuest();
+      if (!existing && event.status === 'PUBLISHED') {
+        this.invitationCheck.start(event.id, [saved], () => this.loading());
+      }
+    });
   }
 
   protected removeQueued(index: number): void {
@@ -277,7 +295,10 @@ export class EventManagement {
     if (!event || !rows.length || !this.editable() || this.locked()) return;
     this.batchErrors.set(new Map());
     this.recordNewGuests(rows, true);
-    void this.write(this.writes.addGuests(event.id, rows), 'Invitados incorporados.', () => this.queuedGuests.set([]));
+    void this.write(this.writes.addGuests(event.id, rows), 'Invitados incorporados.', (saved) => {
+      this.queuedGuests.set([]);
+      if (event.status === 'PUBLISHED') this.invitationCheck.start(event.id, saved, () => this.loading());
+    });
   }
 
   protected switchRegistration(): void {
@@ -350,6 +371,7 @@ export class EventManagement {
     const keepSchedule = !!previous && savedSection !== 'schedule' && this.scheduleChanged(previous);
     const keepDeadline = !!previous && savedSection !== 'deadline' && this.deadline.value !== (previous.responseDeadline ?? '');
     const version = ++this.loadVersion;
+    this.invitationCheck.stopRead();
     this.loading.set(true);
     this.needsReload.set(true);
     this.notFound.set(false);
@@ -434,17 +456,18 @@ export class EventManagement {
     this.unconfirmed = null;
   }
 
-  private async write(request: Observable<unknown>, success: string, applied?: () => void, savedSection?: ScheduleSection): Promise<void> {
+  private async write<T>(request: Observable<T>, success: string, applied?: (result: T) => void, savedSection?: ScheduleSection): Promise<void> {
     if (this.locked()) return;
     const id = this.id();
+    this.invitationCheck.clear();
     this.busy.set(true);
     this.feedback.set('');
     this.error.set('');
     try {
-      await this.read(request);
+      const result = await this.read(request);
       if (this.id() !== id || this.destroy.destroyed) return;
       this.unconfirmed = null;
-      applied?.();
+      applied?.(result);
       this.feedback.set(success);
       await this.load(id, savedSection);
     } catch (error: unknown) {

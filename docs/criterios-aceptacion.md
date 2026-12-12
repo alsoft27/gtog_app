@@ -63,6 +63,9 @@ Registrar por separado la evidencia técnica automatizada y la revisión manual.
 | A57 | Confirmación y activación opcional | Tras la escritura confirmada con correo y sin sesión, mostrar confirmación y activación en tarjetas separadas. Acceso al reenvío público existente y a enlaces autorizados cuando corresponda. Para invitado sin correo o con sesión, conservar la confirmación sin tarjeta de activación. |
 | A58 | Eliminación definitiva de eventos propios | Papelera en Organizo y Gestión para los cuatro estados, confirmación única y DELETE con sesión y CSRF. Solo un 204 muestra éxito. Conservar filtros y métricas en Organizo y volver desde Gestión. |
 | A59 | Errores de eliminación | Distinguir sesión, CSRF, indisponibilidad, conflicto y resultado incierto. Verificar con GET cuando corresponda y pedir confirmación explícita de nuevo. |
+| A60 | Publicación e invitaciones automáticas | Con invitados con correo, aviso antes y después de publicar. El 200 confirma el evento. Gestionar evento es la acción principal y Angular no envía invitaciones al publicar. |
+| A61 | Altas y seguimiento de invitaciones | Las altas con correo en un evento publicado muestran aviso para los nuevos invitados. El 201 confirma el alta. El panel muestra «Sin envío registrado», ofrece recarga manual y conserva el envío manual y sus cuotas. |
+| A62 | Comprobación temporal del correo automático | Después de confirmar una publicación o alta con correo, consultar el seguimiento cada dos segundos dentro de una ventana de diez, solo para los invitados de la operación. Confirmar con canal EMAIL y estado SENT u OPENED. Mostrar resultado completo, parcial o sin confirmar. Terminar al confirmar todos, al vencer la ventana o al salir de la pantalla. Sin consultas concurrentes ni envío manual automático. |
 
 ## Cierre
 
@@ -76,4 +79,9 @@ El 11 de diciembre de 2026, el titular aprobó definitivamente las etapas 8.4.4,
 
 ### Aprobación de 8.4.9
 
-El titular aprobó funcional y visualmente las correcciones de A07 y A44 tras completar las pruebas manuales. El cierre conserva las verificaciones técnicas de la implementación. La identificación automática de invitados por correo sigue en el backlog evolutivo y la adaptación del frontend de 8.4.10 queda pendiente. [Evidencia de 8.4.9](seguimiento-implementacion.md#bloque-849--correcciones-previas-a-la-publicación)
+El titular aprobó funcional y visualmente las correcciones de A07 y A44 tras completar las pruebas manuales. El cierre conserva las verificaciones técnicas de la implementación. La identificación automática de invitados por correo sigue en el backlog evolutivo y queda fuera del MVP. [Evidencia de 8.4.9](seguimiento-implementacion.md#bloque-849--correcciones-previas-a-la-publicación)
+
+
+### Aprobación de 8.4.10
+
+El titular aprobó funcional y visualmente A60–A62. Validó el envío real con Mailjet al publicar y al confirmar altas en eventos publicados, así como la confirmación automática de los envíos registrados. El procesamiento sigue siendo de mejor esfuerzo. El 200 o 201 confirma la escritura, y la aceptación del proveedor acredita el envío registrado cuando consta en los datos del servidor. Este registro no acredita la entrega en el buzón. Quedan cerrados 8.4.10 y el bloque 8.4. [Evidencia de cierre](seguimiento-implementacion.md#cierre-definitivo-tras-8410)

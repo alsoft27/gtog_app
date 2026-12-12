@@ -7,7 +7,7 @@ export interface SavedGuest {
 
 export type GuestContact = Pick<SavedGuest, 'name' | 'email' | 'phoneE164'>;
 
-export const invitationStatuses = { NOT_SENT: 'Sin enviar', SENT: 'Enviada', OPENED: 'Enlace abierto' } as const;
+export const invitationStatuses = { NOT_SENT: 'Sin envío registrado', SENT: 'Enviada', OPENED: 'Enlace abierto' } as const;
 export const deliveryChannels = { EMAIL: 'Correo', WHATSAPP: 'WhatsApp', TELEGRAM: 'Telegram', LINK: 'Enlace' } as const;
 export type InvitationStatus = keyof typeof invitationStatuses;
 export type DeliveryChannel = keyof typeof deliveryChannels;

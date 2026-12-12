@@ -11,6 +11,7 @@
 @if (loading() || busy()) { <p role="status">{{ busy() ? 'Procesando cambios…' : 'Cargando datos del evento…' }}</p> }
 @if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
 @if (feedback()) { <p class="notice success" role="status">{{ feedback() }}</p> }
+<gtog-event-invitation-check-status [state]="invitationCheck.state()" />
 @if (needsReload() && !loading() && !busy() && !notFound()) {
   <button type="button" (click)="reload()">Recargar datos del evento</button>
 }
@@ -177,6 +178,9 @@
                 <input id="management-guest-email" type="email" formControlName="email">
                 <gtog-international-phone fieldId="management-guest-phone" formControlName="phone" />
                 @if (editingGuest()?.source !== 'PUBLIC_LINK') { <p>Indica al menos un medio de contacto.</p> }
+                @if (showGuestInvitationNotice()) {
+                  <gtog-event-invitation-notice>GTog intentará enviar automáticamente la invitación al nuevo invitado con correo electrónico</gtog-event-invitation-notice>
+                }
                 <div class="actions">
                   <button type="submit" class="primary">{{ editingGuest() ? 'Guardar invitado' : 'Incorporar invitado' }}</button>
                   @if (editingGuest()) {
@@ -202,6 +206,11 @@
                     </li>
                   }
                 </ul>
+                @if (batchGuestsWithEmail()) {
+                  <gtog-event-invitation-notice>{{ batchGuestsWithEmail() === 1
+                    ? 'GTog intentará enviar automáticamente la invitación al nuevo invitado con correo electrónico'
+                    : 'GTog intentará enviar automáticamente las invitaciones a los nuevos invitados con correo electrónico' }}</gtog-event-invitation-notice>
+                }
                 <div class="actions"><button type="button" class="primary" [disabled]="locked() || confirmation() !== null" (click)="saveBatch()">Guardar lote</button></div>
               </div>
             }

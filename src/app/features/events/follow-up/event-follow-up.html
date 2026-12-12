@@ -28,6 +28,9 @@
       } @else if (published) {
         <a class="button primary" [routerLink]="['/events', event.id, 'invitations']">Enviar invitaciones</a>
       }
+      @if (!readError()) {
+        <button type="button" [disabled]="loading() || busy() || confirmation() !== null" (click)="retry()">Actualizar seguimiento</button>
+      }
       @if (published || event.status === 'DRAFT') {
         <a class="button" [routerLink]="['/events', event.id, 'manage']">Gestionar evento</a>
       }
@@ -42,7 +45,7 @@
       <div class="card"><dt>Invitados</dt><dd>{{ data.totals.guests }}</dd></div>
       <div class="card"><dt>Correo habilitado</dt><dd>{{ totals.email }}</dd></div>
       <div class="card"><dt>WhatsApp habilitado</dt><dd>{{ totals.whatsapp }}</dd></div>
-      <div class="card"><dt>Pendientes de envío</dt><dd>{{ totals.pending ?? 'Sin dato' }}</dd></div>
+      <div class="card"><dt>{{ invitationStatuses.NOT_SENT }}</dt><dd>{{ totals.pending ?? 'Sin dato' }}</dd></div>
     </dl>
   } @else {
     <dl class="metrics" aria-label="Contadores del evento">
@@ -56,6 +59,9 @@
         }
       </dl>
   }
+
+  <p class="small">«Sin envío registrado» puede corresponder a un envío pendiente, omitido, fallido o sin registrar.
+    En correo, «Enviada» indica que el proveedor aceptó el mensaje.</p>
 
   @if (sendingView && published) {
     @if (quota(); as limit) {
@@ -255,7 +261,7 @@
         }
         <div><label for="followup-status">Invitación</label>
           <select #status id="followup-status" [value]="statusFilter()" (change)="statusFilter.set(status.value); showAll.set(false)">
-            <option value="all">Todos los estados</option><option value="NOT_SENT">Sin enviar</option>
+            <option value="all">Todos los estados</option><option value="NOT_SENT">{{ invitationStatuses.NOT_SENT }}</option>
             <option value="SENT">Enviada</option><option value="OPENED">Enlace abierto</option>
           </select>
         </div>

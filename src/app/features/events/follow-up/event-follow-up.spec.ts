@@ -270,7 +270,7 @@ describe('host invitations and follow-up', () => {
     await click('Copiar enlace individual de Ángela Pérez');
     await see('¡Enlace copiado!');
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining('/r/prueba-ana'));
-    expect(row.querySelector('gtog-guest-invitation-status')?.textContent).toContain('Sin enviar');
+    expect(row.querySelector('gtog-guest-invitation-status')?.textContent).toContain('Sin envío registrado');
     http.expectNone((request) => request.method !== 'GET');
   });
 
@@ -449,7 +449,7 @@ describe('host invitations and follow-up', () => {
     choose('Seleccionar a Bruno');
     await see('Enviar correo (2)');
     await see('Preparar WhatsApp (2)');
-    await click('Pendientes de envío');
+    await click('Sin envío registrado');
     expect(root().querySelectorAll('.invitation-guest')).toHaveLength(4);
     await click('Con WhatsApp disponible');
     input('#followup-search', '+34 612 345 678');
@@ -459,6 +459,25 @@ describe('host invitations and follow-up', () => {
     const send = [...root().querySelectorAll<HTMLButtonElement>('.send-actions button')];
     expect(send.every((button) => button.disabled)).toBe(true);
     http.expectNone((request) => request.method === 'POST');
+  });
+
+  it('reads new invitation status on manual refresh and leaves the panel idle between refreshes', async () => {
+    const invitee = guest('update', 'Elena');
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      await open('tracking', fixed, panel([invitee]));
+      expect(root().querySelector('.status-label')?.textContent).toBe('Sin envío registrado');
+      expect(root().textContent).toContain('puede corresponder a un envío pendiente, omitido, fallido o sin registrar');
+      vi.advanceTimersByTime(60_000);
+      http.expectNone((request) => request.url.startsWith(api));
+      await click('Actualizar seguimiento');
+      await flush(fixed, panel([{ ...invitee, invitationStatus: 'SENT', deliveryChannel: 'EMAIL' }]), []);
+      expect(root().querySelector('.status-label')?.textContent).toBe('Enviada');
+      vi.advanceTimersByTime(60_000);
+      http.expectNone((request) => request.url.startsWith(api));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('selects all filtered guests across pagination and shows how many remain beyond the batch limit', async () => {
@@ -495,7 +514,7 @@ describe('host invitations and follow-up', () => {
     const rows = root().querySelectorAll('.invitation-guest');
     expect(rows[1].querySelector('textarea')?.value).toBe(location.origin + '/r/prueba-bruno');
     expect(rows[1].querySelector('.toast')).toBeNull();
-    expect(rows[1].querySelector('.status-label')?.textContent).toBe('Sin enviar');
+    expect(rows[1].querySelector('.status-label')?.textContent).toBe('Sin envío registrado');
     http.expectNone((request) => request.method === 'POST');
   });
 

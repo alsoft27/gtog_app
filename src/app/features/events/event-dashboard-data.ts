@@ -13,6 +13,20 @@ export function count(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }
 
+export function recordedEmailInvitations(value: unknown): ReadonlyMap<string, string> {
+  const { guests } = record(value);
+  if (!Array.isArray(guests)) throw new Error('Respuesta de seguimiento inesperada');
+  const sent = new Map<string, string>();
+  for (const guest of guests) {
+    const { id, email, deliveryChannel, invitationStatus } = record(guest);
+    if (typeof id === 'string' && typeof email === 'string' && deliveryChannel === 'EMAIL' &&
+      (invitationStatus === 'SENT' || invitationStatus === 'OPENED')) {
+      sent.set(id, email);
+    }
+  }
+  return sent;
+}
+
 export function managementData(value: unknown) {
   const { guests, byOption, publicInvitation } = record(value);
   const { enabled, joined, limit, open } = record(publicInvitation);

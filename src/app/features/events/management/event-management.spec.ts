@@ -5,6 +5,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { routes } from '../../../app.routes';
 import { provideApiHttp } from '../../../core/http/api-xsrf';
+import { type ManagedGuest } from '../event-dashboard-data';
 import { type EventResponse } from '../event-model';
 
 const account = { id: 'host', name: 'Ana', email: 'ana@example.invalid', timeZone: 'Europe/Madrid', emailVerified: true };
@@ -25,10 +26,10 @@ const poll: EventResponse = {
     { id: 'day-b', date: '2028-05-22', startTime: '18:00:00' },
   ] },
 };
-const guest = { id: 'guest-a', name: 'Ángela Pérez', email: 'angela@example.invalid', phoneE164: '+34612345678', source: 'HOST', answered: true };
-const publicGuest = { id: 'guest-b', name: 'Mar', email: null, phoneE164: null, source: 'PUBLIC_LINK', answered: false };
+const guest = { id: 'guest-a', name: 'Ángela Pérez', email: 'angela@example.invalid', phoneE164: '+34612345678', source: 'HOST', answered: true } satisfies ManagedGuest;
+const publicGuest = { id: 'guest-b', name: 'Mar', email: null, phoneE164: null, source: 'PUBLIC_LINK', answered: false } satisfies ManagedGuest;
 
-function panel(guests = [guest, publicGuest], enabled = false) {
+function panel(guests: readonly ManagedGuest[] = [guest, publicGuest], enabled = false) {
   return {
     guests,
     byOption: [{ optionId: 'yes', count: 1 }],
@@ -249,11 +250,16 @@ describe('host event management', () => {
     await see('Aún no hay invitados añadidos.');
     fill('#management-guest-name', guest.name);
     fill('#management-guest-email', guest.email);
+    await see('GTog intentará enviar automáticamente la invitación al nuevo invitado con correo electrónico');
     await click('Incorporar invitado');
     const add = http.expectOne({ method: 'POST', url: url + '/guests' });
     expect(add.request.body).toEqual({ name: guest.name, email: guest.email, phone: null });
     add.flush(guest, { status: 201, statusText: 'Created' });
     await refresh(fixed, panel([guest]));
+    await see('Invitado incorporado.');
+    await see('Comprobando el envío de las invitaciones por correo…');
+    expect(root().querySelector('form gtog-event-invitation-notice')).toBeNull();
+    http.expectNone(url + '/invitations/send');
     fill('#management-guest-name', 'Otra persona');
     fill('#management-guest-email', guest.email);
     await click('Añadir al lote');
@@ -263,6 +269,66 @@ describe('host event management', () => {
     batch.flush({ errors: [{ index: 0, code: 'DUPLICATE_IN_EVENT' }] }, { status: 409, statusText: 'Conflict' });
     await see('El contacto ya pertenece a este evento.');
     expect(root().querySelector('.batch')?.textContent).toContain('Otra persona');
+  });
+
+  it.each([
+    { status: 'DRAFT', email: 'eva@example.invalid', phone: '' },
+    { status: 'PUBLISHED', email: '', phone: '+34612345678' },
+  ] as const)('adds a guest without an automatic invitation notice for %o', async ({ status, email, phone }) => {
+    const event = { ...fixed, status };
+    await open(event, panel([]));
+    await click('Invitados');
+    fill('#management-guest-name', 'Eva');
+    if (email) fill('#management-guest-email', email);
+    if (phone) fill('#management-guest-phone', phone);
+    expect(root().querySelector('gtog-event-invitation-notice')).toBeNull();
+    await click('Incorporar invitado');
+    const write = http.expectOne({ method: 'POST', url: url + '/guests' });
+    expect(write.request.body).toEqual({ name: 'Eva', email: email || null, phone: phone || null });
+    const row = { ...guest, name: 'Eva', email: email || null, phoneE164: phone || null };
+    write.flush(row, { status: 201, statusText: 'Created' });
+    await refresh(event, panel([row]));
+    await see('Invitado incorporado.');
+    http.expectNone(url + '/invitations/send');
+  });
+
+  it('shows the automatic invitation notice for a published batch and confirms only newly incorporated guests', async () => {
+    await open(fixed, panel([guest]));
+    await click('Invitados');
+    for (const [name, email] of [['Eva', 'eva@example.invalid'], ['Luis', 'luis@example.invalid']]) {
+      fill('#management-guest-name', name);
+      fill('#management-guest-email', email);
+      await click('Añadir al lote');
+    }
+    await see('GTog intentará enviar automáticamente las invitaciones a los nuevos invitados con correo electrónico');
+    await click('Guardar lote');
+    const batch = http.expectOne({ method: 'POST', url: url + '/guests/batch' });
+    expect(batch.request.body.guests.map(({ email }: { email: string }) => email)).toEqual(['eva@example.invalid', 'luis@example.invalid']);
+    const rows = [
+      { ...guest, id: 'guest-eva', name: 'Eva', email: 'eva@example.invalid' },
+      { ...guest, id: 'guest-luis', name: 'Luis', email: 'luis@example.invalid' },
+    ];
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      batch.flush(rows, { status: 201, statusText: 'Created' });
+      await refresh(fixed, panel([guest, ...rows]));
+      await see('Invitados incorporados.');
+      await see('Comprobando el envío de las invitaciones por correo…');
+      for (let i = 0; i < 4; i++) {
+        vi.advanceTimersByTime(2_000);
+        http.expectOne({ method: 'GET', url: url + '/dashboard' }).flush({ guests: [
+          { ...guest, invitationStatus: 'SENT', deliveryChannel: 'EMAIL' },
+          { ...rows[0], invitationStatus: 'SENT', deliveryChannel: 'EMAIL' },
+          { ...rows[1], invitationStatus: 'OPENED', deliveryChannel: null },
+        ] });
+      }
+      vi.advanceTimersByTime(2_000);
+      await see('Se han enviado 1 de las 2 invitaciones por correo electrónico');
+      expect(root().textContent).not.toContain('Invitaciones enviadas');
+      http.expectNone(url + '/invitations/send');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('confirms removal of a guest with a response and reads the remaining contacts', async () => {
