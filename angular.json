@@ -19,10 +19,11 @@
             "tsConfig": "tsconfig.app.json",
             "index": "src/index.html",
             "styles": ["src/styles.css"],
-            "assets": [{ "glob": "**/*", "input": "public", "ignore": ["config/mapbox.json"] }]
+            "assets": [{ "glob": "**/*", "input": "public", "ignore": ["config/**"] }]
           },
           "configurations": {
             "production": {
+              "optimization": { "scripts": true, "styles": true, "fonts": false },
               "budgets": [
                 { "type": "initial", "maximumWarning": "500kB", "maximumError": "1MB" },
                 { "type": "anyComponentStyle", "maximumWarning": "4kB", "maximumError": "8kB" }

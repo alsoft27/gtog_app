@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { runtimeConfiguration } from '../../core/config/runtime-configuration';
 import { GuestMapProvider, coordinates } from './guest-map-provider';
 import { guestDate } from './guest-model';
 
@@ -43,7 +44,7 @@ describe('Mapbox guest map', () => {
     expect(mapUrl.pathname).toContain('/static/pin-l+6554e8(-3.7,40.41)/-3.7,40.41,16/640x340');
     expect(mapUrl.searchParams.get('attribution')).toBe('true');
     expect(String(url)).not.toContain('Biblioteca');
-    expect(options).toEqual({ signal, referrerPolicy: 'origin', cache: 'no-store', credentials: 'omit' });
+    expect(options).toEqual({ signal, referrerPolicy: 'strict-origin', cache: 'no-store', credentials: 'omit' });
     expect(coordinates(0, 0)).toEqual({ latitude: 0, longitude: 0 });
     expect(coordinates(40, null)).toBeNull();
     expect(coordinates(85.0511, 180)).toEqual({ latitude: 85.0511, longitude: 180 });
@@ -66,7 +67,7 @@ describe('Mapbox guest map', () => {
     expect(result).toMatchObject({ kind: 'found', precision: 'approximate', directions: null, image: expect.any(Blob) });
     expect(searchUrls().map((url) => url.searchParams.get('q'))).toEqual(['Puerto de Alicante, Alicante, España']);
     expect(searchUrls()[0].searchParams.has('types')).toBe(false);
-    expect(request.mock.calls[1][1]).toMatchObject({ referrerPolicy: 'origin', cache: 'no-store', credentials: 'omit', signal });
+    expect(request.mock.calls[1][1]).toMatchObject({ referrerPolicy: 'strict-origin', cache: 'no-store', credentials: 'omit', signal });
     const mapUrl = new URL(String(request.mock.calls[2][0]));
     expect(mapUrl.pathname).toContain('/static/pin-l+6554e8(-0.48,38.34)/-0.48,38.34,15/640x340');
     expect(mapUrl.searchParams.get('attribution')).toBe('true');
@@ -155,6 +156,29 @@ describe('Mapbox guest map', () => {
     expect(request).toHaveBeenCalledTimes(3);
   });
 
+  it('uses the deployment token in memory and requests the image only on demand', async () => {
+    TestBed.configureTestingModule({
+      providers: [{ provide: runtimeConfiguration, useValue: { mapboxPublicToken: 'pk.example-for-tests' } }],
+    });
+    const provider = TestBed.inject(GuestMapProvider);
+    expect(request).not.toHaveBeenCalled();
+    request.mockResolvedValueOnce(image());
+
+    await expect(provider.load({ ...venue, ...point }, signal)).resolves.toMatchObject({ kind: 'found' });
+    expect(request).toHaveBeenCalledTimes(1);
+    const [url, options] = request.mock.calls[0];
+    expect(new URL(String(url)).searchParams.get('access_token')).toBe('pk.example-for-tests');
+    expect(options?.referrerPolicy).toBe('strict-origin');
+  });
+
+  it('keeps the deployment map disabled when the optional token is absent', async () => {
+    TestBed.configureTestingModule({
+      providers: [{ provide: runtimeConfiguration, useValue: { mapboxPublicToken: null } }],
+    });
+
+    await expect(TestBed.inject(GuestMapProvider).load(venue, signal)).resolves.toEqual({ kind: 'unconfigured' });
+    expect(request).not.toHaveBeenCalled();
+  });
 });
 
 describe('guest temporal precision', () => {

@@ -656,3 +656,22 @@ Se conservan las evidencias de 240 pruebas superadas en 23 archivos, las tres co
 Quedan cerrados 8.4.10 y el bloque 8.4. Se congela el alcance funcional del MVP y se conserva el [backlog evolutivo](#mejoras-futuras), incluida la identificación automática de invitados a partir de invitaciones por correo.
 
 El [bloque 8.3](backend-reference/plan-iteracion-1.md#bloque-83--requisitos-previos-a-publicar) queda pendiente de autorización. Antes de publicar quedan por verificar la protección frente al abuso y los límites de petición, HTTPS, cookies, CORS y CSRF, la protección de tokens en referentes y registros, y la configuración de URL pública, MongoDB, SMTP y secretos. También quedan pendientes en el entorno de publicación la validación del remitente y DNS, la gestión de rebotes y quejas, la configuración de instancia única y las métricas y recuperación de la cola de correo.
+
+## Bloque 8.3.3.2 · Dockerización del frontend
+
+El titular confirmó el cierre de 8.3.1, 8.3.2 y de la implementación de 8.3.3.1. Aprobó que la imagen optimizada de Angular se promueva por digest entre entornos, con un montaje externo público obligatorio. NGINX sirve los recursos en `8080`, aplica la caché por tipo de respuesta y reduce los logs HTTP a metadatos de operación. La cabecera `strict-origin` preserva la restricción prevista de Mapbox. El frontend valida el montaje antes de arrancar y Mapbox solo se consulta bajo demanda. [Contrato para `gtog_infra`](despliegue-frontend.md)
+
+| Verificación ejecutada | Resultado |
+|---|---|
+| `npm test` | 259 pruebas superadas en 24 archivos, incluidas las 240 anteriores. HTTP y Mapbox simulados, sin navegador. |
+| Compilaciones Angular | Producción, desarrollo y configuración visual correctas. Producción publica los bundles con hash en `dist/gtog/browser`. |
+| Comprobaciones TypeScript | Aplicación, configuración visual y pruebas correctas. |
+| Artefactos y arranque compilado | 35 bundles coinciden con la regla de caché inmutable y se publican los siete recursos estáticos previstos. La inspección no detectó JSON runtime, respaldo local, tokens ni URL absoluta de API. En DOM simulado, el bundle de producción muestra el aviso de arranque ante el 404 de configuración, sin arrancar Angular ni pedir servicios externos. |
+| Contexto Docker y NGINX | Revisión estática de las bases, los archivos copiados, el usuario final, las directivas de rutas y caché y el reemplazo del log de acceso heredado. Compilación Angular correcta con los 126 archivos del contexto modelado y las dependencias locales ya instaladas. |
+| Contrato y documentación | OpenAPI conserva sus dos copias idénticas y el contenido del backend. Se verifican el manifiesto SHA-256 actualizado y `git diff --check`. |
+
+### Cierre de la implementación
+
+El titular aprobó el bloque 8.3.3.2 y autorizó su consolidación. La revisión de cierre comprobó que ambos ejemplos de despliegue usan el mismo digest, que la compilación del contenedor exige el montaje externo y que los modos local y visual conservan sus entradas. Se revisaron las cabeceras, la caché, las respuestas 404 y la configuración de logs de NGINX. La sonda HTTP acredita que el fichero se puede servir. Angular valida su contenido. Se conserva la evidencia técnica registrada durante la implementación.
+
+Quedan pendientes, en un entorno autorizado, la construcción y ejecución de la imagen, las pruebas HTTP de NGINX, los montajes y sus permisos, las sondas y señales de parada, la privacidad de los logs con tokens sintéticos, los límites de recursos, el análisis de vulnerabilidades y el comportamiento de pestañas abiertas durante el cambio de bundles. El enrutamiento y la privacidad de logs en Caddy, así como la validación real de Search Box y Static Images con tokens restringidos por dominio, se comprobarán en sus bloques correspondientes. [Matriz de validación pendiente](despliegue-frontend.md#validaciones-pendientes-en-un-entorno-autorizado)

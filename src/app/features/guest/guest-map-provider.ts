@@ -1,4 +1,5 @@
-import { Injectable } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
+import { loadLocalMapboxToken, runtimeConfiguration, type RuntimeConfiguration } from '../../core/config/runtime-configuration';
 import { type GuestVenue } from './guest-model';
 
 export interface Coordinates { readonly latitude: number; readonly longitude: number }
@@ -16,7 +17,7 @@ export function coordinates(latitude: unknown, longitude: unknown): Coordinates 
 }
 
 type SearchFeature = { geometry?: { coordinates?: unknown } };
-const mapboxRequest = { cache: 'no-store', credentials: 'omit', referrerPolicy: 'origin' } as const;
+const mapboxRequest = { cache: 'no-store', credentials: 'omit', referrerPolicy: 'strict-origin' } as const;
 const maxQueryLength = 256;
 // Base --primary from tokens.css, for the light Streets map in both interface themes.
 const markerColor = '6554e8';
@@ -34,15 +35,17 @@ function searchQueries({ placeName, address }: GuestVenue): readonly string[] {
   return [...queries.values()];
 }
 
-@Injectable({ providedIn: 'root', useFactory: () => new MapboxGuestMap() })
+@Injectable({ providedIn: 'root', useFactory: () => new MapboxGuestMap(inject(runtimeConfiguration)) })
 export abstract class GuestMapProvider {
   abstract load(venue: GuestVenue, signal: AbortSignal): Promise<MapResult>;
 }
 
 class MapboxGuestMap implements GuestMapProvider {
+  constructor(private readonly configuration: RuntimeConfiguration | null) {}
+
   async load(venue: GuestVenue, signal: AbortSignal): Promise<MapResult> {
     try {
-      const token = await this.publicToken(signal);
+      const token = this.configuration ? this.configuration.mapboxPublicToken : await loadLocalMapboxToken(signal);
       if (!token) return { kind: 'unconfigured' };
       const stored = coordinates(venue.latitude, venue.longitude);
       const point = stored ?? await this.lookup(venue, token, signal);
@@ -62,17 +65,6 @@ class MapboxGuestMap implements GuestMapProvider {
     } catch {
       return { kind: 'error' };
     }
-  }
-
-  private async publicToken(signal: AbortSignal): Promise<string | null> {
-    const response = await fetch('/config/mapbox.json', {
-      signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error',
-    });
-    if (response.status === 404) return null;
-    if (!response.ok) throw new Error('Map configuration unavailable');
-    const data: { publicToken?: unknown } | null = await response.json().catch(() => null);
-    const token = typeof data?.publicToken === 'string' ? data.publicToken.trim() : '';
-    return /^pk\.[\w.-]+$/.test(token) ? token : null;
   }
 
   private async lookup(venue: GuestVenue, token: string, signal: AbortSignal): Promise<Coordinates | null> {

@@ -13,6 +13,8 @@ h2 { font-size: 20px; margin: 0 0 8px; }
 p { color: var(--muted); line-height: 1.6; margin: 6px 0 16px; }
 a { color: var(--primary); }
 
+.startup-error { max-inline-size: 40rem; margin-inline: auto; padding: 2rem 1rem; }
+
 button, input, select, textarea { font: inherit; }
 
 :where(button, a, input, select, textarea):focus-visible {

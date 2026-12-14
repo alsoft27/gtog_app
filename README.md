@@ -1,6 +1,10 @@
 # GTog
 
-Frontend Angular de GTog. El [paquete de diseño](docs/README.md) reúne el prototipo v6 aprobado, el contrato OpenAPI y los criterios de aceptación. El [seguimiento de implementación](docs/seguimiento-implementacion.md) recoge el estado de cada bloque. El alcance funcional del primer MVP está cerrado y aprobado desde el 2 de diciembre de 2026. Incluye la edición de eventos publicados, el muro social y la integración con los [correos transaccionales del backend](docs/backend-reference/correos-transaccionales.md). La revisión final del frontend (8.1) y la adaptación al flujo seguro de autenticación (8.2) están aprobadas. La preparación del despliegue (8.3) queda pendiente de autorización. El bloque 8.4 incorpora la inscripción con respuesta y las participaciones autenticadas. El titular aprobó definitivamente 8.4.4, 8.4.5 y 8.4.6 el 11 de diciembre de 2026 y congeló el alcance funcional del MVP para la primera publicación. El titular aprobó después la eliminación definitiva de eventos propios en 8.4.8. El [bloque 8.4 queda cerrado](docs/seguimiento-implementacion.md#cierre-definitivo-tras-848) y el alcance funcional permanece congelado para la primera publicación.
+Frontend Angular de GTog. El [paquete de diseño](docs/README.md) reúne el prototipo v6 aprobado, el contrato OpenAPI y los criterios de aceptación. El [seguimiento de implementación](docs/seguimiento-implementacion.md) recoge el estado de cada bloque. El alcance funcional del primer MVP está cerrado y aprobado desde el 2 de diciembre de 2026. Incluye la edición de eventos publicados, el muro social y la integración con los [correos transaccionales del backend](docs/backend-reference/correos-transaccionales.md). La revisión final del frontend (8.1) y la adaptación al flujo seguro de autenticación (8.2) están aprobadas. El [bloque 8.4 queda cerrado](docs/seguimiento-implementacion.md#cierre-definitivo-tras-8410) tras incorporar la inscripción con respuesta, las participaciones autenticadas, la eliminación de eventos propios y el seguimiento de invitaciones automáticas. El alcance funcional permanece congelado para la primera publicación.
+
+## Despliegue en contenedor
+
+El bloque 8.3.3.2 prepara una única imagen de producción por versión y arquitectura. NGINX sirve Angular en el puerto interno `8080`. Cada despliegue proporciona un JSON público montado en solo lectura en `/etc/gtog/config/runtime.json`. El [contrato para `gtog_infra`](docs/despliegue-frontend.md) describe la construcción, los montajes, la salud y las comprobaciones pendientes en Docker.
 
 ## Preparar el entorno
 
@@ -136,7 +140,7 @@ La [revisión integral de 8.4.6](docs/seguimiento-implementacion.md#recorrido-ma
 
 El mapa usa [Search Box API](https://docs.mapbox.com/api/search/search-box/#text-search) para la búsqueda temporal y Static Images para la imagen. Se carga al pulsar «Ver mapa» y funciona sin instalar paquetes. La página puede mostrar la dirección y las indicaciones y completar sus operaciones aunque el mapa esté desactivado.
 
-1. Crea un token público `pk.` dedicado, con `styles:tiles` para la imagen estática y sin permisos de escritura ni ámbitos secretos. Limítalo al origen frontend exacto de cada entorno. Para desarrollo, autoriza el origen que realmente usarás, por ejemplo `http://localhost:4200`, y usa un token distinto al de producción. [Gestión de tokens](https://docs.mapbox.com/accounts/guides/tokens/) · [Static Images](https://docs.mapbox.com/api/maps/static-images/)
+1. Crea un token público `pk.` dedicado, con `styles:tiles` para la imagen estática y sin permisos de escritura ni ámbitos secretos. En desarrollo, autoriza el origen que usarás, por ejemplo `http://localhost:4200`. La restricción del token de producción y la comprobación real quedan pendientes de 8.3.7. [Gestión de tokens](https://docs.mapbox.com/accounts/guides/tokens/) · [Static Images](https://docs.mapbox.com/api/maps/static-images/)
 2. Si el fichero aún no existe, copia `public/config/mapbox.example.json` a `public/config/mapbox.json`. Introduce tu token en `publicToken`. Git ignora ese fichero.
 3. Ejecuta `npm start` y abre un enlace de invitación presencial en `http://localhost:4200`. Pulsa «Ver mapa». Comprueba el marcador violeta grande, el centro y la atribución. Comprueba el aviso de ubicación orientativa debajo de la imagen. Las coordenadas válidas del servidor usan zoom 16 y ofrecen «Cómo llegar». Las obtenidas por búsqueda usan zoom 15 y permiten consultar la imagen.
 
@@ -144,12 +148,13 @@ Ejemplo con un token ficticio
 
 ```json
 {
+  "schemaVersion": 1,
   "publicToken": "pk.token-ficticio-de-prueba"
 }
 ```
 
-En producción, sirve el mismo JSON en `/config/mapbox.json` desde el origen del frontend, con `Content-Type: application/json` y `Cache-Control: no-store`. El despliegue puede crearlo bajo `config/mapbox.json` en el directorio publicado o servir esa ruta directamente. La compilación de producción excluye el fichero local y la aplicación lee la configuración al pulsar «Ver mapa». Ausencia de fichero o de token público válido desactiva el mapa.
+En `npm start`, el fichero es opcional, se lee al pulsar «Ver mapa» y sigue admitiendo el formato anterior con `publicToken`. En contenedores, Angular valida el JSON público del montaje antes de arrancar y exige `schemaVersion: 1`. Un fichero válido sin token público deja el mapa desactivado. Search Box y Static Images se consultan únicamente al pulsar «Ver mapa». [Contrato de configuración y montaje](docs/despliegue-frontend.md#configuración-pública)
 
-Si el despliegue aplica CSP, permite el origen propio y `https://api.mapbox.com` en `connect-src` y `blob:` en `img-src`. Mapbox recibe un referente de solo origen para comprobar la restricción del token. Los enlaces de reunión y de indicaciones usan `no-referrer`. [Referente y restricción de tokens](https://docs.mapbox.com/mapbox-gl-js/guides/security-and-testing/)
+Si el despliegue aplica CSP, permite el origen propio y `https://api.mapbox.com` en `connect-src` y `blob:` en `img-src`. El documento y las consultas de Mapbox aplican `strict-origin` para limitar el referente al origen. Los enlaces de reunión y de indicaciones usan `no-referrer`. [Referente y restricción de tokens](https://docs.mapbox.com/mapbox-search-js/guides/security/)
 
 El [seguimiento de 8.4.9](docs/seguimiento-implementacion.md#bloque-849--correcciones-previas-a-la-publicación) recoge los casos manuales de búsqueda y el comportamiento ante errores.

@@ -109,11 +109,11 @@ test('opens the public fixture directly and forwards nested API paths without a 
   await expect(page.getByRole('heading', { name: 'Invitación no disponible' })).toBeVisible();
   await expect(page).toHaveURL(/\/invitacion\/token-de-prueba$/);
   await expect(page.getByRole('navigation', { name: 'Anfitrión' })).toHaveCount(0);
-  await expect(page.locator('meta[name=referrer]')).toHaveAttribute('content', 'no-referrer');
+  await expect(page.locator('meta[name=referrer]')).toHaveAttribute('content', 'strict-origin');
   expect(apiRequests).toEqual([]);
 
   const anonymous = await page.evaluate(async () => {
-    const response = await fetch('/api/auth/me');
+    const response = await fetch('/api/auth/me', { referrerPolicy: 'no-referrer' });
     return { status: response.status, body: await response.json() };
   });
   expect(anonymous).toEqual({ status: 401, body: { status: 401, hasReferer: false } });
