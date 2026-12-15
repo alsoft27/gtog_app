@@ -687,4 +687,12 @@ El titular aprobó el workflow manual de `alsoft27/gtog_app` en `main`. El job `
 | Scripts del pipeline | 15 pruebas Python superadas con datos y comandos simulados. Sintaxis Bash, Python y YAML comprobada. |
 | Contrato y documentación | OpenAPI conserva sus dos copias y coincide con el backend. Manifiesto SHA-256 y `git diff --check` correctos. |
 
-El bloque sigue abierto. Quedan pendientes en GitHub Actions la construcción Linux, los smoke tests reales, la evidencia de cobertura Trivy de Alpine, NGINX y npm, la transferencia y la publicación verificada. El titular comprobará que el paquete es privado antes de cerrar el bloque. [Primera publicación autorizada](pipeline-frontend.md#primera-publicación-autorizada-y-privacidad)
+### Primera ejecución y corrección de CVE-2026-140044
+
+El titular confirmó que la primera ejecución superó la construcción Docker AMD64, la inspección, los smoke tests de NGINX, el análisis npm y la limpieza. Trivy bloqueó la publicación por tres hallazgos HIGH de CVE-2026-140044 en `busybox`, `busybox-binsh` y `ssl_client` `1.37.0-r31`. npm cubrió 423 pares inventariados, 250 requeridos y cero dependencias condicionales ausentes. Registró cero CRITICAL, cero HIGH, tres MEDIUM y cero secretos.
+
+La base oficial consultada en GHCR aún incluía las tres revisiones afectadas en `linux/amd64`. La etapa de ejecución actualiza esos paquetes en la rama Alpine 3.24, registra las versiones y falla si `apk version -t` identifica una versión inferior a `1.37.0-r32`.
+
+La revisión local superó las 15 pruebas Python del pipeline, la comprobación de sintaxis del `RUN` y la simulación de revisiones corregidas, antiguas y ausentes. Se verificaron ambas copias de OpenAPI, el manifiesto SHA-256 y `git diff --check`.
+
+El bloque sigue abierto. La construcción y el análisis de la corrección, la publicación por digest y la confirmación de privacidad quedan pendientes en GitHub Actions y GitHub Packages. [Evidencia y procedimiento](pipeline-frontend.md#primera-ejecución-y-corrección-de-busybox)
