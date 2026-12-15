@@ -99,15 +99,20 @@ busybox wget -q -O /dev/null http://127.0.0.1:8080/healthz &&
   busybox wget -q -O /dev/null http://127.0.0.1:8080/config/mapbox.json
 ```
 
-## Validaciones pendientes en un entorno autorizado
+## Imagen verificada en GitHub Actions
+
+La ejecución **Imagen del frontend #2** verificó la construcción y el arranque en `linux/amd64`, el montaje sintético, la salud, el comportamiento HTTP de NGINX, la privacidad de logs, `SIGQUIT` y la política Trivy. El propietario confirmó la visibilidad privada del paquete. [Ejecución 49541941732](https://github.com/alsoft27/gtog_app/actions/runs/49541941732) · [Recibo y procedencia de las bases](pipeline-frontend.md#cierre-del-bloque)
+
+La referencia de despliegue de la revisión `44d26913822be7e65fd0a7e67e54e1af00265946` es `ghcr.io/alsoft27/gtog-frontend@sha256:9fd2f664c9183723bd81c1822ab775a7eb80a71968d5f7e96a227ca4639b13a2`. La entrega y consolidación de contratos en `gtog_infra` corresponde a 8.3.4.1.3.
+
+## Validaciones pendientes de integración y despliegue
 
 | Comprobación | Resultado esperado |
 |---|---|
-| Construcción Linux, imagen final y bases | Construcción `linux/amd64` correcta. Confirmar Node y npm de la etapa de construcción y contenido final sin dependencias de build, secretos ni configuraciones de entorno. Validar `nginx -t`, `101:101`, `8080`, parada ordenada, stdout y stderr. Ejecutar el análisis de vulnerabilidades de la imagen. |
-| Dos entornos con el mismo digest | Configuraciones externas distintas, montaje de solo lectura efectivo, permisos correctos y mismo digest. El cambio de fichero se observa al recargar la página. |
-| HTTP y caché | Recargar rutas públicas y privadas con parámetros y fragmentos. Verificar MIME, `strict-origin`, políticas de caché, revalidación y `404` de recursos, configuración y rutas reservadas. |
-| Salud y configuración | Verificar `busybox wget`, ambas sondas y los límites. Probar sin montaje, con JSON válido, malformado y con versión no admitida. Un JSON inválido puede pasar la sonda HTTP y debe mostrar el error de arranque en el navegador. |
-| Privacidad | Usar tokens sintéticos distintos en rutas, parámetros, cookies y referentes. Generar peticiones correctas, incorrectas y a recursos inexistentes, incluidas rutas de invitación, activación y API. Buscar los valores en stdout y stderr. Repetir en Caddy durante 8.3.4 y 8.3.6. |
+| Promoción y dos entornos con el mismo digest | Descargar y promover el digest verificado desde infraestructura. Comprobar las configuraciones externas de cada entorno, montaje de solo lectura, permisos y cambio de fichero observado al recargar. |
+| HTTP y caché | Comprobar detrás de Caddy la recarga de las rutas públicas y privadas con parámetros y fragmentos. Verificar MIME, `strict-origin`, políticas de caché, revalidación y `404` de recursos, configuración y rutas reservadas. |
+| Salud y configuración | Validar ambas sondas en Compose, límites de recursos y parada en el entorno de despliegue. Probar sin montaje, con JSON válido, malformado y con versión no admitida. Un JSON inválido puede pasar la sonda HTTP y debe mostrar el error de arranque en el navegador. |
+| Privacidad | Repetir la verificación con tokens sintéticos detrás de Caddy, incluidas peticiones de invitación, activación y API, recursos inexistentes y errores. Revisar los logs del proxy durante 8.3.4 y 8.3.6. |
 | Origen único | Validar con Caddy la recarga, sesión, cookies y CSRF, incluido `/api/auth/me`. Confirmar que no se exponen endpoints técnicos innecesarios. |
 | Mapbox restringido | Verificar en 8.3.7 Search Box y Static Images con token público restringido. Comprobar que solo se envía el origen como referente y que los enlaces externos conservan su protección. |
 | Cambio de versión con una pestaña abierta | Abrir una ruta, sustituir la imagen y navegar a una pantalla que cargue un chunk diferido. Registrar el comportamiento ante la retirada de bundles de la versión anterior. |

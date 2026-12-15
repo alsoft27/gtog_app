@@ -674,7 +674,7 @@ El titular confirmó el cierre de 8.3.1, 8.3.2 y de la implementación de 8.3.3.
 
 El titular aprobó el bloque 8.3.3.2 y autorizó su consolidación. La revisión de cierre comprobó que ambos ejemplos de despliegue usan el mismo digest, que la compilación del contenedor exige el montaje externo y que los modos local y visual conservan sus entradas. Se revisaron las cabeceras, la caché, las respuestas 404 y la configuración de logs de NGINX. La sonda HTTP acredita que el fichero se puede servir. Angular valida su contenido. Se conserva la evidencia técnica registrada durante la implementación.
 
-Quedan pendientes, en un entorno autorizado, la construcción y ejecución de la imagen, las pruebas HTTP de NGINX, los montajes y sus permisos, las sondas y señales de parada, la privacidad de los logs con tokens sintéticos, los límites de recursos, el análisis de vulnerabilidades y el comportamiento de pestañas abiertas durante el cambio de bundles. El enrutamiento y la privacidad de logs en Caddy, así como la validación real de Search Box y Static Images con tokens restringidos por dominio, se comprobarán en sus bloques correspondientes. [Matriz de validación pendiente](despliegue-frontend.md#validaciones-pendientes-en-un-entorno-autorizado)
+Al cerrar 8.3.3.2 quedaron pendientes las comprobaciones en Docker y en el alojamiento real. La ejecución #2 del pipeline verificó la imagen y NGINX en el runner. Continúan pendientes las comprobaciones con la configuración de los entornos, Caddy y Compose, los límites de recursos, las pestañas abiertas durante un cambio de bundles y Mapbox con tokens restringidos por dominio. [Matriz de validación pendiente](despliegue-frontend.md#validaciones-pendientes-de-integración-y-despliegue)
 
 ## Bloque 8.3.4.1.2 · Pipeline del frontend
 
@@ -695,4 +695,12 @@ La base oficial consultada en GHCR aún incluía las tres revisiones afectadas e
 
 La revisión local superó las 15 pruebas Python del pipeline, la comprobación de sintaxis del `RUN` y la simulación de revisiones corregidas, antiguas y ausentes. Se verificaron ambas copias de OpenAPI, el manifiesto SHA-256 y `git diff --check`.
 
-El bloque sigue abierto. La construcción y el análisis de la corrección, la publicación por digest y la confirmación de privacidad quedan pendientes en GitHub Actions y GitHub Packages. [Evidencia y procedimiento](pipeline-frontend.md#primera-ejecución-y-corrección-de-busybox)
+### Cierre de 8.3.4.1.2
+
+El 15 de diciembre de 2026, **Imagen del frontend #2** completó `validate` en 1 min 22 s y `publish` en 22 s, con una duración total de 1 min 52 s. Pasaron 259 pruebas Vitest, las tres comprobaciones TypeScript y los smoke tests de la imagen `linux/amd64`. La ejecución verificó el montaje externo en solo lectura, cabeceras y caché, privacidad de logs mediante marcadores sintéticos y parada ordenada con `SIGQUIT`. La limpieza y la transferencia del artefacto comprimido de 9,06 MB fueron correctas. [Ejecución 49541941732](https://github.com/alsoft27/gtog_app/actions/runs/49541941732)
+
+Trivy 0.77.0 superó la política conjunta. La imagen registró 21 paquetes Alpine, NGINX identificado y un hallazgo MEDIUM. npm inventarió 423 pares, con 250 requeridos, cero condicionales ausentes y tres hallazgos MEDIUM. Ambos análisis registraron cero CRITICAL, HIGH, LOW, UNKNOWN y secretos. Los tres HIGH de CVE-2026-140044 de la primera ejecución quedaron resueltos.
+
+La revisión `44d26913822be7e65fd0a7e67e54e1af00265946` se publicó con su etiqueta `sha-` y recibo verificado. El propietario confirmó la visibilidad privada y aprobó el cierre. La descarga Docker anónima queda fuera de la evidencia. Las advertencias de obsolescencia de Node.js 20 de las acciones quedan como mantenimiento futuro sin bloquear el cierre. [Recibo, referencia por digest y procedencia](pipeline-frontend.md#cierre-del-bloque)
+
+El siguiente bloque es **8.3.4.1.3 · Consolidación de contratos de publicación**, desde `gtog_infra`. Siguen pendientes la promoción por digest y las verificaciones de integración y despliegue. [Contrato y validaciones pendientes](despliegue-frontend.md#validaciones-pendientes-de-integración-y-despliegue)

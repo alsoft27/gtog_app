@@ -63,4 +63,43 @@ La primera ejecución completó la construcción Docker `linux/amd64`, la inspec
 
 La consulta del inventario APK de la base oficial `1.30.9-alpine-slim` en GHCR confirmó `1.37.0-r31` en los tres paquetes del manifiesto `linux/amd64` `sha256:82588f87a1acd25da9027aeb66b3e5d04a1f905713bb1090fcd3b0e8530f22db`. El Dockerfile aplica una actualización dirigida en los repositorios de Alpine 3.24 y exige `1.37.0-r32` o posterior en los tres casos. La construcción depende de las revisiones disponibles en esa rama en el momento de ejecutarse. [Contrato de la imagen](despliegue-frontend.md)
 
-Queda pendiente en GitHub Actions validar la construcción corregida, los smoke tests, la política Trivy y la transferencia y publicación verificadas. El bloque sigue abierto hasta confirmar la primera publicación satisfactoria y privada. La entrega a infraestructura, la fijación de las bases y los controles en Caddy, Compose y el VPS quedan en sus bloques correspondientes.
+## Cierre del bloque
+
+El 15 de diciembre de 2026, **Imagen del frontend #2** completó la primera publicación verificada en GHCR en 1 min 52 s. `validate` terminó correctamente en 1 min 22 s y `publish` en 22 s. El propietario confirmó que el paquete es privado y aprobó el cierre de 8.3.4.1.2. [Ejecución 49541941732](https://github.com/alsoft27/gtog_app/actions/runs/49541941732)
+
+- Vitest superó 259 pruebas y pasaron las tres comprobaciones TypeScript. La validación local del pipeline registró 15 pruebas Python satisfactorias.
+- Se construyó una sola imagen `linux/amd64`. La inspección y los smoke tests de NGINX y HTTP verificaron la configuración externa en solo lectura, las políticas de caché y cabeceras, la privacidad de logs con marcadores sintéticos y la parada ordenada mediante `SIGQUIT`.
+- La limpieza y la transferencia concluyeron correctamente. El artefacto comprimido de la imagen ocupó 9,06 MB.
+
+| Análisis de Trivy 0.77.0 | Cobertura | CRITICAL | HIGH | MEDIUM | LOW | UNKNOWN | Secretos |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Imagen | 21 paquetes Alpine y NGINX identificado | 0 | 0 | 1 | 0 | 0 | 0 |
+| npm | 423 pares nombre/versión inventariados, 250 requeridos, 0 condicionales ausentes | 0 | 0 | 3 | 0 | 0 | 0 |
+
+La política conjunta se superó. La actualización dirigida de `busybox`, `busybox-binsh` y `ssl_client` resolvió los tres hallazgos HIGH de CVE-2026-140044 de la primera ejecución.
+
+| Evidencia de publicación | Valor |
+| --- | --- |
+| Imagen | `ghcr.io/alsoft27/gtog-frontend` |
+| Revisión | `44d26913822be7e65fd0a7e67e54e1af00265946` |
+| Etiqueta | `sha-44d26913822be7e65fd0a7e67e54e1af00265946` |
+| Referencia de despliegue | `ghcr.io/alsoft27/gtog-frontend@sha256:9fd2f664c9183723bd81c1822ab775a7eb80a71968d5f7e96a227ca4639b13a2` |
+| Recibo | Generado y verificado por `publish`. La copia local coincide con el ZIP y confirma la ejecución, revisión, etiqueta y digest. |
+| Privacidad | Visibilidad privada confirmada por el propietario |
+
+La comprobación de visibilidad corresponde a GitHub Packages. La descarga Docker anónima queda fuera de las evidencias del cierre.
+
+### Procedencia de las bases
+
+Buildx registró estas referencias efectivas en el job `validate` de la ejecución #2.
+
+| Etapa | Base y digest efectivos |
+| --- | --- |
+| Construcción | `node:26.13.1-bookworm-slim@sha256:73e3e6644c0430f42dc7bfc621ebce8e67d6c4eba9ffaf71f9cffca39e3d04e8` |
+| Ejecución | `ghcr.io/nginx/nginx-unprivileged:1.30.9-alpine-slim@sha256:2f4941bde3c236817a85477f838e0a327cca4f221a20d01bcd49d5b34153636f` |
+
+Estos digests identifican las bases de la construcción. La referencia de despliegue de la tabla de publicación identifica el manifiesto final recuperado de GHCR. [Ejecución 49541941732](https://github.com/alsoft27/gtog_app/actions/runs/49541941732)
+
+GitHub Actions mostró advertencias de obsolescencia de Node.js 20 para acciones del workflow. La actualización de las acciones queda como mantenimiento futuro. Estas advertencias no bloquearon la ejecución. El Node.js de compilación se verificó por separado.
+
+El siguiente bloque es **8.3.4.1.3 · Consolidación de contratos de publicación**, que se realizará desde `gtog_infra`. Quedan pendientes la promoción y descarga por digest desde infraestructura y las validaciones de integración y despliegue. [Validaciones pendientes](despliegue-frontend.md#validaciones-pendientes-de-integración-y-despliegue)

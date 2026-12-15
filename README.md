@@ -6,7 +6,7 @@ Frontend Angular de GTog. El [paquete de diseño](docs/README.md) reúne el prot
 
 El bloque 8.3.3.2 prepara una única imagen de producción por versión y arquitectura. NGINX sirve Angular en el puerto interno `8080`. Cada despliegue proporciona un JSON público montado en solo lectura en `/etc/gtog/config/runtime.json`. El [contrato para `gtog_infra`](docs/despliegue-frontend.md) describe la construcción, los montajes, la salud y las comprobaciones pendientes en Docker.
 
-El workflow manual **Imagen del frontend** valida y publica esa imagen por digest en GHCR. La primera ejecución y la confirmación de privacidad quedan pendientes de autorización y revisión. [Procedimiento del pipeline](docs/pipeline-frontend.md)
+El workflow manual **Imagen del frontend** valida y publica esa imagen por digest en GHCR. La ejecución #2 verificó la primera publicación y el propietario confirmó que el paquete es privado. [Procedimiento y evidencia](docs/pipeline-frontend.md#cierre-del-bloque)
 
 ## Preparar el entorno
 
