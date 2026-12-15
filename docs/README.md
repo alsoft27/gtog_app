@@ -29,6 +29,7 @@ El manifiesto SHA-256 cubre los archivos versionados del paquete `docs/`, inclui
 | sistema-diseno.md | Identidad, tokens, componentes y responsive |
 | arquitectura-frontend.md | Arquitectura Angular aprobada |
 | despliegue-frontend.md | Imagen frontend y contrato de configuración, rutas, caché y salud para infraestructura |
+| pipeline-frontend.md | Construcción, validación de imagen y npm, publicación en GHCR y confirmación de privacidad |
 | integracion-api.md | Orquestación, errores y matriz completa de HTTP |
 | criterios-aceptacion.md | Casos verificables |
 | plan-implementacion.md | Rebanadas y condiciones de salida |

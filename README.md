@@ -6,6 +6,8 @@ Frontend Angular de GTog. El [paquete de diseño](docs/README.md) reúne el prot
 
 El bloque 8.3.3.2 prepara una única imagen de producción por versión y arquitectura. NGINX sirve Angular en el puerto interno `8080`. Cada despliegue proporciona un JSON público montado en solo lectura en `/etc/gtog/config/runtime.json`. El [contrato para `gtog_infra`](docs/despliegue-frontend.md) describe la construcción, los montajes, la salud y las comprobaciones pendientes en Docker.
 
+El workflow manual **Imagen del frontend** valida y publica esa imagen por digest en GHCR. La primera ejecución y la confirmación de privacidad quedan pendientes de autorización y revisión. [Procedimiento del pipeline](docs/pipeline-frontend.md)
+
 ## Preparar el entorno
 
 Instala manualmente [Node.js 26.13.1 LTS](https://nodejs.org/en/blog/release/v26.13.1) por el procedimiento autorizado en tu equipo. En macOS con Apple Silicon, comprueba que la arquitectura es `arm64`. Usa el npm 11.20.0 incluido con Node. La versión de referencia está en [.node-version](.node-version).

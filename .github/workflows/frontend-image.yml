@@ -1,0 +1,115 @@
+name: Imagen del frontend
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: gtog-frontend-ghcr
+  cancel-in-progress: false
+
+env:
+  FRONTEND_IMAGE: ghcr.io/alsoft27/gtog-frontend
+  TRIVY_IMAGE: ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+
+jobs:
+  validate:
+    if: github.repository == 'alsoft27/gtog_app' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      artifact-id: ${{ steps.archive.outputs.artifact-id }}
+      archive-sha: ${{ steps.image.outputs.archive-sha }}
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - name: Comprobar runner y scripts
+        run: |
+          test "$(uname -m)" = x86_64
+          {
+            printf '### Revisión `%s`\n' "$GITHUB_SHA"
+            uname -m
+            docker version --format 'Docker cliente {{.Client.Version}} / servidor {{.Server.Version}}'
+            docker buildx version
+          } >> "$GITHUB_STEP_SUMMARY"
+          bash -n .github/ci/containers.sh
+          python3 -B .github/ci/test_policy.py
+      - name: Instalar dependencias, ejecutar Vitest y comprobar TypeScript
+        id: code
+        run: bash .github/ci/containers.sh code
+      - name: Construir una vez, inspeccionar y probar NGINX
+        id: image
+        run: bash .github/ci/containers.sh image
+      - name: Analizar la imagen y las dependencias npm
+        id: scan
+        run: bash .github/ci/containers.sh scan
+      - name: Limpiar recursos efímeros
+        id: cleanup
+        if: always()
+        run: bash .github/ci/containers.sh cleanup
+      - name: Conservar el informe de Trivy saneado
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: frontend-trivy-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/gtog-frontend-ci/trivy-report.json
+          retention-days: 7
+          if-no-files-found: warn
+      - name: Transferir la imagen validada
+        id: archive
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: frontend-image-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/gtog-frontend-ci/image/frontend.tar
+            ${{ runner.temp }}/gtog-frontend-ci/image/identity.json
+          retention-days: 1
+          if-no-files-found: error
+      - name: Resumir las comprobaciones
+        if: always()
+        env:
+          CODE_RESULT: ${{ steps.code.outcome }}
+          IMAGE_RESULT: ${{ steps.image.outcome }}
+          SCAN_RESULT: ${{ steps.scan.outcome }}
+          CLEANUP_RESULT: ${{ steps.cleanup.outcome }}
+          ARCHIVE_RESULT: ${{ steps.archive.outcome }}
+        run: |
+          printf '## Validación del frontend\n- Vitest y TypeScript %s\n- Imagen y NGINX %s\n- Trivy %s\n- Limpieza %s\n- Transferencia %s\n' \
+            "$CODE_RESULT" "$IMAGE_RESULT" "$SCAN_RESULT" "$CLEANUP_RESULT" "$ARCHIVE_RESULT" >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    needs: validate
+    if: needs.validate.result == 'success' && github.repository == 'alsoft27/gtog_app' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - name: Recibir la imagen de esta validación
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ needs.validate.outputs.artifact-id }}
+          path: ${{ runner.temp }}/gtog-frontend-ci/image
+          merge-multiple: true
+      - name: Publicar y verificar por digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VALIDATED_ARCHIVE_SHA: ${{ needs.validate.outputs.archive-sha }}
+        run: |
+          test "$(uname -m)" = x86_64
+          python3 -B .github/ci/ghcr.py
+      - name: Conservar el recibo de publicación verificada
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: frontend-receipt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/gtog-frontend-ci/publication-receipt.json
+          retention-days: 7
+          if-no-files-found: error

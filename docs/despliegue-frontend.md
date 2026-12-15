@@ -16,7 +16,7 @@
 | URL de configuración | `/config/mapbox.json`, `application/json`, `Cache-Control: no-store` |
 | Recursos iniciales | Una instancia, máximo de 256 MiB y 0,5 vCPU |
 
-La construcción ejecuta `npm ci` con el lockfile y compila Angular con la configuración de producción. JavaScript y CSS se optimizan y el build conserva el alojamiento local de Inter. La última etapa copia los recursos de `dist/gtog/browser` y la configuración común de NGINX. Conserva el proceso en primer plano y la señal de parada `SIGQUIT` de la base. La pipeline futura ejecutará las pruebas antes de publicar y consolidará la fijación de las bases por digest y su actualización. [Node.js y npm incluidos](https://nodejs.org/en/download/archive/v26.13.1) · [NGINX Unprivileged](https://github.com/nginx/docker-nginx-unprivileged)
+La construcción ejecuta `npm ci` con el lockfile y compila Angular con la configuración de producción. JavaScript y CSS se optimizan y el build conserva el alojamiento local de Inter. La última etapa copia los recursos de `dist/gtog/browser` y la configuración común de NGINX. Conserva el proceso en primer plano y la señal de parada `SIGQUIT` de la base. El pipeline manual ejecuta pruebas y análisis antes de publicar por digest. Su primera ejecución queda pendiente y la fijación de las bases se tratará en 8.3.4.1.3. [Pipeline del frontend](pipeline-frontend.md) · [Node.js y npm incluidos](https://nodejs.org/en/download/archive/v26.13.1) · [NGINX Unprivileged](https://github.com/nginx/docker-nginx-unprivileged)
 
 Construcción desde la raíz de `gtog_app` en un entorno autorizado con Docker.
 

@@ -48,6 +48,11 @@ El backend es la fuente de verdad del contrato API y de las reglas de negocio.
 - El asistente desarrolla el código, compila, realiza análisis estático y ejecuta pruebas unitarias sin navegador. No instala herramientas ni dependencias, abre navegadores, ejecuta Playwright, arranca servidores, genera capturas automatizadas, interactúa con IntelliJ IDEA u otras aplicaciones del sistema operativo ni solicita permisos adicionales del sistema.
 - El titular realiza manualmente las comprobaciones visuales, funcionales y de navegación. Se conserva la configuración y las pruebas de Playwright para uso futuro opcional con las instalaciones existentes de Chrome (`chrome`) y Edge (`msedge`). Su ejecución queda fuera de los criterios de aceptación.
 
+## Pipeline de imagen
+
+- El workflow manual de `alsoft27/gtog_app` usa `main` y un runner hospedado por GitHub. El runner instala con el lockfile, ejecuta las pruebas sin navegador y usa Docker para construir, validar y publicar por digest. Las restricciones del equipo local siguen vigentes.
+- El titular autoriza por separado el push y la ejecución remota. El primer cierre del pipeline exige comprobar la publicación y la privacidad del paquete. [Procedimiento y evidencias](docs/pipeline-frontend.md)
+
 ## Modo de trabajo
 1. Inspeccionar repo, AGENTS aplicables, herramientas y contrato real. Informar de diferencias y dependencias pendientes.
 2. Proponer alcance y archivos de la rebanada. Implementarla tras autorización del usuario si implica decisiones no acordadas.

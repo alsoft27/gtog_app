@@ -675,3 +675,16 @@ El titular confirmó el cierre de 8.3.1, 8.3.2 y de la implementación de 8.3.3.
 El titular aprobó el bloque 8.3.3.2 y autorizó su consolidación. La revisión de cierre comprobó que ambos ejemplos de despliegue usan el mismo digest, que la compilación del contenedor exige el montaje externo y que los modos local y visual conservan sus entradas. Se revisaron las cabeceras, la caché, las respuestas 404 y la configuración de logs de NGINX. La sonda HTTP acredita que el fichero se puede servir. Angular valida su contenido. Se conserva la evidencia técnica registrada durante la implementación.
 
 Quedan pendientes, en un entorno autorizado, la construcción y ejecución de la imagen, las pruebas HTTP de NGINX, los montajes y sus permisos, las sondas y señales de parada, la privacidad de los logs con tokens sintéticos, los límites de recursos, el análisis de vulnerabilidades y el comportamiento de pestañas abiertas durante el cambio de bundles. El enrutamiento y la privacidad de logs en Caddy, así como la validación real de Search Box y Static Images con tokens restringidos por dominio, se comprobarán en sus bloques correspondientes. [Matriz de validación pendiente](despliegue-frontend.md#validaciones-pendientes-en-un-entorno-autorizado)
+
+## Bloque 8.3.4.1.2 · Pipeline del frontend
+
+El titular aprobó el workflow manual de `alsoft27/gtog_app` en `main`. El job `validate` ejecuta la suite y las comprobaciones TypeScript con Node fijado, construye una sola imagen y aplica pruebas HTTP y dos análisis de Trivy. El job `publish` recibe el archivo validado y comprueba su identidad hasta recuperar el digest publicado en GHCR. [Arquitectura, diagnóstico y procedimiento de privacidad](pipeline-frontend.md)
+
+| Comprobación local | Resultado |
+|---|---|
+| Vitest | 259 pruebas superadas en 24 archivos. |
+| TypeScript | Aplicación, configuración visual y pruebas correctas. |
+| Scripts del pipeline | 15 pruebas Python superadas con datos y comandos simulados. Sintaxis Bash, Python y YAML comprobada. |
+| Contrato y documentación | OpenAPI conserva sus dos copias y coincide con el backend. Manifiesto SHA-256 y `git diff --check` correctos. |
+
+El bloque sigue abierto. Quedan pendientes en GitHub Actions la construcción Linux, los smoke tests reales, la evidencia de cobertura Trivy de Alpine, NGINX y npm, la transferencia y la publicación verificada. El titular comprobará que el paquete es privado antes de cerrar el bloque. [Primera publicación autorizada](pipeline-frontend.md#primera-publicación-autorizada-y-privacidad)
