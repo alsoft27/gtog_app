@@ -15,6 +15,7 @@ const reasons: Readonly<Record<string, string>> = {
   DAILY_LIMIT: 'Se alcanzó el límite diario de correos.',
   PROVIDER_UNAVAILABLE: 'Proveedor temporalmente no disponible.',
   UNVERIFIED_CONTACT: 'El contacto procede de una inscripción pública.',
+  OPERATION_DISABLED: 'El envío de correo está suspendido temporalmente. Vuelve a intentarlo más tarde.',
   RECIPIENT_REJECTED: 'El proveedor rechazó el destinatario.',
   INVALID_RECIPIENT: 'El destinatario no es válido.',
   EMAIL_NOT_CONFIGURED: 'El servicio de correo no está configurado.',
@@ -84,7 +85,8 @@ function emailResult(value: unknown, ids: readonly string[]) {
             : 'Correo aceptado por el proveedor. El registro falló. Comprueba antes de reenviar.' };
         }
         case 'FAILED': return { id, status: 'FAILED' as const, message: 'Falló el envío. ' + messageFor(row['code']) };
-        case 'SKIPPED': return { id, status: 'SKIPPED' as const, message: 'Omitido. ' + messageFor(row['reason']) };
+        case 'SKIPPED': return { id, status: 'SKIPPED' as const, suspended: row['reason'] === 'OPERATION_DISABLED',
+          message: 'Omitido. ' + messageFor(row['reason']) };
         default: return unexpected();
       }
     }),

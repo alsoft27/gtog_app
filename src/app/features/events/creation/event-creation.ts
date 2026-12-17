@@ -3,7 +3,7 @@ import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-i
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom, forkJoin, map, of, switchMap, type Observable } from 'rxjs';
-import { apiProblem, apiStatus, authErrorMessage, MissingCsrfToken } from '../../../core/http/api-errors';
+import { apiProblem, apiStatus, authErrorMessage, MissingCsrfToken, operationalErrorMessage } from '../../../core/http/api-errors';
 import { InternationalPhoneField } from '../../../shared/phone/international-phone-field';
 import { PlatformField } from '../../../shared/platform/platform-field';
 import { AuthSession } from '../../auth/auth-session';
@@ -551,11 +551,13 @@ export class EventCreation {
 
   private uncertain(failure: unknown): boolean {
     const status = apiStatus(failure);
-    return !(failure instanceof MissingCsrfToken) &&
+    return !(failure instanceof MissingCsrfToken) && !operationalErrorMessage(failure) &&
       (status === undefined || status === 0 || status === 408 || status >= 500 || (status >= 200 && status < 300));
   }
 
   private writeError(failure: unknown, fallback: string): string {
+    const operational = operationalErrorMessage(failure);
+    if (operational) return operational;
     if (apiProblem(failure).code === 'CAPACITY_EXCEEDED') return 'El evento ha alcanzado el límite de invitados.';
     switch (apiStatus(failure)) {
       case 0:

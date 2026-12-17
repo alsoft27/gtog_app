@@ -282,6 +282,32 @@ describe('event wall', () => {
     clear.mockRestore();
   });
 
+  it('shows an operational limit and keeps the same idempotency key for a manual retry', () => {
+    mount('host', 'PUBLISHED');
+    http.expectOne(hostPath).flush(page());
+    fixture.detectChanges();
+    vi.useFakeTimers();
+    write('Hola');
+    submit();
+    const post = http.expectOne({ method: 'POST', url: hostPath });
+    post.flush({ code: 'OPERATION_RATE_LIMITED' }, {
+      status: 429, statusText: 'Too Many Requests', headers: { 'Retry-After': '2' },
+    });
+    fixture.detectChanges();
+    expect(root.textContent).toContain('Vuelve a intentarlo en 2 segundos.');
+    expect(root.querySelector('textarea')?.value).toBe('Hola');
+    vi.advanceTimersByTime(2000);
+    fixture.detectChanges();
+    http.expectNone(hostPath);
+    submit();
+    const retry = http.expectOne({ method: 'POST', url: hostPath });
+    expect(retry.request.headers.get('Idempotency-Key')).toBe(post.request.headers.get('Idempotency-Key'));
+    retry.flush({ code: 'OPERATION_DISABLED' }, { status: 503, statusText: 'Unavailable' });
+    fixture.detectChanges();
+    expect(root.textContent).toContain('Esta operación no está disponible en este momento.');
+    expect(root.querySelector('textarea')?.value).toBe('Hola');
+  });
+
   it.each(['COMMENT_IDEMPOTENCY_CONFLICT', 'COMMENT_DELETED'])('keeps the draft on %s and assigns a new UUID only to changed text', (code) => {
     mount('host', 'PUBLISHED');
     http.expectOne(hostPath).flush(page());

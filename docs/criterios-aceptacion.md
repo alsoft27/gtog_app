@@ -67,6 +67,12 @@ Registrar por separado la evidencia técnica automatizada y la revisión manual.
 | A61 | Altas y seguimiento de invitaciones | Las altas con correo en un evento publicado muestran aviso para los nuevos invitados. El 201 confirma el alta. El panel muestra «Sin envío registrado», ofrece recarga manual y conserva el envío manual y sus cuotas. |
 | A62 | Comprobación temporal del correo automático | Después de confirmar una publicación o alta con correo, consultar el seguimiento cada dos segundos dentro de una ventana de diez, solo para los invitados de la operación. Confirmar con canal EMAIL y estado SENT u OPENED. Mostrar resultado completo, parcial o sin confirmar. Terminar al confirmar todos, al vencer la ventana o al salir de la pantalla. Sin consultas concurrentes ni envío manual automático. |
 
+## Protección operativa
+
+| ID | Escenario | Resultado esperado |
+|---|---|---|
+| A63 | Límite o suspensión al enviar un formulario, publicar en el muro o invitar por correo | `429 OPERATION_RATE_LIMITED` y `503 OPERATION_DISABLED` muestran un aviso y el plazo cuando `Retry-After` es válido. Se conservan los datos y la siguiente escritura requiere una acción del usuario. El muro conserva `COMMENT_RATE_LIMIT` y la clave de idempotencia para el mismo texto. El resultado parcial conserva los correos aceptados y los destinatarios suspendidos quedan seleccionados para otro envío manual. |
+
 ## Cierre
 
 - **Validación técnica automatizada.** Compilar, revisar código y configuración, y ejecutar las pruebas unitarias sin navegador. Registrar resultados, alcance, limitaciones y bloqueadores.

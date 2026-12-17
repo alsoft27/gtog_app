@@ -2,7 +2,7 @@ import { Component, DestroyRef, DOCUMENT, ElementRef, Injector, afterNextRender,
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, firstValueFrom, forkJoin, map, of, type Observable } from 'rxjs';
-import { apiStatus, authErrorMessage, MissingCsrfToken } from '../../../core/http/api-errors';
+import { apiStatus, authErrorMessage, MissingCsrfToken, operationalErrorMessage } from '../../../core/http/api-errors';
 import { CopyButton } from '../../../shared/clipboard/copy-button';
 import { AuthSession } from '../../auth/auth-session';
 import { EventGuestInvitationStatus } from '../event-guest-invitation-status';
@@ -336,12 +336,14 @@ export class EventFollowUp {
     this.outcomes.set([]);
     this.outcomeTitle.set(action === 'email' ? 'Resultado del correo'
       : action === 'prepare' ? 'Preparación de WhatsApp' : 'Confirmaciones de WhatsApp');
+    let completedIds = ids;
 
     try {
       if (action === 'email') {
         const { rows, quota } = await this.read(this.invitations.sendEmail(id, ids));
         if (this.id() !== id) return;
         this.quota.set(quota);
+        completedIds = rows.filter((row) => row.status !== 'SKIPPED' || !row.suspended).map(({ id }) => id);
         this.markUncertain(rows.filter((row) => row.status === 'SENT' && !row.recorded).map(({ id }) => id));
         this.showOutcomes(rows, guests);
       } else if (action === 'prepare') {
@@ -359,6 +361,11 @@ export class EventFollowUp {
       }
     } catch (failure: unknown) {
       if (this.id() !== id || this.destroy.destroyed) return;
+      const operational = operationalErrorMessage(failure);
+      if (operational) {
+        completedIds = [];
+        return this.error.set(operational);
+      }
       const status = apiStatus(failure);
       const uncertain = !(failure instanceof MissingCsrfToken) && ![400, 401, 403, 422].includes(status ?? 0);
       if (uncertain && action === 'email') {
@@ -372,10 +379,12 @@ export class EventFollowUp {
         : 'La operación no pudo completarse. Revisa la selección y los límites del servidor.');
     } finally {
       if (this.id() === id && !this.destroy.destroyed) {
-        const completed = new Set(ids);
-        if (action === 'confirm') this.declarations.update((rows) => new Set([...rows].filter((row) => !completed.has(row))));
-        else this.selected.update((rows) => new Set([...rows].filter((row) => !completed.has(row))));
-        await this.load(id);
+        if (completedIds.length) {
+          const completed = new Set(completedIds);
+          if (action === 'confirm') this.declarations.update((rows) => new Set([...rows].filter((row) => !completed.has(row))));
+          else this.selected.update((rows) => new Set([...rows].filter((row) => !completed.has(row))));
+          await this.load(id);
+        }
         if (this.id() === id && !this.destroy.destroyed) this.busy.set(false);
       }
     }

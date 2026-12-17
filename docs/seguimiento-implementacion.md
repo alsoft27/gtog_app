@@ -704,3 +704,18 @@ Trivy 0.77.0 superó la política conjunta. La imagen registró 21 paquetes Alpi
 La revisión `44d26913822be7e65fd0a7e67e54e1af00265946` se publicó con su etiqueta `sha-` y recibo verificado. El propietario confirmó la visibilidad privada y aprobó el cierre. La descarga Docker anónima queda fuera de la evidencia. Las advertencias de obsolescencia de Node.js 20 de las acciones quedan como mantenimiento futuro sin bloquear el cierre. [Recibo, referencia por digest y procedencia](pipeline-frontend.md#cierre-del-bloque)
 
 El siguiente bloque es **8.3.4.1.3 · Consolidación de contratos de publicación**, desde `gtog_infra`. Siguen pendientes la promoción por digest y las verificaciones de integración y despliegue. [Contrato y validaciones pendientes](despliegue-frontend.md#validaciones-pendientes-de-integración-y-despliegue)
+
+## Bloque 8.3.5.2.4 · Integración de la protección operativa en Angular
+
+Se sincronizaron las trece referencias del backend desde `f870cab05f1aac690d39f7fd459009a71c02f589` y se verificó su SHA-256. Las dos copias de OpenAPI son idénticas. El contrato conserva 41 rutas y 51 operaciones. Añade rechazos operativos en 19 entradas y el motivo `OPERATION_DISABLED` a las omisiones del envío manual. Se revisaron las 486 referencias internas y se actualizó el inventario HTTP del frontend. [Contrato de integración](integracion-api.md#errores) · [Controles del backend](backend-reference/controles-operativos.md#contrato-y-traspaso-a-angular)
+
+Angular presenta avisos de límite o suspensión y usa el plazo indicado en `Retry-After` cuando está disponible. Conserva formularios y selecciones. El usuario vuelve a enviar desde el mismo control. El muro conserva `COMMENT_RATE_LIMIT`, el borrador y la clave de idempotencia para el mismo texto. La convocatoria muestra los resultados individuales y conserva seleccionados los destinatarios suspendidos. Los flujos de sesión, CSRF, conflictos y resultados inciertos mantienen su tratamiento.
+
+| Comprobación local | Resultado |
+|---|---|
+| Compilación | Producción, desarrollo y configuración visual correctas. |
+| TypeScript | Aplicación, configuración visual y pruebas correctas. |
+| Vitest | 275 pruebas superadas en 25 archivos con HTTP simulado. |
+| Integridad documental y revisión Git | Referencias del backend, matriz HTTP, manifiesto SHA-256 y `git diff --check` correctos. |
+
+Queda pendiente la revisión funcional y visual del titular. En un entorno autorizado, provocar un límite o una suspensión en cuenta, alta o respuesta de invitado, edición de invitados y muro. Comprobar el aviso, el plazo cuando llegue, los datos conservados y una única escritura tras otro gesto. Verificar el `401` de credenciales, el rechazo CSRF y `COMMENT_RATE_LIMIT`. En convocatoria, comprobar un lote con correos aceptados y destinatarios suspendidos y confirmar que el reintento manual permite seleccionar estos últimos. La configuración de Atlas y la validación del despliegue real quedan fuera de esta adaptación.

@@ -81,6 +81,30 @@ describe('Account screens', () => {
     http.expectNone('/api/auth/login');
   });
 
+  it.each([
+    [429, 'OPERATION_RATE_LIMITED', 'Vuelve a intentarlo en 15 segundos.'],
+    [503, 'OPERATION_DISABLED', 'Esta operación no está disponible en este momento.'],
+  ] as const)('keeps login credentials after an operational %s and submits again only by choice', async (status, code, message) => {
+    await harness.navigateByUrl('/login');
+    fill('email', 'ana@example.invalid');
+    fill('password', 'clave-de-prueba');
+    submit();
+    const request = http.expectOne({ method: 'POST', url: '/api/auth/login' });
+    request.flush({ code }, { status, statusText: 'Protected operation', headers: status === 429 ? { 'Retry-After': '15' } : {} });
+    harness.detectChanges();
+    expect(harness.routeNativeElement!.textContent).toContain(message);
+    expect(field('email').value).toBe('ana@example.invalid');
+    expect(field('password').value).toBe('clave-de-prueba');
+    expect(TestBed.inject(AuthSession).user()).toBeNull();
+    http.expectNone('/api/auth/login');
+    submit();
+    const retry = http.expectOne({ method: 'POST', url: '/api/auth/login' });
+    expect(retry.request.body).toEqual(request.request.body);
+    expect(retry.request.headers.get('X-XSRF-TOKEN')).toBe('test');
+    retry.flush({}, { status: 401, statusText: 'Unauthorized' });
+    expect(field('password').value).toBe('');
+  });
+
   it('resends activation publicly with CSRF from an anonymous bootstrap and handles the empty 204', async () => {
     document.cookie = 'XSRF-TOKEN=; Max-Age=0; Path=/';
     await harness.navigateByUrl('/resend-verification');

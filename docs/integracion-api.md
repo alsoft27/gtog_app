@@ -51,6 +51,10 @@ Se normalizan saltos de línea y espacios exteriores antes de contar 500 puntos 
 ## Errores
 ProblemDetail `status/title/detail/instance`, `code` cuando exista, `errors` por índice de lote o field en alta pública. 400 formato/token inválido, 401 sesión/credenciales, 403 CSRF o EMAIL_NOT_VERIFIED, 404 recurso ajeno/no existe sin distinguir, 409 conflicto estado/revisión/duplicado, 422 regla negocio, 405/406/415 contrato HTTP, 500 genérico. Red/CORS puede no devolver ProblemDetail. No interpolar valores secretos en mensajes. No tratar 202/204 o 200 vacío como JSON obligatorio. Bloquear doble escritura, no auto-reintentar; GET seguro puede reintentarse de forma limitada. No hacer logout global por 401 de login/bootstrap. Mostrar detalle saneado y fallback genérico. Matriz enumera estados explícitos del contrato; infraestructura puede producir otros.
 
+Las entradas protegidas pueden devolver `429 OPERATION_RATE_LIMITED` o `503 OPERATION_DISABLED` con `Cache-Control: no-store`. Angular distingue los rechazos confirmados de los resultados inciertos mediante el estado HTTP y el código ProblemDetail. Conserva los datos y la selección en la vista y permite repetir mediante la acción original. Si `Retry-After` contiene segundos válidos, el aviso indica la espera. El muro mantiene la pausa de publicación cuando conoce el plazo y la clave de idempotencia para el mismo texto. Los circuitos de sesión y CSRF conservan su tratamiento. [Contrato del backend](backend-reference/controles-operativos.md#contrato-y-traspaso-a-angular)
+
+Un lote manual con HTTP `200` informa el resultado por invitado. `SKIPPED / OPERATION_DISABLED` muestra una omisión por suspensión del correo. La cuota y los resultados de los demás destinatarios se conservan. Se mantienen seleccionados los destinatarios suspendidos para que el anfitrión pueda confirmar otro intento cuando se restablezca el envío.
+
 ## Fechas parciales y ubicación presencial
 
 - **Fecha definida.** POST y PUT de evento envían `startDate` obligatoria y, si se informan, `startTime`, `endDate` y `endTime`. El PUT reemplaza el horario. Omitir una hora o el fin los elimina. El contrato conserva `startsAt` y `endsAt` para clientes antiguos y rechaza mezclar ambos formatos. Listado y detalle consumen los campos nuevos, incluidos los eventos históricos que el backend proyecta con el nuevo modelo.
@@ -80,7 +84,9 @@ Público con CSRF y 202 uniforme. Solo envía correo a cuentas verificadas dentr
 | 403 | application/problem+json → ProblemDetail | CSRF ausente o inválido |
 | 415 | application/problem+json → ProblemDetail | Content-Type no admitido. |
 | 422 | application/problem+json → ProblemDetail | Correo con formato inválido |
+| 429 | application/problem+json → ProblemDetail | Límite operativo temporal (OPERATION_RATE_LIMITED). |
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
+| 503 | application/problem+json → ProblemDetail | Operación deshabilitada o pendiente de configuración (OPERATION_DISABLED). |
 
 ### 02. `POST /api/auth/login`
 Inicia sesion
@@ -96,7 +102,9 @@ Autentica al anfitrion, cambia el identificador de una sesion previa y registra 
 | 403 | application/problem+json → ProblemDetail | Falta el token CSRF o no es valido. |
 | 406 | application/problem+json → ProblemDetail | El formato solicitado en Accept no se puede devolver. |
 | 415 | application/problem+json → ProblemDetail | Content-Type no admitido. |
+| 429 | application/problem+json → ProblemDetail | Límite operativo temporal (OPERATION_RATE_LIMITED). |
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
+| 503 | application/problem+json → ProblemDetail | Operación deshabilitada o pendiente de configuración (OPERATION_DISABLED). |
 
 ### 03. `POST /api/auth/logout`
 Cierra la sesión
@@ -136,7 +144,9 @@ Crea una cuenta pendiente con nombre y correo, sin contraseña ni sesión. Para 
 | 403 | application/problem+json → ProblemDetail | Falta el token CSRF o no es valido. |
 | 415 | application/problem+json → ProblemDetail | Content-Type no admitido. |
 | 422 | application/problem+json → ProblemDetail | Nombre vacío o correo con formato inválido. |
+| 429 | application/problem+json → ProblemDetail | Límite operativo temporal (OPERATION_RATE_LIMITED). |
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
+| 503 | application/problem+json → ProblemDetail | Operación deshabilitada o pendiente de configuración (OPERATION_DISABLED). |
 
 ### 06. `POST /api/auth/resend-verification`
 Reenvía la verificación
@@ -151,7 +161,9 @@ Público con CSRF. Acepta el correo y responde de forma uniforme si no existe, y
 | 403 | application/problem+json → ProblemDetail | CSRF ausente o inválido |
 | 415 | application/problem+json → ProblemDetail | Content-Type no admitido. |
 | 422 | application/problem+json → ProblemDetail | Correo con formato inválido |
+| 429 | application/problem+json → ProblemDetail | Límite operativo temporal (OPERATION_RATE_LIMITED). |
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
+| 503 | application/problem+json → ProblemDetail | Operación deshabilitada o pendiente de configuración (OPERATION_DISABLED). |
 
 ### 07. `POST /api/auth/reset-password`
 Restablece la contraseña
@@ -166,7 +178,9 @@ Público con CSRF. Valida la contraseña antes de consumir el token de recuperac
 | 403 | application/problem+json → ProblemDetail | CSRF ausente o inválido |
 | 415 | application/problem+json → ProblemDetail | Content-Type no admitido. |
 | 422 | application/problem+json → ProblemDetail | Contraseña fuera de los límites; token sin consumir. |
+| 429 | application/problem+json → ProblemDetail | Límite operativo temporal (OPERATION_RATE_LIMITED). |
 | 500 | application/problem+json → ProblemDetail | Fallo posterior al consumo. Si la contraseña ya cambió, las sesiones anteriores quedan revocadas. |
+| 503 | application/problem+json → ProblemDetail | Operación deshabilitada o pendiente de configuración (OPERATION_DISABLED). |
 
 ### 08. `POST /api/auth/verify-email`
 Activa la cuenta y establece su contraseña
@@ -181,7 +195,9 @@ Completa la activación con nombre definitivo, contraseña y zona horaria. El co
 | 403 | application/problem+json → ProblemDetail | CSRF ausente o inválido |
 | 415 | application/problem+json → ProblemDetail | Content-Type no admitido. |
 | 422 | application/problem+json → ProblemDetail | Nombre, contraseña o zona horaria inválidos. El token sigue disponible. |
+| 429 | application/problem+json → ProblemDetail | Límite operativo temporal (OPERATION_RATE_LIMITED). |
 | 500 | application/problem+json → ProblemDetail | Fallo interno. Si no se aplicó la activación, el token sigue disponible. |
+| 503 | application/problem+json → ProblemDetail | Operación deshabilitada o pendiente de configuración (OPERATION_DISABLED). |
 
 ### 09. `POST /api/auth/verify-email/preview`
 Consulta los datos de activación
@@ -195,7 +211,9 @@ El token válido permite leer el nombre preliminar y el correo asociado sin cons
 | 400 | application/problem+json → ProblemDetail | Token inválido, caducado o usado; detalle genérico |
 | 403 | application/problem+json → ProblemDetail | CSRF ausente o inválido |
 | 415 | application/problem+json → ProblemDetail | Content-Type no admitido. |
+| 429 | application/problem+json → ProblemDetail | Límite operativo temporal (OPERATION_RATE_LIMITED). |
 | 500 | application/problem+json → ProblemDetail | Fallo interno. Si no se aplicó la activación, el token sigue disponible. |
+| 503 | application/problem+json → ProblemDetail | Operación deshabilitada o pendiente de configuración (OPERATION_DISABLED). |
 
 ### 10. `GET /api/events`
 Lista los eventos de un anfitrion
@@ -225,7 +243,9 @@ El anfitrion crea un evento nuevo. El evento se crea en estado DRAFT. FIXED_DATE
 | 406 | application/problem+json → ProblemDetail | El formato solicitado en Accept no se puede devolver. |
 | 415 | application/problem+json → ProblemDetail | Content-Type no admitido. |
 | 422 | application/problem+json → ProblemDetail | Regla de dominio incumplida: fechas, plazo, ubicación, acceso o HOURS_BEFORE sin hora de inicio, entre otras. |
+| 429 | application/problem+json → ProblemDetail | Límite operativo temporal (OPERATION_RATE_LIMITED). |
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
+| 503 | application/problem+json → ProblemDetail | Operación deshabilitada o pendiente de configuración (OPERATION_DISABLED). |
 
 ### 12. `GET /api/events/{id}`
 Consulta un evento
@@ -365,7 +385,9 @@ Permitido en DRAFT y PUBLISHED. Genera el token y devuelve invitationPath para c
 | 409 | application/problem+json → ProblemDetail | Contacto o token duplicado, evento cerrado o cambio concurrente |
 | 415 | application/problem+json → ProblemDetail | Content-Type no admitido. |
 | 422 | application/problem+json → ProblemDetail | Nombre o contacto invalido |
+| 429 | application/problem+json → ProblemDetail | Límite operativo temporal (OPERATION_RATE_LIMITED). |
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
+| 503 | application/problem+json → ProblemDetail | Operación deshabilitada o pendiente de configuración (OPERATION_DISABLED). |
 
 ### 20. `POST /api/events/{id}/guests/batch`
 Añade invitados en una sola operación
@@ -385,7 +407,9 @@ Todo o nada, en DRAFT y PUBLISHED. JSON ilegible → 400 antes de comprobar prop
 | 409 | application/problem+json → ProblemDetail | Estado cerrado, errors con index/code=DUPLICATE_IN_EVENT o code=CAPACITY_EXCEEDED sin errors |
 | 415 | application/problem+json → ProblemDetail | Content-Type no admitido. |
 | 422 | application/problem+json → ProblemDetail | Lista vacía, null o excesiva; errors con index de base cero y BLANK_NAME, NO_CONTACT, INVALID_EMAIL, INVALID_PHONE o DUPLICATE_IN_BATCH |
+| 429 | application/problem+json → ProblemDetail | Límite operativo temporal (OPERATION_RATE_LIMITED). |
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
+| 503 | application/problem+json → ProblemDetail | Operación deshabilitada o pendiente de configuración (OPERATION_DISABLED). |
 
 ### 21. `PUT /api/events/{id}/guests/{guestId}`
 Edita un invitado
@@ -442,7 +466,9 @@ Síncrono, solo PUBLISHED, autenticado y con CSRF. Omitir guestIds selecciona to
 | 409 | application/problem+json → ProblemDetail | Evento no publicado o cambio concurrente |
 | 415 | application/problem+json → ProblemDetail | Content-Type no admitido. |
 | 422 | application/problem+json → ProblemDetail | Lote vacío, ids repetidos o máximo superado |
+| 429 | application/problem+json → ProblemDetail | Límite operativo temporal (OPERATION_RATE_LIMITED). |
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
+| 503 | application/problem+json → ProblemDetail | Operación deshabilitada o pendiente de configuración (OPERATION_DISABLED). |
 
 ### 24. `POST /api/events/{id}/invitations/whatsapp-links`
 Genera enlaces de WhatsApp
@@ -554,7 +580,9 @@ Transicion DRAFT → PUBLISHED. Precondiciones: venue u onlineAccess segun modal
 | 406 | application/problem+json → ProblemDetail | El formato solicitado en Accept no se puede devolver. |
 | 409 | application/problem+json → ProblemDetail | El evento no esta en DRAFT y no puede publicarse. |
 | 422 | application/problem+json → ProblemDetail | Publicación incompleta o HOURS_BEFORE sin hora de inicio en FIXED_DATE. |
+| 429 | application/problem+json → ProblemDetail | Límite operativo temporal (OPERATION_RATE_LIMITED). |
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
+| 503 | application/problem+json → ProblemDetail | Operación deshabilitada o pendiente de configuración (OPERATION_DISABLED). |
 
 ### 30. `PUT /api/events/{id}/response-deadline`
 Cambia el plazo de respuesta
@@ -649,7 +677,9 @@ Registra la selección completa y, si corresponde, crea una cuenta pendiente y v
 | 409 | application/problem+json → ProblemDetail | Inscripción o respuesta cerrada, cupo agotado para una inscripción nueva, respuesta no editable, revisión obsoleta, conflicto concurrente o de identidad. |
 | 415 | application/problem+json → ProblemDetail | Content-Type no admitido. |
 | 422 | application/problem+json → ProblemDetail | Datos o selección inválidos. No se registra el alta ni la respuesta. |
+| 429 | application/problem+json → ProblemDetail | Límite operativo temporal (OPERATION_RATE_LIMITED). |
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
+| 503 | application/problem+json → ProblemDetail | Operación deshabilitada o pendiente de configuración (OPERATION_DISABLED). |
 
 ### 35. `GET /api/invitations/{token}`
 Consulta una invitacion
@@ -683,7 +713,9 @@ Solo DATE_POLL publicado dentro del plazo. Una lista vacía indica ninguna candi
 | 409 | application/problem+json → ProblemDetail | Tipo, estado, plazo, cambio no permitido o STALE_POLL_REVISION. Recarga las candidatas antes de volver a enviar. |
 | 415 | application/problem+json → ProblemDetail | Content-Type no admitido. |
 | 422 | application/problem+json → ProblemDetail | Revisión o candidatas inválidas |
+| 429 | application/problem+json → ProblemDetail | Límite operativo temporal (OPERATION_RATE_LIMITED). |
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
+| 503 | application/problem+json → ProblemDetail | Operación deshabilitada o pendiente de configuración (OPERATION_DISABLED). |
 
 ### 37. `GET /api/invitations/{token}/calendar`
 Descarga el calendario del evento
@@ -718,7 +750,9 @@ Solo FIXED_DATE publicado, hasta el plazo inclusivo y antes del fin. El PUT sust
 | 409 | application/problem+json → ProblemDetail | Estado, tipo, plazo, fin, cambios no permitidos o STALE_SCHEDULE. Ante STALE_SCHEDULE, recargar la invitación y permitir revisar el horario antes de enviar de nuevo. |
 | 415 | application/problem+json → ProblemDetail | Content-Type no admitido. |
 | 422 | application/problem+json → ProblemDetail | Selección inválida, correo inválido o campo comment retirado (RESPONSE_COMMENT_REMOVED). |
+| 429 | application/problem+json → ProblemDetail | Límite operativo temporal (OPERATION_RATE_LIMITED). |
 | 500 | application/problem+json → ProblemDetail | Fallo interno con detalle saneado. |
+| 503 | application/problem+json → ProblemDetail | Operación deshabilitada o pendiente de configuración (OPERATION_DISABLED). |
 
 ### 39. `GET /api/events/{id}/comments`
 Consulta el muro del evento
@@ -752,9 +786,10 @@ Publica texto en el muro
 | 400 | application/problem+json → ProblemDetail | Formato o parámetros inválidos. |
 | 404 | application/problem+json → ProblemDetail | Evento, invitación o comentario no localizado para el solicitante. |
 | 500 | application/problem+json → ProblemDetail | Fallo interno saneado. |
+| 503 | application/problem+json → ProblemDetail | Operación deshabilitada o pendiente de configuración (OPERATION_DISABLED). |
 | 401 | application/problem+json → ProblemDetail | Sesión requerida. |
 | 403 | application/problem+json → ProblemDetail | CSRF ausente o inválido. |
-| 429 | application/problem+json → ProblemDetail | COMMENT_RATE_LIMIT. |
+| 429 | application/problem+json → ProblemDetail | Límite existente de frecuencia del muro (COMMENT_RATE_LIMIT). Límite operativo temporal (OPERATION_RATE_LIMITED). |
 
 ### 41. `DELETE /api/events/{id}/comments/{commentId}`
 Elimina cualquier comentario del evento propio
@@ -805,8 +840,9 @@ Si la petición incluye sesión autenticada, se exige CSRF. Una cuenta activa vi
 | 409 | application/problem+json → ProblemDetail | WALL_READ_ONLY, COMMENT_IDEMPOTENCY_CONFLICT o COMMENT_DELETED. |
 | 415 | application/problem+json → ProblemDetail | Tipo de contenido no admitido. |
 | 422 | application/problem+json → ProblemDetail | INVALID_TEXT. |
-| 429 | application/problem+json → ProblemDetail | COMMENT_RATE_LIMIT. |
+| 429 | application/problem+json → ProblemDetail | Límite existente de frecuencia del muro (COMMENT_RATE_LIMIT). Límite operativo temporal (OPERATION_RATE_LIMITED). |
 | 500 | application/problem+json → ProblemDetail | Fallo interno saneado. |
+| 503 | application/problem+json → ProblemDetail | Operación deshabilitada o pendiente de configuración (OPERATION_DISABLED). |
 
 ### 44. `DELETE /api/invitations/{token}/comments/{commentId}`
 Elimina un comentario propio
@@ -871,7 +907,9 @@ La sesión selecciona al invitado vinculado. Usa scheduleVersion en fecha fija o
 | 409 | application/problem+json → ProblemDetail | Tipo, estado, plazo, edición o concurrencia incompatibles. Incluye STALE_SCHEDULE o STALE_POLL_REVISION si la planificación está obsoleta. |
 | 415 | application/problem+json → ProblemDetail | Tipo de contenido no admitido. |
 | 422 | application/problem+json → ProblemDetail | Entrada de negocio inválida. |
+| 429 | application/problem+json → ProblemDetail | Límite operativo temporal (OPERATION_RATE_LIMITED). |
 | 500 | application/problem+json → ProblemDetail | Error interno saneado. |
+| 503 | application/problem+json → ProblemDetail | Operación deshabilitada o pendiente de configuración (OPERATION_DISABLED). |
 
 ### 48. `GET /api/participations/{eventId}/calendar`
 Descarga el calendario como invitado
@@ -922,8 +960,9 @@ Conserva el autor, la idempotencia y el límite compartidos con el enlace indivi
 | 409 | application/problem+json → ProblemDetail | Muro de solo lectura o conflicto de idempotencia. |
 | 415 | application/problem+json → ProblemDetail | Tipo de contenido no admitido. |
 | 422 | application/problem+json → ProblemDetail | Entrada de negocio inválida. |
-| 429 | application/problem+json → ProblemDetail | Límite compartido por evento y autor entre sesión y enlace individual. |
+| 429 | application/problem+json → ProblemDetail | Límite existente de frecuencia del muro (COMMENT_RATE_LIMIT). Límite operativo temporal (OPERATION_RATE_LIMITED). |
 | 500 | application/problem+json → ProblemDetail | Error interno saneado. |
+| 503 | application/problem+json → ProblemDetail | Operación deshabilitada o pendiente de configuración (OPERATION_DISABLED). |
 
 ### 51. `DELETE /api/participations/{eventId}/comments/{commentId}`
 Elimina un comentario propio

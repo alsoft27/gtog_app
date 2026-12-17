@@ -457,6 +457,29 @@ describe('event creation route', () => {
     http.expectNone('/api/events');
   });
 
+  it('retries a suspended batch only after another confirmation of the same rows', async () => {
+    await open('/events/id-2/edit-draft');
+    http.expectOne('/api/events/id-2').flush(fixed);
+    http.expectOne('/api/events/id-2/guests').flush([]);
+    await sees('Añade a tus invitados');
+    fill('#guest-name', 'Eva');
+    fill('#guest-email', 'eva@example.invalid');
+    submit();
+    click('Continuar a publicación');
+    const batch = http.expectOne('/api/events/id-2/guests/batch');
+    batch.flush({ code: 'OPERATION_DISABLED' }, { status: 503, statusText: 'Unavailable' });
+    await sees('Esta operación no está disponible en este momento.');
+    await sees('Eva');
+    http.expectNone((request) => request.url.startsWith('/api/events'));
+    click('Continuar a publicación');
+    const retry = http.expectOne('/api/events/id-2/guests/batch');
+    expect(retry.request.body).toEqual(batch.request.body);
+    retry.flush([{ id: 'saved', name: 'Eva', email: 'eva@example.invalid', phoneE164: null }], {
+      status: 201, statusText: 'Created',
+    });
+    await sees('Revisa y publica');
+  });
+
   it('uses candidate IDs and pollRevision and blocks blind retry of a conflict', async () => {
     await open('/events/id-1/edit-draft');
     http.expectOne('/api/events/id-1').flush(poll);

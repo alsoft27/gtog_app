@@ -4,7 +4,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators, type AbstractControl, type ValidatorFn } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize, map, type Observable, type Subscription } from 'rxjs';
-import { apiStatus, authErrorMessage } from '../../core/http/api-errors';
+import { apiStatus, authErrorMessage, operationalErrorMessage } from '../../core/http/api-errors';
 import { GuestLoginHandoff, guestResponsePath, sameGuestEmail, takeGuestLogin } from '../guest/guest-response-continuation';
 import { AuthLayout } from '../../layouts/auth-layout';
 import { AuthApi } from './auth-api';
@@ -161,6 +161,8 @@ export class AuthPage {
         }
       },
       (error) => {
+        const operational = operationalErrorMessage(error);
+        if (operational) return this.error.set(operational);
         this.credential.reset();
         this.error.set(apiStatus(error) === 401 ? 'Correo o contraseña incorrectos.' : authErrorMessage(error));
       },

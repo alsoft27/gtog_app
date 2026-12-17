@@ -4,7 +4,7 @@ import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-int
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { distinctUntilChanged, map, skip, takeUntil } from 'rxjs';
-import { apiProblem, apiStatus, authErrorMessage } from '../../core/http/api-errors';
+import { apiProblem, apiStatus, authErrorMessage, operationalErrorMessage } from '../../core/http/api-errors';
 import { PageLayout } from '../../layouts/page-layout';
 import { CopyButton } from '../../shared/clipboard/copy-button';
 import { AuthSession } from '../auth/auth-session';
@@ -130,6 +130,8 @@ export class GuestJoin {
       error: (failure: unknown) => {
         if (token !== this.token()) return;
         this.busy.set(false);
+        const operational = operationalErrorMessage(failure);
+        if (operational) return this.error.set(operational);
         const status = apiStatus(failure);
         const { code, errors } = apiProblem(failure);
         if (status === 401 && code === 'PARTICIPANT_AUTHENTICATION_REQUIRED') {

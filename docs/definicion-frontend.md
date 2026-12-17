@@ -88,6 +88,8 @@ El muro presenta texto plano, autor, tipo, fecha, páginas por cursor y actualiz
 ## Estados transversales
 Carga, vacío, error recuperable, no encontrado genérico, sin permisos, conflicto, guardado pendiente, éxito y confirmación irreversible; no perder datos al alternar tema ni durante un error recuperable. Formularios con errores junto a control, foco en error, resumen de lote y bloqueo de doble submit. Los controles de demo nunca se implementan en producción.
 
+Ante un límite o una suspensión operativa, el aviso explica cuándo volver a intentarlo si el servidor indica un plazo. El formulario o la selección permanecen disponibles y el usuario confirma cada intento. En un envío manual con resultado parcial, la convocatoria muestra los correos aceptados y las omisiones por separado. Los destinatarios omitidos por suspensión siguen seleccionados para un reintento explícito.
+
 El asistente de creación, la edición de publicados y la gestión mantienen los cambios pendientes en memoria. Antes de salir avisan si se van a descartar. En gestión, el guardado actualiza la sección afectada y conserva los cambios pendientes de las demás. Al recargar por un conflicto se actualiza la referencia del servidor y se mantienen los valores locales editables para que el anfitrión los revise antes de guardar.
 
 Tras un alta pública de resultado incierto, el invitado conserva los datos introducidos en la vista actual. Un enlace individual reconocido permite recuperar la invitación. Si el resultado no se puede confirmar, ofrece consultar el enlace autorizado o Mis eventos y evita repetir la escritura. Las consultas de estado usan GET.

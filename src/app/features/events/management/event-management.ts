@@ -3,7 +3,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom, forkJoin, map, type Observable } from 'rxjs';
-import { apiProblem, apiStatus, authErrorMessage, MissingCsrfToken } from '../../../core/http/api-errors';
+import { apiProblem, apiStatus, authErrorMessage, MissingCsrfToken, operationalErrorMessage } from '../../../core/http/api-errors';
 import { CopyButton } from '../../../shared/clipboard/copy-button';
 import { InternationalPhoneField } from '../../../shared/phone/international-phone-field';
 import { AuthSession } from '../../auth/auth-session';
@@ -479,6 +479,11 @@ export class EventManagement {
   }
 
   private handleWriteError(error: unknown): void {
+    const operational = operationalErrorMessage(error);
+    if (operational) {
+      this.unconfirmed = null;
+      return this.error.set(operational);
+    }
     const { code, errors } = apiProblem(error);
     const status = apiStatus(error);
     if (Array.isArray(errors) && this.unconfirmed?.batch) {

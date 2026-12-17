@@ -318,6 +318,42 @@ describe('host invitations and follow-up', () => {
     await see('El servidor aún no permite reenviar el correo.');
   });
 
+  it('retains the selection on an operational rejection and retries only suspended recipients after a partial result', async () => {
+    const dashboard = panel([ana, bruno]);
+    const email = api + '/invitations/send';
+    await open('invitations', fixed, dashboard);
+    await click('Seleccionar todos los filtrados (2)');
+    await click('Enviar correo (2)');
+    await click('Confirmar envío de correos');
+    const first = http.expectOne({ method: 'POST', url: email });
+    expect(first.request.body).toEqual({ guestIds: ['ana', 'bruno'] });
+    first.flush({ code: 'OPERATION_RATE_LIMITED' }, {
+      status: 429, statusText: 'Too Many Requests', headers: { 'Retry-After': '8' },
+    });
+    await see('Vuelve a intentarlo en 8 segundos.');
+    http.expectNone((request) => request.url.startsWith(api));
+
+    await click('Enviar correo (2)');
+    await click('Confirmar envío de correos');
+    http.expectOne({ method: 'POST', url: email }).flush({
+      results: [{ guestId: 'ana', status: 'SENT', recorded: true },
+        { guestId: 'bruno', status: 'SKIPPED', reason: 'OPERATION_DISABLED' }],
+      dailyLimit: { limit: 8, remaining: 7, resetsAt: instant },
+    });
+    await flush(fixed, dashboard, []);
+    await see('Correo aceptado por el proveedor.');
+    await see('Omitido. El envío de correo está suspendido temporalmente.');
+    expect(root().textContent).not.toContain('Falló el envío');
+    http.expectNone(email);
+
+    await click('Enviar correo (1)');
+    await click('Confirmar envío de correos');
+    const retry = http.expectOne({ method: 'POST', url: email });
+    expect(retry.request.body).toEqual({ guestIds: ['bruno'] });
+    retry.flush({ code: 'OPERATION_DISABLED' }, { status: 503, statusText: 'Unavailable' });
+    await see('Esta operación no está disponible en este momento.');
+  });
+
   it('prepares WhatsApp separately and records only the explicitly declared recipients', async () => {
     const dashboard = panel([ana, publicGuest, { ...bruno, phoneE164: null }]);
     await open('invitations', fixed, dashboard);

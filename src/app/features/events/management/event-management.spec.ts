@@ -271,6 +271,27 @@ describe('host event management', () => {
     expect(root().querySelector('.batch')?.textContent).toContain('Otra persona');
   });
 
+  it('keeps the guest form on a rate limit and allows an explicit retry', async () => {
+    await open(fixed, panel([]));
+    await click('Invitados');
+    fill('#management-guest-name', guest.name);
+    fill('#management-guest-email', guest.email);
+    await click('Incorporar invitado');
+    const request = http.expectOne({ method: 'POST', url: url + '/guests' });
+    request.flush({ code: 'OPERATION_RATE_LIMITED' }, {
+      status: 429, statusText: 'Too Many Requests', headers: { 'Retry-After': '1' },
+    });
+    await see('Vuelve a intentarlo en 1 segundo.');
+    expect(root().querySelector<HTMLInputElement>('#management-guest-name')!.value).toBe(guest.name);
+    expect(root().querySelector<HTMLInputElement>('#management-guest-email')!.value).toBe(guest.email);
+    http.expectNone((req) => req.url.startsWith(url));
+    await click('Incorporar invitado');
+    const retry = http.expectOne({ method: 'POST', url: url + '/guests' });
+    expect(retry.request.body).toEqual(request.request.body);
+    retry.flush({ code: 'OPERATION_DISABLED' }, { status: 503, statusText: 'Unavailable' });
+    await see('Esta operación no está disponible en este momento.');
+  });
+
   it.each([
     { status: 'DRAFT', email: 'eva@example.invalid', phone: '' },
     { status: 'PUBLISHED', email: '', phone: '+34612345678' },

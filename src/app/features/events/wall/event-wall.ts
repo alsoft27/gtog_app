@@ -1,9 +1,8 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, computed, effect, inject, input, signal, untracked, viewChild, type ElementRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { Subject, takeUntil } from 'rxjs';
-import { apiProblem, apiStatus } from '../../../core/http/api-errors';
+import { apiProblem, apiStatus, operationalErrorMessage, retryAfterSeconds } from '../../../core/http/api-errors';
 import { AuthSession } from '../../auth/auth-session';
 import { GuestLoginHandoff } from '../../guest/guest-response-continuation';
 import { type EventStatus } from '../event-model';
@@ -222,9 +221,10 @@ export class EventWall {
     const status = apiStatus(error);
     const code = apiProblem(error).code;
     if (this.expirePrivateSession(access, status)) return;
-    if (status === 429 && error instanceof HttpErrorResponse) {
-      this.issue.set(rateMessage);
-      this.startCooldown(error.headers.get('Retry-After'));
+    const message = operationalErrorMessage(error) ?? (status === 429 ? rateMessage : undefined);
+    if (message) {
+      this.issue.set(message);
+      this.startCooldown(retryAfterSeconds(error), message);
     } else if (status === 409 && (code === 'COMMENT_IDEMPOTENCY_CONFLICT' || code === 'COMMENT_DELETED')) {
       this.blockedText.set(text);
       this.issue.set(code === 'COMMENT_DELETED' ? 'El comentario de este intento ya se eliminó. Cambia el texto para hacer una nueva publicación.'
@@ -262,14 +262,13 @@ export class EventWall {
     this.items.update((items) => items.map((item) => item.canDelete ? { ...item, canDelete: false } : item));
   }
 
-  private startCooldown(header: string | null): void {
-    const seconds = header !== null && /^\d+$/.test(header) ? Number(header) : 0;
-    if (!seconds) return;
+  private startCooldown(seconds: number | undefined, message: string): void {
+    if (seconds === undefined) return;
     this.stopCooldown();
     this.coolingDown.set(true);
     this.cooldownTimer = setTimeout(() => {
       this.stopCooldown();
-      if (this.issue() === rateMessage) this.issue.set('');
+      if (this.issue() === message) this.issue.set('');
     }, Math.min(seconds * 1000, 2_147_483_647));
   }
 

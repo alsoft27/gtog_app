@@ -3,7 +3,7 @@ import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-int
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { of } from 'rxjs';
-import { apiProblem, apiStatus, authErrorMessage } from '../../core/http/api-errors';
+import { apiProblem, apiStatus, authErrorMessage, operationalErrorMessage } from '../../core/http/api-errors';
 import { hostLinks } from '../../layouts/host-navigation';
 import { PageLayout } from '../../layouts/page-layout';
 import { CopyButton } from '../../shared/clipboard/copy-button';
@@ -225,6 +225,8 @@ export class GuestInvitation {
       error: (error: unknown) => {
         if (access !== this.access()) return;
         this.sending.set(false);
+        const operational = operationalErrorMessage(error);
+        if (operational) return this.issue.set(operational);
         const status = apiStatus(error);
         const { code } = apiProblem(error);
         if (!this.participant && status === 401 && code === 'PARTICIPANT_AUTHENTICATION_REQUIRED') {

@@ -838,7 +838,7 @@ puede disparar `MESSAGE_TOO_LONG` para todo el evento.
 | D-LIST-SCALE | El listado calcula contadores en memoria, sin paginar | Una sola consulta de respuestas evita N+1 pero no limita el volumen |
 | D-FINISHED | Ningún mecanismo lleva un evento a `FINISHED` | La regla "no responder tras el fin del evento" cubre el hueco |
 | D-DELETE-DRAFT | No se puede eliminar un borrador | Tampoco cancelarlo |
-| D-5 | Tests de integración contra Atlas | Necesitan red y son más lentos; aceptable con un solo desarrollador. Los tests no pueden ejecutarse en paralelo: comparten gtog_test y se borran los datos entre sí. Los tests no se ejecutan en paralelo contra gtog_test, ni desde Codex ni desde el IDE a la vez. Mejora pendiente: una base distinta por ejecución. |
+| D-5 | Integraciones sobre `gtog_test` | El Mac usa Atlas y no ejecuta dos sesiones de prueba en paralelo sobre la base compartida. En GitHub Actions, la misma suite con perfil `test` usa un Replica Set MongoDB efímero de un nodo por ejecución, con correo simulado. Las pruebas conservan sus perfiles declarados y no usan Atlas en CI. |
 | expectedVersion | El parámetro expectedVersion de addGuest se conserva por compatibilidad con los tests, pero el adaptador no lo utiliza: delega en addGuests | Retirar la firma obsoleta cuando se autorice; no vuelve a introducirse como condición de escritura |
 | D-6 | Sin herramienta de migraciones | Sin cambio de esquema versionado hasta que haya datos reales |
 
@@ -912,10 +912,129 @@ desarrollo, con un buzón controlado y autorización para el envío.
 
 ### Bloque 8.3 · Requisitos previos a publicar
 
-Pendiente de inicio. Estos requisitos siguen bloqueando la primera publicación.
+Infraestructura inicial de 8.3.1 y 8.3.2 cerrada. La primera publicación del
+backend en GHCR está verificada y el despliegue del MVP sigue pendiente.
 
-- Limitar por ruta e IP las peticiones de autenticación y operaciones públicas, incluida recuperación.
-  Proteger específicamente el alta pública de invitados frente al agotamiento de plazas.
+**8.3.3.1 · Dockerización y perfiles del backend.** Implementación aprobada y cerrada,
+incluida la externalización de la configuración. Una imagen por versión y arquitectura
+sirve para `dev` y `prod`. La imagen exige perfil explícito y fichero externo.
+El desarrollo local fuera del contenedor conserva `dev` por defecto.
+El [contrato de despliegue](despliegue-backend.md) recoge los ejemplos de ambos entornos,
+la precedencia, las validaciones de arranque, las sondas y el apagado.
+
+GitHub Actions verificó la construcción y la ejecución de la imagen `linux/amd64`
+con ambos perfiles, la inspección de la imagen, el usuario de ejecución, Trivy,
+la sonda y el apagado ordenado. Quedan pendientes en infraestructura la promoción
+por digest, los límites de memoria, el drenaje bajo carga y las comprobaciones
+con los servicios y certificados del entorno real.
+
+La referencia consolidada pasó 1.426 pruebas. Con la externalización, `mvn -o clean verify`
+pasó 1.464 pruebas, con 0 fallos, errores u omisiones. Las integraciones usaron exclusivamente
+`gtog_test` y correo simulado. El JAR ejecutable no contiene los ficheros de producción
+ni de pruebas y rechazó nueve arranques inválidos antes de inicializar MongoDB o Tomcat.
+`docs/openapi.json` sigue idéntico al de la referencia consolidada y pasó `git diff --check`.
+
+**8.3.4.1.1 · Pipeline de construcción y publicación del backend.** Cerrado el
+15 de diciembre de 2026 tras la ejecución **Imagen del backend #8**. Se validó
+una única imagen `linux/amd64`, con 1.464 pruebas Maven superadas, siete
+rechazos de arranque esperados, smoke tests de ambos perfiles y apagado por
+SIGTERM. Trivy 0.77.0 redujo de 21 a 0 los hallazgos bloqueantes y la limpieza
+concluyó correctamente. GHCR confirmó el digest y generó el recibo de publicación.
+El propietario cambió el paquete de público a privado y comprobó que el acceso
+web sin autenticación devolvía HTTP 404. El
+[pipeline y sus criterios de validación](pipeline-backend.md) documentan la
+decisión de utilizar MongoDB efímero en GitHub Actions, la construcción única,
+los arranques aislados, la política de Trivy y la publicación por digest con
+verificación manual de privacidad, además del digest y las evidencias del cierre.
+Las 1.464 pruebas del backend son la referencia del control de publicación.
+La transferencia del contrato a `gtog_infra` queda para 8.3.4.1.3. La promoción
+por digest, los recursos, Atlas real, HTTPS y Caddy permanecen pendientes.
+
+Dos ejecuciones se detuvieron en `check-publication` por HTTP 400 al listar los
+paquetes de la cuenta personal, con y sin el filtro de visibilidad. El workflow
+simplificado pasa de `validate` a `publish` sin consultar la API REST de Packages.
+Conserva el control de etiquetas y la verificación por digest en GHCR. El propietario
+comprueba la privacidad en Packages y la recuperación de publicaciones es manual.
+La tercera ejecución llegó a `validate` y se detuvo en `actions/setup-java` al
+resolver `25.0.5+8`. El runner solicita ahora Temurin `25.0.5` y registra la versión
+efectiva. La cuarta ejecución superó las 1.464 pruebas Maven con MongoDB efímero
+en GitHub Actions en 1 min 44 s, sin fallos, errores ni omisiones. Tras generar
+el JAR, el paso falló al limpiar el contenedor porque el trap de salida usaba una
+variable local fuera de su ámbito. Se corrigieron los traps de Maven y Trivy.
+
+La quinta ejecución repitió las 1.464 pruebas con MongoDB efímero en 1 min 38 s,
+sin fallos, errores ni omisiones. Limpió los recursos de Maven, publicó los informes
+y completó la primera construcción Docker para `linux/amd64`. La validación se
+detuvo en la sonda de salud. Su causa exacta sigue sin confirmarse. Se corrigió
+la comparación literal del cuerpo HTTP y se añadió diagnóstico de perfil,
+fase, estado y conectividad antes de limpiar.
+
+La sexta ejecución confirmó el arranque en Docker con perfil `dev`, la carga de
+la configuración externa, los permisos, el aislamiento de red y la conectividad
+DNS y TCP hacia MongoDB. Actuator respondió HTTP 200. La sonda rechazó la respuesta
+por exigir un objeto cuya única propiedad fuese `status: "UP"`. La presencia de
+`groups` es la causa probable y sigue sin confirmación directa. Se separó la
+validación del estado del control de privacidad para ambos perfiles.
+
+La séptima ejecución completó por primera vez ambos smoke tests de Docker,
+con configuración externa, permisos, red aislada, salud, índices y cierre
+ordenado verificados. Trivy analizó Ubuntu y Java sin detectar secretos y
+bloqueó la publicación por 21 hallazgos HIGH y CRITICAL. La caché del escáner
+también impidió completar la limpieza por permisos.
+
+La corrección incorpora Spring Boot 4.1.3, Tomcat 11.0.30 mediante una única
+sobrescritura, actualización dirigida de glibc en Noble y ejecución de Trivy
+con el UID y GID del runner. Consultar el
+[pipeline y su política](pipeline-backend.md#trivy-y-evidencias). La validación
+local superó 1.464 pruebas Maven en `gtog_test` y 27 pruebas del pipeline,
+confirmó las versiones del JAR y verificó que el OpenAPI se conserva.
+La octava ejecución confirmó `libc6`, `libc-bin` y `locales` en
+`2.39-0ubuntu8.13`, la transferencia íntegra, el nuevo análisis y la publicación.
+[Ejecución 49499332394](https://github.com/alsoft27/gtog/actions/runs/49499332394).
+
+**Siguiente bloque · 8.3.4.1.2 · Pipeline del frontend.** Reutilizar las lecciones
+sobre permisos de contenedores, Trivy, transferencia de artefactos, verificación
+en GHCR y simplicidad de las validaciones.
+
+**8.3.5.2 · Monitorización y protección de casos de uso.** El firewall y
+aislamiento de Docker de 8.3.5.1 están cerrados en infraestructura. El diseño
+de 8.3.5.2 está aprobado. El [modelo de controles operativos](controles-operativos.md)
+recoge la configuración en Atlas, las reglas de arranque y el interruptor de correo.
+
+| Subbloque | Alcance y estado |
+| --- | --- |
+| 8.3.5.2.1 | Motor de admisión, ventanas, configuración dinámica y refresco. Aprobado y consolidado. |
+| 8.3.5.2.2 | Integración en entradas HTTP y trabajadores, control por cuenta en login, Micrometer y contrato HTTP. Aprobado y consolidado. |
+| 8.3.5.2.3 | Alertas deduplicadas mediante el bot privado de Telegram. Pendiente. |
+| 8.3.5.2.4 | Validación integral, permisos de Atlas y despliegue interno autorizado en OVH. Pendiente. |
+
+La verificación local de 8.3.5.2.1 superó 1.478 pruebas Maven en `gtog_test`
+con correo simulado, sin fallos, errores ni omisiones. Incluye 14 pruebas nuevas
+de motor, refresco, concurrencia e integración. El motor compiló con Java 25
+sin bibliotecas externas y el OpenAPI de ese subbloque se conservó byte a byte.
+El [array inicial para Atlas](operational-controls.initial.json) contiene los
+20 controles del catálogo, incluido `OUTBOUND_EMAIL`. Su carga corresponde
+a 8.3.5.2.4. La revisión de cierre validó los 20 documentos contra el lector
+BSON, la expiración al segundo 300, el máximo de 900 tramos y la primera
+lectura en perfil `prod` con un adaptador simulado.
+
+En 8.3.5.2.2 la regresión final ejecutó 1.492 pruebas en `gtog_test` con
+correo simulado, sin fallos, errores ni omisiones. Incluyó 14 pruebas nuevas.
+El contrato versionado conserva las 51 operaciones y coincide con el
+generado en los rechazos operativos de las 19 rutas protegidas y en el
+motivo de omisión del envío manual.
+
+La revisión de cierre confirmó 15 controles en 19 entradas HTTP, cuatro en
+trabajadores y el interruptor maestro de los cinco flujos de correo. La
+regresión anterior sigue vigente sobre el mismo código. El traspaso a Angular
+y los límites operativos quedan documentados en el
+[contrato para el frontend](controles-operativos.md#contrato-y-traspaso-a-angular).
+
+Requisitos pendientes antes de publicar:
+
+- Validar en el despliegue los límites por operación de autenticación y rutas
+  públicas, incluida la protección del alta pública frente al agotamiento de plazas.
+  La limitación por IP queda para después del MVP.
 - Limitar el tamaño de las peticiones HTTP y proteger el acceso directo al backend para que las peticiones
   pasen por los límites de infraestructura.
 - Verificar HTTPS, cookies `Secure` y `SameSite`, origen CORS y recorrido CSRF con la topología real.

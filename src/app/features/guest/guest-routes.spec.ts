@@ -201,6 +201,24 @@ describe('public guest routes', () => {
     expect(TestBed.inject(Router).url).toBe('/j/test-public');
   });
 
+  it('lets a guest retry a suspended join without reloading or losing the response', async () => {
+    await registration();
+    enter('#guest-join-name', 'Sofía');
+    tick();
+    submit();
+    const request = http.expectOne({ method: 'POST', url: joinApi });
+    request.flush({ code: 'OPERATION_DISABLED' }, { status: 503, statusText: 'Unavailable' });
+    await see('Esta operación no está disponible en este momento.');
+    expect(root().querySelector<HTMLInputElement>('#guest-join-name')!.value).toBe('Sofía');
+    expect(root().querySelector<HTMLInputElement>('input[type=checkbox]')!.checked).toBe(true);
+    http.expectNone(joinApi);
+    submit();
+    const retry = http.expectOne({ method: 'POST', url: joinApi });
+    expect(retry.request.body).toEqual(request.request.body);
+    retry.flush(joined, { status: 201, statusText: 'Created' });
+    await see('Respuesta registrada');
+  });
+
   it('allows an update by cookie even when the cup is full and accepts a 200 with a link', async () => {
     await registration({ ...join, canJoin: false, alreadyJoined: true, ...joined });
     await see('El cupo está completo');
@@ -540,6 +558,25 @@ describe('public guest routes', () => {
     await see('No se pudo conectar');
     expect(root().querySelector<HTMLInputElement>('input[type=checkbox]')?.checked).toBe(true);
     http.expectNone({ method: 'PUT', url: guestApi + '/response' });
+  });
+
+  it('keeps the selection and optional email when an individual response is suspended', async () => {
+    await invitation();
+    tick();
+    enter('#guest-response-email', 'sofia@example.invalid');
+    submit();
+    const request = http.expectOne({ method: 'PUT', url: guestApi + '/response' });
+    request.flush({ code: 'OPERATION_DISABLED' }, { status: 503, statusText: 'Unavailable' });
+    await see('Esta operación no está disponible en este momento.');
+    expect(root().querySelector<HTMLInputElement>('#guest-response-email')!.value).toBe('sofia@example.invalid');
+    expect(root().querySelector<HTMLInputElement>('input[type=checkbox]')!.checked).toBe(true);
+    http.expectNone(guestApi);
+    http.expectNone(guestApi + '/response');
+    submit();
+    const retry = http.expectOne({ method: 'PUT', url: guestApi + '/response' });
+    expect(retry.request.body).toEqual(request.request.body);
+    retry.flush({ ...fixed, myResponse: { responseOptionIds: ['principal'], answeredAt } });
+    await see('¡Respuesta registrada!');
   });
 
   it('restores a multiple response from GET, preserves historical selections until save, and uses the returned meeting access', async () => {
