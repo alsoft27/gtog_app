@@ -719,3 +719,9 @@ Angular presenta avisos de límite o suspensión y usa el plazo indicado en `Ret
 | Integridad documental y revisión Git | Referencias del backend, matriz HTTP, manifiesto SHA-256 y `git diff --check` correctos. |
 
 Queda pendiente la revisión funcional y visual del titular. En un entorno autorizado, provocar un límite o una suspensión en cuenta, alta o respuesta de invitado, edición de invitados y muro. Comprobar el aviso, el plazo cuando llegue, los datos conservados y una única escritura tras otro gesto. Verificar el `401` de credenciales, el rechazo CSRF y `COMMENT_RATE_LIMIT`. En convocatoria, comprobar un lote con correos aceptados y destinatarios suspendidos y confirmar que el reintento manual permite seleccionar estos últimos. La configuración de Atlas y la validación del despliegue real quedan fuera de esta adaptación.
+
+## Ajuste de la compilación de producción para CSP
+
+La revisión conjunta de seguridad HTTP acordó desactivar `optimization.styles.inlineCritical` en producción. La compilación conserva la minificación CSS, la optimización de scripts y la fuente Inter local. Las configuraciones de desarrollo y visual conservan sus opciones.
+
+Pasaron las tres compilaciones, las tres comprobaciones TypeScript y 275 pruebas Vitest en 25 archivos. La inspección de `dist/gtog/browser/index.html` encontró un script externo y una hoja CSS del mismo origen, cero scripts inline y cero manejadores inline, incluido `onload`. También se verificó la referencia CSS a Inter y la identidad del archivo de fuente. Caddy aplicará la CSP y su comprobación en el entorno de despliegue sigue pendiente. [Contrato HTTP](despliegue-frontend.md#caddy-navegación-y-caché)
