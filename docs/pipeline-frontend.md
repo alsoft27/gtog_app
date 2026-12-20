@@ -61,7 +61,7 @@ Tras publicar, se comprueba el digest del manifiesto devuelto por GHCR, se recup
 
 La primera ejecución completó la construcción Docker `linux/amd64`, la inspección de la imagen, los smoke tests de NGINX, el análisis npm y la limpieza. Trivy bloqueó la transferencia y la publicación por tres hallazgos HIGH de CVE-2026-140044. Los paquetes `busybox`, `busybox-binsh` y `ssl_client` estaban en `1.37.0-r31`. El análisis npm inventarió 423 pares, de los que 250 eran requeridos, y registró cero dependencias condicionales ausentes, cero CRITICAL, cero HIGH, tres MEDIUM y cero secretos.
 
-La consulta del inventario APK de la base oficial `1.30.9-alpine-slim` en GHCR confirmó `1.37.0-r31` en los tres paquetes del manifiesto `linux/amd64` `sha256:82588f87a1acd25da9027aeb66b3e5d04a1f905713bb1090fcd3b0e8530f22db`. El Dockerfile aplica una actualización dirigida en los repositorios de Alpine 3.24 y exige `1.37.0-r32` o posterior en los tres casos. La construcción depende de las revisiones disponibles en esa rama en el momento de ejecutarse. [Contrato de la imagen](despliegue-frontend.md)
+La consulta del inventario APK de la base oficial `1.30.9-alpine-slim` en GHCR confirmó `1.37.0-r31` en los tres paquetes del manifiesto `linux/amd64` `sha256:82588f87a1acd25da9027aeb66b3e5d04a1f905713bb1090fcd3b0e8530f22db`. Se incorporó al Dockerfile una actualización dirigida en los repositorios de Alpine 3.24 con un mínimo inicial de `1.37.0-r32` en los tres casos. La construcción depende de las revisiones disponibles en esa rama en el momento de ejecutarse. [Contrato de la imagen](despliegue-frontend.md)
 
 ## Cierre del bloque
 
@@ -103,3 +103,7 @@ Estos digests identifican las bases de la construcción. La referencia de despli
 GitHub Actions mostró advertencias de obsolescencia de Node.js 20 para acciones del workflow. La actualización de las acciones queda como mantenimiento futuro. Estas advertencias no bloquearon la ejecución. El Node.js de compilación se verificó por separado.
 
 El siguiente bloque es **8.3.4.1.3 · Consolidación de contratos de publicación**, que se realizará desde `gtog_infra`. Quedan pendientes la promoción y descarga por digest desde infraestructura y las validaciones de integración y despliegue. [Validaciones pendientes](despliegue-frontend.md#validaciones-pendientes-de-integración-y-despliegue)
+
+## Revisión de seguridad del 20 de diciembre de 2026
+
+Según el análisis Trivy comunicado por el titular desde OVH, la imagen publicada de la revisión `d888ae6d9a1487107442534e0aa9169e83f2634e` presentó tres hallazgos HIGH de CVE-2026-124747 en `busybox`, `busybox-binsh` y `ssl_client`, todos en `1.37.0-r34`. El índice oficial de Alpine 3.24 `main` para `x86_64` confirma la disponibilidad de los tres paquetes `1.37.0-r35` desde el 17 de diciembre de 2026. Se eleva a esa revisión el mínimo de la actualización dirigida existente, admitiendo versiones posteriores. La nueva construcción, el análisis Trivy y la publicación quedan pendientes de GitHub Actions con la política de seguridad vigente. [Índice oficial de Alpine](https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/)

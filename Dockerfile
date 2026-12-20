@@ -9,9 +9,9 @@ RUN npm run build -- --configuration=production
 
 FROM ghcr.io/nginx/nginx-unprivileged:1.30.9-alpine-slim
 USER root
-# CVE-2026-140044. Usar los repositorios de la rama Alpine de la imagen base.
+# CVE-2026-140044 y CVE-2026-124747. Usar los repositorios de la rama Alpine de la imagen base.
 RUN set -eu; \
-    minimum=1.37.0-r32; \
+    minimum=1.37.0-r35; \
     apk upgrade --no-cache busybox busybox-binsh ssl_client; \
     for package in busybox busybox-binsh ssl_client; do \
         installed=$(apk info -e -v "$package") || installed=; \

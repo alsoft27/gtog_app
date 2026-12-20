@@ -725,3 +725,9 @@ Queda pendiente la revisión funcional y visual del titular. En un entorno autor
 La revisión conjunta de seguridad HTTP acordó desactivar `optimization.styles.inlineCritical` en producción. La compilación conserva la minificación CSS, la optimización de scripts y la fuente Inter local. Las configuraciones de desarrollo y visual conservan sus opciones.
 
 Pasaron las tres compilaciones, las tres comprobaciones TypeScript y 275 pruebas Vitest en 25 archivos. La inspección de `dist/gtog/browser/index.html` encontró un script externo y una hoja CSS del mismo origen, cero scripts inline y cero manejadores inline, incluido `onload`. También se verificó la referencia CSS a Inter y la identidad del archivo de fuente. Caddy aplicará la CSP y su comprobación en el entorno de despliegue sigue pendiente. [Contrato HTTP](despliegue-frontend.md#caddy-navegación-y-caché)
+
+## Corrección de CVE-2026-124747
+
+La revisión de seguridad en OVH del 20 de diciembre de 2026 detectó tres hallazgos HIGH en la imagen de la revisión `d888ae6d9a1487107442534e0aa9169e83f2634e`. Se confirmó la disponibilidad de los paquetes corregidos en Alpine 3.24 AMD64 y se elevó el mínimo de la actualización dirigida de `busybox`, `busybox-binsh` y `ssl_client` a `1.37.0-r35`.
+
+La validación local superó las 15 pruebas Python del pipeline, la sintaxis Bash y del `RUN` del Dockerfile y 19 simulaciones APK (versión mínima, posterior, inferior, paquete ausente, salida incorrecta y fallo de actualización). Se verificaron ambas copias de OpenAPI, el manifiesto SHA-256 y `git diff --check`. Quedan pendientes la construcción y el nuevo análisis Trivy en GitHub Actions. [Registro de seguridad](pipeline-frontend.md#revisión-de-seguridad-del-20-de-diciembre-de-2026)
